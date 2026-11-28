@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fromZonedTime } from 'date-fns-tz';
 import type { SimStep } from '@/lib/twiml-read';
 import { clearOutbox, listOutbox, runCron, simAnswerBridge, simRecord, simRecordAudio, simSms, simVoice, type OutboxRow, type SimResult } from './actions';
-import { beep, recordVoicemail, speak, stopSpeaking, voiceSupport, type VoicemailRecording } from './browser-voice';
+import { beep, recordVoicemail, speak, stopSpeaking, testSpeech, voiceSupport, type VoicemailRecording } from './browser-voice';
 
 interface Eng { id: string; name: string; number: string; mobile: string }
 
@@ -249,11 +249,12 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
             <input type="datetime-local" className="mt-1 w-full rounded border p-2" value={localTime} onChange={(e) => setLocalTime(e.target.value)} />
           </label>
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={voiceMode} disabled={!support.speak} onChange={(e) => { setVoiceMode(e.target.checked); if (!e.target.checked) stopSpeaking(); }} />
+            <input type="checkbox" className="mt-1" checked={voiceMode} disabled={!support.speak} onChange={(e) => { setVoiceMode(e.target.checked); if (e.target.checked) testSpeech(); else stopSpeaking(); }} />
             <span>
               <b>🎙 Voice mode</b> – hear the call through your speakers and leave the voicemail with your microphone.
               {!support.speak && <span className="block text-red-700">This browser can’t speak. Use Chrome, Edge or Safari.</span>}
               {support.speak && !support.transcribe && <span className="block text-amber-700">This browser can record but not transcribe – you’ll type what you said.</span>}
+              {voiceMode && <button type="button" onClick={() => testSpeech()} className="mt-1 block text-sm underline">🔊 Test sound</button>}
             </span>
           </label>
         </div>

@@ -29,34 +29,61 @@ export function voiceSupport() {
 
 function britishVoice(): SpeechSynthesisVoice | undefined {
   const voices = speechSynthesis.getVoices();
-  return voices.find((v) => v.lang === 'en-GB' && /female|Serena|Kate|Martha|Google UK English Female/i.test(v.name)) ?? voices.find((v) => v.lang === 'en-GB');
+  const gb = voices.filter((v) => v.lang.replace('_', '-').toLowerCase() === 'en-gb');
+  // Prefer voices installed on the computer: Chrome's online "Google" voices go silent on long sentences.
+  return gb.find((v) => v.localService) ?? gb[0] ?? voices.find((v) => v.lang.toLowerCase().startsWith('en') && v.localService) ?? voices.find((v) => v.lang.toLowerCase().startsWith('en'));
 }
 
-/** Speak lines one after another; resolves when finished (or cancelled). */
-export function speak(lines: string[]): Promise<void> {
-  if (!('speechSynthesis' in window) || !lines.length) return Promise.resolve();
-  speechSynthesis.cancel();
+/** Chrome loads voices asynchronously; wait briefly for them the first time. */
+function voicesReady(): Promise<void> {
+  if (speechSynthesis.getVoices().length) return Promise.resolve();
   return new Promise((resolve) => {
-    // Some browsers never fire onend (e.g. no voices installed), so don't wait forever.
-    const words = lines.join(' ').split(/\s+/).length;
-    const fallback = setTimeout(resolve, words * 450 + 3000);
-    const done = () => { clearTimeout(fallback); resolve(); };
-    lines.forEach((text, i) => {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-GB';
-      u.rate = 1.05;
-      const v = britishVoice();
-      if (v) u.voice = v;
-      if (i === lines.length - 1) {
-        u.onend = done;
-        u.onerror = done;
-      }
-      speechSynthesis.speak(u);
-    });
+    const t = setTimeout(resolve, 1500);
+    speechSynthesis.addEventListener('voiceschanged', () => { clearTimeout(t); resolve(); }, { once: true });
   });
 }
 
+/** Split into sentences: short utterances avoid Chrome cutting speech off part-way. */
+export function sentences(lines: string[]): string[] {
+  return lines.flatMap((l) => l.match(/[^.!?]+[.!?]*/g) ?? [l]).map((x) => x.trim()).filter(Boolean);
+}
+
+let speakToken = 0;
+
+/** Speak lines one after another; resolves when finished, cancelled, or timed out. */
+export async function speak(lines: string[]): Promise<void> {
+  if (!('speechSynthesis' in window) || !lines.length) return;
+  const token = ++speakToken;
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
+    speechSynthesis.cancel();
+    // Chrome drops speech queued immediately after cancel().
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await voicesReady();
+  const voice = britishVoice();
+  for (const text of sentences(lines)) {
+    if (token !== speakToken) return; // a newer speak/stop happened
+    await new Promise<void>((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-GB';
+      u.rate = 1.05;
+      if (voice) u.voice = voice;
+      // Some browsers never fire onend (e.g. no voices), so don't wait forever.
+      const t = setTimeout(resolve, text.split(/\s+/).length * 500 + 2500);
+      u.onend = u.onerror = () => { clearTimeout(t); resolve(); };
+      speechSynthesis.resume(); // Chrome can get stuck in a paused state
+      speechSynthesis.speak(u);
+    });
+  }
+}
+
+/** Call from a click: unlocks speech in the browser and confirms the speakers work. */
+export function testSpeech(): Promise<void> {
+  return speak(['Voice mode is on. You should hear this through your speakers.']);
+}
+
 export function stopSpeaking() {
+  speakToken++;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 
