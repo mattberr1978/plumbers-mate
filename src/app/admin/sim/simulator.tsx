@@ -109,9 +109,18 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
     }
   }
 
+  const [error, setError] = useState('');
   async function run<T>(fn: () => Promise<T>) {
     setBusy(true);
-    try { return await fn(); } finally { setBusy(false); refresh(); }
+    setError('');
+    try {
+      return await fn();
+    } catch (e) {
+      setError(`Something went wrong: ${(e as Error).message || 'server error'}. Try again, or reload the page.`);
+    } finally {
+      setBusy(false);
+      refresh();
+    }
   }
 
   const startCall = () => run(async () => {
@@ -228,6 +237,7 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800 md:col-span-2">{error}</p>}
       <section className="space-y-4">
         <div className="rounded-xl border p-4 space-y-3">
           <label className="block text-sm font-medium">Engineer

@@ -7,6 +7,9 @@ import { engineers, simOutbox } from '@/db/schema';
 import { getProviders } from '@/providers';
 import { putFakeRecording } from '@/providers/fake/transcriber';
 import { readTwiml, type SimStep } from '@/lib/twiml-read';
+import { simulateSms, simulateVoice } from '@/server/sim';
+import { runDigest, runRetention } from '@/server/digest';
+import { fixedClock, systemClock } from '@/domain/time';
 import { isAdminAuthorized } from '@/lib/admin-auth';
 import { config } from '@/config';
 
@@ -20,27 +23,12 @@ async function requireAdmin() {
   if (!isAdminAuthorized((await headers()).get('authorization'), c.ADMIN_PASSWORD)) throw new Error('Not authorised');
 }
 
-/** Always talk to our own app (never a Host header the caller controls). */
-function origin() {
-  return new URL(config().APP_URL).origin;
-}
-
-async function post(path: string, params: Record<string, string>, now: string | null): Promise<string> {
-  const res = await fetch(`${origin()}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', ...(now ? { 'x-sim-now': now } : {}) },
-    body: new URLSearchParams(params),
-    cache: 'no-store',
-  });
-  return res.text();
-}
-
 export interface SimResult { xml: string; steps: SimStep[] }
 
 export async function simVoice(path: string, params: Record<string, string>, now: string | null): Promise<SimResult> {
   await requireAdmin();
-  if (!path.startsWith('/api/voice/')) throw new Error('Bad path');
-  const xml = await post(path, params, now);
+  const db = await getDb();
+  const xml = await simulateVoice(db, getProviders(db), path, params, now);
   return { xml, steps: readTwiml(xml) };
 }
 
@@ -73,7 +61,8 @@ export async function simRecordAudio(form: FormData): Promise<SimResult> {
 
 export async function simSms(from: string, to: string, body: string, now: string | null): Promise<void> {
   await requireAdmin();
-  await post('/api/sms/incoming', { From: from, To: to, Body: body, MessageSid: `SMsim_${crypto.randomUUID()}` }, now);
+  const db = await getDb();
+  await simulateSms(db, getProviders(db), { From: from, To: to, Body: body }, now);
 }
 
 export async function simAnswerBridge(enquiryId: string, callerId: string, now: string | null): Promise<SimResult> {
@@ -101,10 +90,9 @@ export async function clearOutbox(): Promise<void> {
 
 export async function runCron(job: 'digest' | 'retention', now: string | null): Promise<string> {
   await requireAdmin();
-  const res = await fetch(`${origin()}/api/cron/${job}`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${config().CRON_SECRET}`, ...(now ? { 'x-sim-now': now } : {}) },
-    cache: 'no-store',
-  });
-  return res.text();
+  const db = await getDb();
+  const p = getProviders(db);
+  const clock = now ? fixedClock(now) : systemClock;
+  if (job === 'digest') return `Digest: ${await runDigest(db, p, clock)} sent`;
+  return `Retention: ${await runRetention(db, p, clock)} files deleted`;
 }
