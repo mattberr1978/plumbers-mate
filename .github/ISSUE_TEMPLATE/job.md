@@ -7,7 +7,7 @@ labels: ready
 ## What Gary (or the customer) gets
 
 ## Done when
-- [ ] 
+- [ ] ...
 - [ ] Tests cover it; all CI checks green
 
 ## Out of scope

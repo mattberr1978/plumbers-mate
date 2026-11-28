@@ -23,6 +23,7 @@ The people using it are busy tradespeople: plain words, big buttons, nothing cle
   - The 41-journey UAT against a production build (see `.github/workflows/ci.yml` for the exact commands).
 - Don't tune the reader rules on `data/reader-holdout.json`; it's the honest check.
 - PR description in plain English for Matt: what changed, why, how to check it on the preview, screenshots for anything visual, risks.
+- The to-do list is `docs/backlog.md` until GitHub issues are enabled for agents.
 - If an issue is unclear or needs a product/money/security decision, don't guess: comment on the issue, add the `needs-decision` label and stop.
 
 ## Map
