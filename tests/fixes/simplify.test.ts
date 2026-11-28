@@ -84,3 +84,37 @@ describe('customers get one text, not three', () => {
     expect(e.jobType).toBe('other');
   });
 });
+
+describe('ready-made hours are recognised after a database round-trip', () => {
+  it('matches a preset whatever order the stored keys come back in', async () => {
+    const { currentPreset } = await import('@/domain/availability');
+    const fromDb = { ...DEFAULT_SETTINGS, answeringHours: [{ to: '19:00', days: [1, 2, 3, 4, 5], from: '15:00' }] };
+    expect(currentPreset(fromDb as typeof DEFAULT_SETTINGS)).toBe('weekdays');
+  });
+});
+
+describe('inbox labels never say "not sure"', () => {
+  it('labels enquiries without a job type by how they came in', async () => {
+    const { inboxLabel } = await import('@/server/inbox');
+    expect(inboxLabel(null, 'missed_call')).toBe('Missed call');
+    expect(inboxLabel(null, 'call')).toBe('Voicemail');
+    expect(inboxLabel(null, 'sms')).toBe('Text message');
+    expect(inboxLabel(null, 'web_form')).toBe('Website enquiry');
+    expect(inboxLabel('install', 'call')).toBe('New boiler');
+  });
+});
+
+describe('inbox order and short labels', () => {
+  it('gas smell always comes first, and labels are short', async () => {
+    const { listInbox } = await import('@/server/inbox');
+    const db = await createTestDb();
+    const eng = await insertEngineer(db);
+    await withTenant(db, eng.id, (tx) => tx.insert(enquiries).values([
+      { engineerId: eng.id, source: 'call', jobType: 'no_heat', urgency: 1, phoneKind: 'mobile', installToken: 'o1', createdAt: new Date('2026-12-02T09:00:00Z') },
+      { engineerId: eng.id, source: 'call', jobType: 'other', urgency: 5, phoneKind: 'mobile', installToken: 'o2', flags: ['gas_smell'], createdAt: new Date('2026-12-02T08:00:00Z') },
+      { engineerId: eng.id, source: 'call', jobType: 'service_cert', urgency: 3, phoneKind: 'mobile', installToken: 'o3', createdAt: new Date('2026-12-02T09:30:00Z') },
+    ]));
+    const rows = await listInbox(db, eng.id, fixedClock('2026-12-02T15:00:00Z'));
+    expect(rows.map((r) => r.jobLabel)).toEqual(['Other job', 'No heating', 'Service or certificate']);
+  });
+});

@@ -68,3 +68,13 @@ describe('overrides and away', () => {
     expect((await settings()).away).toBeNull();
   });
 });
+
+describe('ready-made hours', () => {
+  it('one tap sets weekdays plus Saturday morning', async () => {
+    const { savePreset } = await import('@/server/settings');
+    await savePreset(db, eng.id, 'weekdays_sat');
+    const s = await settings();
+    expect(s.workdays).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(callStatus(new Date('2026-12-05T10:00:00Z'), s).reason).toBe('hours');
+  });
+});

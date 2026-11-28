@@ -32,7 +32,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   check('T1', 'New customer texts → instant reply', t.some(x => x.includes('Thanks, Gary Gas has your details') && x.includes('after 3pm today')), t.join(' | ').slice(0, 160));
 
   await setCaller('07700 900702');
-  await call(); await press('4'); await say('Hi it is Sam, leaking tap in the kitchen');
+  await call(); await press('3'); await say('Hi it is Sam, leaking tap in the kitchen');
   t = await textsTo('+447700900702');
   check('T2a', 'Voicemail with no postcode → asks for postcode by text', t.some(x => x.includes('reply with your postcode')), `${t.length} texts`);
   const before = t.length;
@@ -54,15 +54,16 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   // ---------- CALLS ----------
   await setCaller('07700 900704');
   await call();
-  check('C0', 'Call → greeting with gas emergency line', (await callLog()).includes('0800 111 999'));
+  check('C0', 'Call → short greeting, gas emergency line, 3 options', (await callLog()).includes('0800 111 999') && (await callLog()).includes('or 3 for a new boiler or anything else'));
   await press('1'); await say('Mrs Patel SE9 4AB no heating since this morning');
   t = await textsTo('+447700900704');
   const gary = await textsTo('+447700900200');
-  check('C1', 'No heat voicemail → customer text + URGENT text to Gary', t.some(x => x.includes('after 3pm today')) && gary.some(x => x.includes('URGENT no heat')), '');
+  check('C1', 'No heat voicemail → customer text, and NO interrupting text to Gary', t.some(x => x.includes('after 3pm today')) && !gary.some(x => x.includes('URGENT no heat')), '');
 
   await setCaller('07700 900705');
-  await call(); await press('3'); await say('Tom Reed SE3 7AA new combi please');
+  await call(); await press('3'); await say("Hi it's Tom Reed, SE3 7AA, new combi please");
   t = await textsTo('+447700900705');
+  check('C2c', 'Boiler quote caller gets ONE text (thanks + photo link together)', t.length === 1, `${t.length} texts`);
   const linkTxt = t.find(x => x.includes('/i/')) || '';
   const link = (linkTxt.match(/https?:\/\/\S+\/i\/[\w-]+/) || [])[0];
   check('C2a', 'Boiler quote voicemail → photo link text', !!link, link || 'no link');
@@ -91,7 +92,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   check('C5c', 'Answered live call → no text, nothing in inbox', t.length === 0, `${t.length} texts`);
   await setCaller('07700 900709');
   await call(); await sim.getByRole('button', { name: 'Gary ignores' }).click(); await sim.waitForTimeout(1200);
-  check('C5d', 'Gary ignores → caller gets the menu', (await callLog()).includes('Press 1 for no heating'));
+  check('C5d', 'Gary ignores → caller gets the menu', (await callLog()).includes('Press 1 for no heating or a leak'));
   await press('2'); await say('Landlord certificate needed SE12 9QR');
 
   await setTime('2026-12-04T19:30');
@@ -103,7 +104,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   await setTime('2026-12-02T10:00');
   await sim.getByPlaceholder('…or type any number').fill('');
   await sim.getByLabel('Caller').selectOption('+442083181234');
-  await call(); await press('4'); await say('Dripping tap SE6 2AA');
+  await call(); await press('3'); await say('Dripping tap SE6 2AA');
   t = await textsTo('+442083181234');
   check('C7', 'Landline caller → enquiry but no text', t.length === 0);
   await sim.getByLabel('Caller').selectOption('anonymous');
@@ -155,28 +156,30 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const listed = await g.getByTestId('inbox-list').waitFor({ timeout: 10000 }).then(() => true, () => false);
   const listText = listed ? await g.getByTestId('inbox-list').innerText() : '';
   check('I1', 'Demo login → inbox lists enquiries', listed && listText.includes('SE3 Blackheath'), '');
-  check('I2', 'Postcode reply updated the tap enquiry (SE3 Blackheath, 14 min)', listText.includes('Other plumbing') && /Other plumbing[\s\S]*SE3 Blackheath[\s\S]*14 min/.test(listText));
-  await g.getByTestId('inbox-list').locator('a', { hasText: 'New boiler' }).filter({ hasText: 'SE3 Blackheath' }).first().click();
+  check('I2', 'Postcode reply updated the tap enquiry (Sam, SE3 Blackheath, 14 min)', /Sam[\s\S]*SE3 Blackheath[\s\S]*14 min/.test(listText));
+  await g.getByTestId('inbox-list').locator('a', { hasText: 'Tom Reed' }).first().click();
   await g.getByText('Boiler details').waitFor({ timeout: 10000 }).catch(() => {});
   check('I3', 'Boiler enquiry shows boiler details + photo', (await g.getByText('combi', { exact: true }).count()) > 0 && (await g.locator('img[alt="Customer photo"]').count()) === 1);
-  await g.getByRole('button', { name: /Call back/ }).click();
-  check('I4', 'Call back → "your phone will ring"', await g.getByRole('status').waitFor({ timeout: 8000 }).then(() => true, () => false));
+  await g.getByRole('button', { name: /Call Tom Reed/ }).click();
+  check('I4', 'Call back → "answer your phone, we’ll put you through"', await g.getByRole('status').waitFor({ timeout: 8000 }).then(() => true, () => false));
   await sim.waitForTimeout(2500);
   const bridge = sim.getByRole('button', { name: 'Answer as Gary' }).first();
   await bridge.click(); await sim.waitForTimeout(1200);
   check('I5', 'Answer as Gary → connects to customer from business number', (await sim.locator('p.text-slate-600').allInnerTexts()).some(x => x.includes('now connecting to +447700900705')));
-  await g.locator('select[name=outcome]').selectOption('won'); await g.getByRole('button', { name: 'Done', exact: true }).click();
-  check('I6', 'Done – won closes it and returns to inbox', await g.waitForURL(/\/inbox$/, { timeout: 8000 }).then(() => true, () => false));
+  await g.getByRole('button', { name: 'Done', exact: true }).click();
+  await g.getByText('Did you get the job?').waitFor({ timeout: 8000 }).catch(() => {});
+  await g.getByRole('button', { name: 'Yes', exact: true }).click(); await g.waitForTimeout(800);
+  check('I6', 'Done is one tap; "got the job?" is optional', (await g.getByText('Done – got the job').count()) === 1);
   await g.getByTestId('inbox-list').locator('a', { hasText: 'SE9' }).filter({ hasText: 'Boiler service' }).first().click().catch(() => {});
   // decline the STOP'd customer: must not text them
   await g.goto(`${BASE}/inbox`);
-  const stopRow = g.getByTestId('inbox-list').locator('a', { hasText: 'Boiler service' }).filter({ hasText: 'SE9' });
-  if (await stopRow.count()) { await stopRow.first().click(); await g.getByRole('button', { name: 'Decline politely' }).click(); await g.waitForURL(/\/inbox$/); }
+  const stopRow = g.getByTestId('inbox-list').locator('a', { hasText: 'SE9' }).filter({ hasText: /boiler/i }).filter({ hasNotText: 'Patel' });
+  if (await stopRow.count()) { await stopRow.first().click(); await g.getByRole('button', { name: 'Not for me' }).click(); await g.waitForURL(/\/inbox$/); }
   t = await textsTo('+447700900703');
   check('T3', 'Customer texted STOP → declining sends them nothing', t.length === afterStop, `${t.length} vs ${afterStop}`);
   await g.getByTestId('inbox-list').locator('a').first().click();
-  await g.getByRole('button', { name: 'Snooze' }).click();
-  check('I7', 'Snooze hides it from the inbox', await g.waitForURL(/\/inbox$/, { timeout: 8000 }).then(() => true, () => false));
+  await g.getByRole('button', { name: 'Later' }).click();
+  check('I7', 'Later hides it from the inbox', await g.waitForURL(/\/inbox$/, { timeout: 8000 }).then(() => true, () => false));
 
   // ---------- DIGEST ----------
   await setTime('2026-12-02T15:00');
@@ -188,14 +191,19 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   await sim.getByLabel('Pretend time (London)').first().selectOption('');
   const realCall = async (n) => { await setCaller(n); await call(); const log = await callLog(); await hang(); return log; };
   await g.goto(`${BASE}/inbox`);
-  await g.getByRole('button', { name: 'I’m free now' }).click(); await g.waitForTimeout(1000);
-  check('H1', 'Gary taps "I’m free now" → calls ring him', (await realCall('07700 900801')).includes('Ringing Gary'));
-  await g.getByRole('button', { name: 'I’m busy' }).click(); await g.waitForTimeout(1000);
-  check('H2', 'Gary taps "I’m busy" → calls go to the answerphone', !(await realCall('07700 900802')).includes('Ringing Gary'));
-  await g.getByRole('button', { name: 'Back to my hours' }).click(); await g.waitForTimeout(800);
+  const sw = g.getByRole('switch', { name: 'Answerphone' });
+  const ringsNow = async (n) => (await realCall(n)).includes('Ringing Gary');
+  const ringBefore = await ringsNow('07700 900801');
+  await sw.click(); await g.waitForTimeout(1000);
+  const after1 = await ringsNow('07700 900802');
+  check('H1', 'One Answerphone switch flips whether calls ring Gary', ringBefore !== after1, `before ${ringBefore}, after ${after1}`);
+  await g.getByRole('switch', { name: 'Answerphone' }).click(); await g.waitForTimeout(1000);
+  check('H2', 'Flipping it back restores his normal hours', (await ringsNow('07700 900804')) === ringBefore);
   await g.goto(`${BASE}/inbox/settings`);
-  const awayDate = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
-  await g.locator('input[name=until]').fill(awayDate); await g.getByRole('button', { name: 'Set away' }).click(); await g.waitForTimeout(1000);
+  await g.getByRole('button', { name: 'Weekdays 3pm–7pm, and Saturday 9am–1pm' }).click(); await g.waitForTimeout(800);
+  check('H5', 'Ready-made hours: one tap, ticked', (await g.getByRole('button', { name: /Saturday 9am–1pm/ }).innerText()).includes('✓'));
+  await g.getByRole('button', { name: 'Weekdays, 3pm–7pm' }).click(); await g.waitForTimeout(800);
+  await g.locator('select[name=until]').selectOption({ index: 5 }); await g.getByRole('button', { name: 'I’m away' }).click(); await g.waitForTimeout(1000);
   await setCaller('07700 900803'); await call(); await press('2'); await say('Service please SE13 5AB');
   t = await textsTo('+447700900803');
   check('H3', 'Away → menu says away, text says "(away until then)"', (await callLog()).includes('is away until') && t.some(x => x.includes('(away until then)')), t.join(' | ').slice(0, 120));
@@ -207,12 +215,13 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   await sim.getByLabel('Pretend time (London)').first().selectOption('2026-12-02T10:00');
   await setCaller('07700 900811'); await call(); await press('1');
   await say("Hi it's Mrs Okoro, 22 Park Road SE13 5AB, my Vaillant boiler has stopped, no heating, my dad is elderly");
-  await setCaller('07700 900812'); await call(); await press('5'); await say('I can smell gas near the meter, SE6 2AA');
+  await setCaller('07700 900812'); await call(); await press('3'); await say('I can smell gas near the meter, SE6 2AA');
   const garyTexts = await textsTo('+447700900200');
   await g.goto(`${BASE}/inbox`);
   const inboxText = await g.getByTestId('inbox-list').innerText();
   check('R1', 'Reader: name, summary and flags show in the inbox', inboxText.includes('Mrs Okoro') && /Vaillant boiler has stopped/i.test(inboxText) && inboxText.includes('Vulnerable'));
   check('R2', 'Reader: gas smell → GAS SMELL text to Gary + badge', garyTexts.some((x) => x.includes('GAS SMELL')) && inboxText.includes('Gas smell'));
+  check('R3', 'Inbox rows hide unknowns (no "Postcode ?" / "Not sure yet")', !inboxText.includes('Postcode ?') && !inboxText.includes('Not sure yet'));
 
   check('X', 'No browser errors on the simulator page', errors.length === 0, errors.join(' | '));
   console.log(results.map(r => `${r.ok ? 'PASS' : 'FAIL'}  ${r.id.padEnd(4)} ${r.name}${r.ok || !r.detail ? '' : `  [${r.detail}]`}`).join('\n'));

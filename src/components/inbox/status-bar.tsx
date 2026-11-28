@@ -1,33 +1,31 @@
 import Link from 'next/link';
 import type { Engineer } from '@/db/schema';
-import { statusLabel } from '@/domain/availability';
+import { answerphoneToggle, statusLabel } from '@/domain/availability';
 import { endAwayAction, overrideAction } from '@/app/(engineer)/inbox/settings/actions';
 
 const TONE = { ringing: 'bg-green-100 text-green-900', answerphone: 'bg-amber-100 text-amber-950', away: 'bg-sky-100 text-sky-950' };
-const DOT = { ringing: 'bg-green-600', answerphone: 'bg-amber-500', away: 'bg-sky-600' };
 
+/** One line and one switch: is the answerphone on, and flip it (until midnight). */
 export default function StatusBar({ eng, now }: { eng: Engineer; now: Date }) {
   const { text, tone } = statusLabel(now, eng.settings);
-  const override = eng.settings.override && new Date(eng.settings.override.until) > now ? eng.settings.override.mode : null;
+  const { answerphoneOn, nextMode } = answerphoneToggle(now, eng.settings);
   const away = tone === 'away';
-  const btn = 'min-h-11 flex-1 rounded-lg border border-black/10 bg-white/70 px-3 text-sm font-semibold';
   return (
-    <section aria-label="Your calls" className={`space-y-2 px-4 py-3 ${TONE[tone]}`}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-2 font-semibold" data-testid="call-status"><span className={`size-2.5 rounded-full ${DOT[tone]}`} aria-hidden="true" />{text}</p>
-        <Link href="/inbox/settings" className="shrink-0 text-sm underline">Hours</Link>
+    <section aria-label="Your calls" className={`flex items-center gap-3 px-4 py-3 ${TONE[tone]}`}>
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">{away ? 'Away' : answerphoneOn ? 'Answerphone on' : 'Calls ring you'}</p>
+        <p className="truncate text-sm" data-testid="call-status">{text}</p>
       </div>
-      <div className="flex gap-2">
-        {away ? (
-          <form action={endAwayAction} className="flex-1"><button className={`${btn} w-full`}>I’m back – end away</button></form>
-        ) : (
-          <>
-            {override !== 'free' && <form action={overrideAction.bind(null, 'free')} className="flex-1"><button className={`${btn} w-full`}>I’m free now</button></form>}
-            {override !== 'busy' && <form action={overrideAction.bind(null, 'busy')} className="flex-1"><button className={`${btn} w-full`}>I’m busy</button></form>}
-            {override && <form action={overrideAction.bind(null, 'normal')} className="flex-1"><button className={`${btn} w-full`}>Back to my hours</button></form>}
-          </>
-        )}
-      </div>
+      {away ? (
+        <form action={endAwayAction}><button className="min-h-12 rounded-full bg-white px-4 font-semibold shadow-sm">I’m back</button></form>
+      ) : (
+        <form action={overrideAction.bind(null, nextMode)}>
+          <button role="switch" aria-checked={answerphoneOn} aria-label="Answerphone" className={`relative h-9 w-16 rounded-full transition-colors ${answerphoneOn ? 'bg-amber-500' : 'bg-green-600'}`}>
+            <span className={`absolute top-1 size-7 rounded-full bg-white shadow transition-all ${answerphoneOn ? 'right-1' : 'left-1'}`} />
+          </button>
+        </form>
+      )}
+      <Link href="/inbox/settings" className="shrink-0 text-sm underline">Hours</Link>
     </section>
   );
 }

@@ -57,7 +57,7 @@ On the phone, open `http://<that address>:3000/login`. The links inside simulate
 Stop the app with **Ctrl+C**. Stop it before running `npm run demo:reset`.
 
 ### Try this in the simulator
-**Working hours:** in Gary's inbox, the bar at the top shows whether calls ring him or go to the answerphone, with **I'm free now** and **I'm busy** buttons for today. **Hours** sets his weekly times, ring length, summary time and **Away** dates. Customer texts and the voicemail follow these automatically. The simulator shows his current status under the engineer picker. Overrides use the real clock, so set the simulator's time to **Real time** to try them.
+**Working hours:** the bar at the top of Gary's inbox shows **Answerphone on** or **Calls ring you**. One switch flips it until midnight. **Hours** offers ready-made choices (weekdays 3–7pm, or weekdays plus Saturday morning), a **Custom** day-by-day option, and **Going away?** with a back-on day. Customer texts and the voicemail follow these automatically. The switch uses the real clock, so set the simulator's time to **Real time** to try it.
 
 **Voice mode:** tick **🎙 Voice mode** to hear the call through your speakers and leave the voicemail with your microphone. Use Chrome, Edge or Safari, and allow the mic when asked. Number keys 1–5 work as the keypad. What you say is transcribed by the browser and appears as you speak, and you can correct it before pressing **Finish message**. Gary's inbox then plays the real recording. Online this needs https, which Render provides.
 
@@ -80,7 +80,7 @@ This lets people try the demo from anywhere, e.g. Gary on his phone in London. `
 Every push to the branch redeploys automatically. Demo data is kept across deploys. Creating a fresh database needs more memory than the 512MB server has, so it's built during the build (`npm run build:demo-data`) and copied to the disk on first boot. To start the demo over, open the service's **Shell**, run `rm -rf /var/data/*`, then restart the service.
 
 ### Demo acceptance run
-`node scripts/uat.cjs` plays all 38 journeys (texting, calls, voice mode, photo link, website, inbox, digest) against a running app and prints PASS/FAIL for each. Point it at Render with `UAT_URL=https://plumbers-mate.onrender.com ADMIN_PASSWORD=<yours> node scripts/uat.cjs`. It adds test enquiries, so reset the demo afterwards if you want a clean inbox.
+`node scripts/uat.cjs` plays all 41 journeys (texting, calls, voice mode, photo link, website, inbox, digest) against a running app and prints PASS/FAIL for each. Point it at Render with `UAT_URL=https://plumbers-mate.onrender.com ADMIN_PASSWORD=<yours> node scripts/uat.cjs`. It adds test enquiries, so reset the demo afterwards if you want a clean inbox.
 
 ### Voicemail reader
 Every voicemail, text and website message is read to pull out the caller's **name, address, a one-line summary, boiler make** and **flags** (gas smell, no heat, leak, vulnerable). These show in Gary's inbox. Nothing is ever sent to customers. If someone mentions smelling gas, Gary gets a **GAS SMELL** text straight away.

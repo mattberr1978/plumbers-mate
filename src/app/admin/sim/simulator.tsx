@@ -219,7 +219,7 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (/^[1-5]$/.test(e.key)) { stopSpeaking(); press(e.key); }
+      if (/^[1-3]$/.test(e.key)) { stopSpeaking(); press(e.key); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -288,8 +288,8 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
           </ol>
           {callSid && pending?.kind === 'gather' && (
             <div className="space-y-2">
-              <div className="grid grid-cols-5 gap-2">
-                {['1', '2', '3', '4', '5'].map((d) => <button key={d} disabled={busy} onClick={() => press(d)} className="rounded border py-3 text-lg font-bold">{d}</button>)}
+              <div className="grid grid-cols-3 gap-2">
+                {['1', '2', '3'].map((d) => <button key={d} disabled={busy} onClick={() => press(d)} className="rounded border py-3 text-lg font-bold">{d}</button>)}
               </div>
               <button disabled={busy} onClick={() => press(null)} className="text-sm underline">Press nothing</button>
             </div>

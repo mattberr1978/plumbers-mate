@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { toZonedTime } from 'date-fns-tz';
 import type { Db } from '@/db/client';
 import { engineers } from '@/db/schema';
-import { endOfLondonDay, usualStart, windowFor } from '@/domain/availability';
+import { endOfLondonDay, presetHours, usualStart, windowFor, type PresetId } from '@/domain/availability';
 import type { EngineerSettings } from '@/domain/types';
 import type { Clock } from '@/domain/time';
 import { findEngineerById } from './enquiries';
@@ -84,6 +84,16 @@ export function hoursFormFrom(s: EngineerSettings): HoursForm {
     digestTime: s.digestTime,
     urgentAlert: s.urgentAlert,
   };
+}
+
+/** One-tap hours: replace the weekly hours with a ready-made set. */
+export async function savePreset(db: Db, engId: string, id: PresetId): Promise<void> {
+  const hours = presetHours(id);
+  await update(db, engId, (s) => ({
+    answeringHours: hours,
+    workdays: [...new Set(hours.flatMap((w) => w.days))].sort(),
+    callbackFrom: usualStart({ ...s, answeringHours: hours }) ?? s.callbackFrom,
+  }));
 }
 
 /** Free / busy last until midnight tonight (London); normal clears it. */

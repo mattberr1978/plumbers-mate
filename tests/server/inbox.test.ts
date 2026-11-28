@@ -36,7 +36,7 @@ describe('inbox', () => {
     await db.update(engineers).set({ lastSeenAt: seen }).where(eq(engineers.id, eng.id));
     const rows = await listInbox(db, eng.id, fixedClock('2026-12-02T15:00:00Z'));
     expect(rows.map((r) => r.id)).toEqual([install.id, heat15.id, heatNull.id, service.id]);
-    expect(rows[0]).toMatchObject({ isNew: true, jobLabel: 'New boiler / boiler quote', band: 'amber' });
+    expect(rows[0]).toMatchObject({ isNew: true, jobLabel: 'New boiler', band: 'amber' });
     expect(rows[2]).toMatchObject({ isNew: false, band: 'unknown' });
   });
 

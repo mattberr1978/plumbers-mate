@@ -7,7 +7,7 @@ import { travelBand } from '@/domain/travel';
 import { getEnquiry } from '@/server/enquiries';
 import { requireEngineer } from '@/server/session';
 import { FlagBadges, TravelPill, whenLabel } from '@/components/inbox/bits';
-import { declineAction, doneAction, reopenAction, snoozeAction } from '../actions';
+import { declineAction, doneAction, outcomeAction, reopenAction, snoozeAction } from '../actions';
 import CallBackButton from './call-back-button';
 
 export const dynamic = 'force-dynamic';
@@ -48,7 +48,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
           </div>
           <TravelPill band={travelBand(e.travelMinutes, eng.settings)} minutes={e.travelMinutes} />
         </div>
-        {closed && <p className="mt-2 rounded bg-slate-100 p-2 text-sm">Closed: {e.status}{e.outcome ? ` (${e.outcome.replace('_', ' ')})` : ''}</p>}
+        {closed && <p className="mt-2 rounded bg-slate-100 p-2 text-sm">{e.status === 'done' ? 'Done' : 'Not for me'}{e.outcome === 'won' ? ' – got the job' : e.outcome === 'lost' ? ' – didn’t get it' : ''}</p>}
       </section>
 
       <section className="space-y-3 p-4">
@@ -95,25 +95,26 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
       </section>
 
       <section className="space-y-3 px-4">
-        <CallBackButton id={e.id} disabled={!e.customerPhone} />
+        <CallBackButton id={e.id} disabled={!e.customerPhone} who={e.customerName ?? e.customerPhone ?? 'them'} />
         {closed ? (
-          <form action={reopenAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-xl border bg-white">Reopen</button></form>
+          <div className="space-y-2 rounded-xl bg-white p-3">
+            {e.status === 'done' && !e.outcome && (
+              <>
+                <p className="font-semibold">Did you get the job? <span className="font-normal text-slate-500">(optional)</span></p>
+                <div className="grid grid-cols-2 gap-2">
+                  <form action={outcomeAction.bind(null, e.id, 'won')}><button className="min-h-12 w-full rounded-xl border bg-white font-semibold">Yes</button></form>
+                  <form action={outcomeAction.bind(null, e.id, 'lost')}><button className="min-h-12 w-full rounded-xl border bg-white font-semibold">No</button></form>
+                </div>
+              </>
+            )}
+            <form action={reopenAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-xl border bg-white">Put back in my list</button></form>
+          </div>
         ) : (
-          <>
-            <form action={doneAction.bind(null, e.id)} className="flex gap-2">
-              <select name="outcome" className="min-h-12 flex-1 rounded-xl border bg-white px-3" defaultValue="">
-                <option value="">Done – no outcome</option>
-                <option value="won">Done – won the job</option>
-                <option value="lost">Done – lost it</option>
-                <option value="not_suitable">Done – not suitable</option>
-              </select>
-              <button className="min-h-12 rounded-xl bg-slate-900 px-5 font-semibold text-white">Done</button>
-            </form>
-            <div className="grid grid-cols-2 gap-2">
-              <form action={snoozeAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-xl border bg-white">Snooze</button></form>
-              <form action={declineAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-xl border border-red-300 bg-white text-red-700">Decline politely</button></form>
-            </div>
-          </>
+          <div className="grid grid-cols-3 gap-2">
+            <form action={doneAction.bind(null, e.id)}><button className="min-h-14 w-full rounded-xl bg-slate-900 font-semibold text-white">Done</button></form>
+            <form action={snoozeAction.bind(null, e.id)}><button className="min-h-14 w-full rounded-xl border bg-white font-semibold">Later</button></form>
+            <form action={declineAction.bind(null, e.id)}><button className="min-h-14 w-full rounded-xl border border-red-300 bg-white font-semibold text-red-700">Not for me</button></form>
+          </div>
         )}
       </section>
     </main>

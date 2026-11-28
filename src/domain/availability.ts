@@ -143,20 +143,20 @@ export function statusLabel(now: Date, s: EngineerSettings): { text: string; ton
       return { text: `Away until ${SHORT_DAYS[dayOf(s.away!.until)]} ${d} ${SHORT_MONTHS[m - 1]}`, tone: 'away' };
     }
     case 'busy':
-      return answerphone('Answerphone on all day (busy)');
+      return answerphone('Until midnight – you turned it on');
     case 'free':
-      return { text: 'Calls ring you all day (free)', tone: 'ringing' };
+      return { text: 'Until midnight – you turned it off', tone: 'ringing' };
     case 'off':
-      return answerphone('Ring-through is off – all calls go to the answerphone');
+      return answerphone('All calls go to the answerphone (ringing is off in Hours)');
     case 'hours':
       return { text: `Calls ring you until ${hourLabel(st.window!.to)}`, tone: 'ringing' };
   }
-  if (!hasHours(s)) return answerphone('No hours set – all calls go to the answerphone');
+  if (!hasHours(s)) return answerphone('No hours set');
   const l = london(now);
-  if (st.window && l.minutes < mins(st.window.from)) return answerphone(`Answerphone on – calls ring you from ${hourLabel(st.window.from)}`);
+  if (st.window && l.minutes < mins(st.window.from)) return answerphone(`Calls ring you from ${hourLabel(st.window.from)}`);
   const next = firstDayWithHours(addDays(l.date, 1), s)!;
   const when = next.date === addDays(l.date, 1) ? 'tomorrow' : DAYS[dayOf(next.date)];
-  return answerphone(`Answerphone on – calls ring you ${when} from ${hourLabel(next.window.from)}`);
+  return answerphone(`Calls ring you ${when} from ${hourLabel(next.window.from)}`);
 }
 
 /** One switch for the engineer: flip whether calls ring them right now (until midnight). */
@@ -182,6 +182,8 @@ export function presetHours(id: PresetId): EngineerSettings['answeringHours'] {
 
 /** Which preset (if any) the current hours match. */
 export function currentPreset(s: EngineerSettings): PresetId | null {
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  // Compare by value: the database hands keys back in its own order.
+  const norm = (h: EngineerSettings['answeringHours']) => JSON.stringify(h.map((w) => [[...w.days].sort(), w.from, w.to]));
+  const same = (a: EngineerSettings['answeringHours'], b: EngineerSettings['answeringHours']) => norm(a) === norm(b);
   return (['weekdays', 'weekdays_sat'] as PresetId[]).find((id) => same(presetHours(id), s.answeringHours)) ?? null;
 }

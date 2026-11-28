@@ -80,19 +80,22 @@ export function HoursFormView({ initial }: { initial: HoursForm }) {
   );
 }
 
-export function AwayFormView({ current, minDate }: { current: string | null; minDate: string }) {
+export function AwayFormView({ current, options }: { current: string | null; options: { value: string; label: string }[] }) {
   const [state, action, pending] = useActionState<AwayState, FormData>(awayAction, { ok: true });
   return (
     <form action={action} className="space-y-3 rounded-xl bg-white p-4">
-      <h2 className="text-lg font-bold">Away (holiday or days off)</h2>
+      <h2 className="text-lg font-bold">Going away?</h2>
       <p className="text-sm text-slate-600">Calls go to the answerphone and customers are told the day you’re back.</p>
       <label className="flex flex-wrap items-center gap-3">
-        <span>Away until (back on)</span>
-        <input type="date" name="until" min={minDate} defaultValue={current ?? ''} className={select} />
+        <span>Back on</span>
+        <select name="until" defaultValue={current ?? ''} className={select}>
+          <option value="" disabled>Pick a day…</option>
+          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
       </label>
       {state.error && <p className="text-sm font-semibold text-red-700">{state.error}</p>}
       <div className="flex gap-2">
-        <button disabled={pending} className="min-h-12 flex-1 rounded-xl bg-slate-900 font-semibold text-white">Set away</button>
+        <button disabled={pending} className="min-h-12 flex-1 rounded-xl bg-slate-900 font-semibold text-white">{current ? 'Change' : 'I’m away'}</button>
         {current && <button name="clear" value="1" disabled={pending} className="min-h-12 flex-1 rounded-xl border bg-white font-semibold">I’m back</button>}
       </div>
     </form>

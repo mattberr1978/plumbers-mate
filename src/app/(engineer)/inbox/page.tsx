@@ -25,7 +25,7 @@ export default async function InboxPage() {
       <header className="sticky top-0 z-10 flex items-center justify-between bg-slate-900 px-4 py-3 text-white">
         <div>
           <h1 className="text-lg font-bold">{eng.businessName}</h1>
-          <p className="text-sm text-slate-300">{rows.length} open{newCount ? ` · ${newCount} new` : ''}</p>
+          <p className="text-sm text-slate-300">{rows.length} to call back{newCount ? ` · ${newCount} new` : ''}</p>
         </div>
         <form action={logoutAction}><button className="text-sm text-slate-300 underline">Log out</button></form>
       </header>
@@ -39,22 +39,17 @@ export default async function InboxPage() {
               <Link href={`/inbox/${r.id}`} className={`flex min-h-16 items-center gap-3 border-l-4 bg-white px-4 py-3 active:bg-slate-100 ${URGENCY_BORDER[r.urgency]}`}>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    {r.isNew && <span className="rounded bg-blue-600 px-1.5 text-xs font-bold text-white">NEW</span>}
-                    <span className="truncate font-semibold">{r.jobLabel}</span>
+                    {r.isNew && <span className="size-2.5 shrink-0 rounded-full bg-blue-600" aria-label="New" />}
+                    <span className="truncate font-semibold">{r.name ?? (r.phoneKind === 'withheld' ? 'Number withheld' : r.jobLabel)}</span>
                   </div>
-                  <div className="truncate text-sm text-slate-700">
-                    <span className="font-semibold text-slate-900">{r.name ?? (r.phoneKind === 'withheld' ? 'Withheld number' : 'No name')}</span> · {r.outcode ? `${r.outcode}${r.areaName ? ` ${r.areaName}` : ''}` : 'Postcode ?'}
-                  </div>
-                  {r.summary && <div className="truncate text-sm text-slate-600">{r.summary}</div>}
-                  <FlagBadges flags={r.flags} />
-                  <div className="text-xs text-slate-500">
-                    {whenLabel(r.createdAt)}
-                    {r.hasRecording && ' · 🎙'}
-                    {r.photoCount > 0 && ` · 📷 ${r.photoCount}`}
-                    {r.postcodeMissing && ' · needs postcode'}
+                  <div className="truncate text-sm text-slate-700">{r.summary ?? (r.name ? r.jobLabel : 'Listen to the message')}</div>
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    {r.outcode && <span>{r.outcode}{r.areaName ? ` ${r.areaName}` : ''}</span>}
+                    <span>{whenLabel(r.createdAt)}</span>
+                    <FlagBadges flags={r.flags.filter((f) => f === 'gas_smell' || f === 'vulnerable')} />
                   </div>
                 </div>
-                <TravelPill band={r.band} minutes={r.travelMinutes} />
+                {r.travelMinutes !== null && <TravelPill band={r.band} minutes={r.travelMinutes} />}
               </Link>
             </li>
           ))}

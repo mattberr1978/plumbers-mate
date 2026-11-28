@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { getDb } from '@/db/client';
 import { systemClock } from '@/domain/time';
-import { saveHours, setAway, setOverride } from '@/server/settings';
+import { saveHours, savePreset, setAway, setOverride } from '@/server/settings';
+import type { PresetId } from '@/domain/availability';
 import { requireEngineer } from '@/server/session';
 
 export interface HoursState { ok: boolean; saved?: boolean; errors: Record<string, string> }
@@ -26,7 +27,15 @@ export async function saveHoursAction(_prev: HoursState, form: FormData): Promis
   return res.ok ? { ok: true, saved: true, errors: {} } : { ok: false, errors: res.errors };
 }
 
+export async function presetAction(id: PresetId) {
+  const eng = await requireEngineer();
+  await savePreset(await getDb(), eng.id, id);
+  revalidatePath('/inbox');
+  revalidatePath('/inbox/settings');
+}
+
 export async function overrideAction(mode: 'free' | 'busy' | 'normal') {
+  if (!['free', 'busy', 'normal'].includes(mode)) return;
   const eng = await requireEngineer();
   await setOverride(await getDb(), eng.id, mode, systemClock);
   revalidatePath('/inbox');

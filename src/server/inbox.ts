@@ -2,10 +2,9 @@ import { and, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { engineers, enquiries, type Engineer, type Enquiry } from '@/db/schema';
-import { JOB_LABELS } from '@/domain/jobs';
 import { nextWorkdayAt, type Clock } from '@/domain/time';
 import { travelBand, type TravelBand } from '@/domain/travel';
-import type { JobType, Outcome, PhoneKind } from '@/domain/types';
+import type { EnquirySource, JobType, Outcome, PhoneKind } from '@/domain/types';
 import type { Providers } from '@/providers';
 import type { Flag } from '@/providers/types';
 import { findEngineerById, getEnquiry, sendCustomerSms } from './enquiries';
@@ -32,6 +31,16 @@ export interface InboxRow {
   flags: Flag[];
 }
 
+const SOURCE_LABELS: Record<EnquirySource, string> = { missed_call: 'Missed call', call: 'Voicemail', sms: 'Text message', web_form: 'Website enquiry' };
+
+/** What the job is, or failing that, how it came in – never "not sure". */
+/** Short enough to fit one line on a phone. */
+export const SHORT_JOB_LABELS: Record<JobType, string> = { no_heat: 'No heating', service_cert: 'Service or certificate', install: 'New boiler', plumbing: 'Plumbing', other: 'Other job' };
+
+export function inboxLabel(jobType: JobType | null, source: EnquirySource): string {
+  return jobType ? SHORT_JOB_LABELS[jobType] : SOURCE_LABELS[source];
+}
+
 export async function listInbox(db: Db, engId: string, clock: Clock): Promise<InboxRow[]> {
   const eng = await findEngineerById(db, engId);
   if (!eng) return [];
@@ -47,7 +56,7 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
     id: e.id,
     isNew: !seen || e.createdAt > seen,
     jobType: e.jobType,
-    jobLabel: e.jobType ? JOB_LABELS[e.jobType] : 'Not sure yet',
+    jobLabel: inboxLabel(e.jobType, e.source),
     urgency: e.urgency,
     outcode: e.outcode,
     areaName: e.areaName,
@@ -63,8 +72,11 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
     summary: e.summary,
     flags: e.flags,
   }));
+  // A mentioned gas smell always goes to the top, whatever option they pressed.
+  const gas = (r: InboxRow) => Number(r.flags.includes('gas_smell'));
   return mapped.sort(
     (a, b) =>
+      gas(b) - gas(a) ||
       Number(b.isNew) - Number(a.isNew) ||
       a.urgency - b.urgency ||
       (a.travelMinutes ?? Infinity) - (b.travelMinutes ?? Infinity) ||
