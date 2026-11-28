@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS } from '@/domain/types';
 import { urgencyOf } from '@/domain/jobs';
 import { getProviders } from '@/providers';
 import { putFakeRecording } from '@/providers/fake/transcriber';
+import { readWithRules } from '@/providers/reader/rules';
 
 export const GARY = {
   slug: 'gary-gas',
@@ -70,9 +71,15 @@ async function seedSampleEnquiries(db: Db, gary: Engineer) {
   for (const { say, ...e } of samples) {
     const sid = `REseed_${randomBytes(6).toString('hex')}`;
     const recordingKey = say ? (await putFakeRecording(files, sid, say)).replace('fake://', '') : null;
+    const r = readWithRules(say ?? e.transcript ?? '');
     await withTenant(db, gary.id, (tx) =>
       tx.insert(enquiries).values({
         engineerId: gary.id,
+        customerName: r.customerName,
+        address: r.address,
+        summary: r.summary,
+        boilerMake: r.boilerMake,
+        flags: r.flags,
         urgency: urgencyOf(e.jobType ?? null),
         installToken: randomBytes(16).toString('base64url'),
         transcript: say ?? null,

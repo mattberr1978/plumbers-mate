@@ -6,7 +6,7 @@ import { JOB_LABELS } from '@/domain/jobs';
 import { travelBand } from '@/domain/travel';
 import { getEnquiry } from '@/server/enquiries';
 import { requireEngineer } from '@/server/session';
-import { TravelPill, whenLabel } from '@/components/inbox/bits';
+import { FlagBadges, TravelPill, whenLabel } from '@/components/inbox/bits';
 import { declineAction, doneAction, reopenAction, snoozeAction } from '../actions';
 import CallBackButton from './call-back-button';
 
@@ -52,6 +52,18 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
       </section>
 
       <section className="space-y-3 p-4">
+        {(e.summary || e.flags.length > 0 || e.address || e.boilerMake) && (
+          <div className="space-y-2 rounded-xl border-l-4 border-slate-900 bg-white p-3">
+            <h2 className="text-sm font-semibold text-slate-500">What’s wrong</h2>
+            {e.summary && <p className="text-lg font-semibold leading-snug">{e.summary}</p>}
+            <FlagBadges flags={e.flags} />
+            {e.flags.includes('gas_smell') && <p className="rounded bg-red-50 p-2 text-sm font-semibold text-red-800">They mentioned a gas smell – check they’ve rung 0800 111 999.</p>}
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+              {e.address && <><dt className="text-slate-500">Address</dt><dd>{e.address}{e.postcode ? `, ${e.postcode}` : ''}</dd></>}
+              {e.boilerMake && <><dt className="text-slate-500">Boiler</dt><dd>{e.boilerMake}</dd></>}
+            </dl>
+          </div>
+        )}
         {e.recordingKey && (simulatedRecording !== null ? (
           <div className="rounded-xl bg-white p-3 text-sm"><b>🎙 Voicemail (simulated):</b> {simulatedRecording}</div>
         ) : (

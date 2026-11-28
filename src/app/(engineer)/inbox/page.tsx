@@ -3,7 +3,7 @@ import { getDb } from '@/db/client';
 import { systemClock } from '@/domain/time';
 import { listInbox, markSeen } from '@/server/inbox';
 import { requireEngineer } from '@/server/session';
-import { TravelPill, URGENCY_BORDER, whenLabel } from '@/components/inbox/bits';
+import { FlagBadges, TravelPill, URGENCY_BORDER, whenLabel } from '@/components/inbox/bits';
 import { logoutAction } from '../login/actions';
 import StatusBar from '@/components/inbox/status-bar';
 
@@ -43,8 +43,10 @@ export default async function InboxPage() {
                     <span className="truncate font-semibold">{r.jobLabel}</span>
                   </div>
                   <div className="truncate text-sm text-slate-700">
-                    {r.outcode ? `${r.outcode}${r.areaName ? ` ${r.areaName}` : ''}` : 'Postcode ?'} · {r.name ?? (r.phoneKind === 'withheld' ? 'Withheld number' : 'No name')}
+                    <span className="font-semibold text-slate-900">{r.name ?? (r.phoneKind === 'withheld' ? 'Withheld number' : 'No name')}</span> · {r.outcode ? `${r.outcode}${r.areaName ? ` ${r.areaName}` : ''}` : 'Postcode ?'}
                   </div>
+                  {r.summary && <div className="truncate text-sm text-slate-600">{r.summary}</div>}
+                  <FlagBadges flags={r.flags} />
                   <div className="text-xs text-slate-500">
                     {whenLabel(r.createdAt)}
                     {r.hasRecording && ' · 🎙'}

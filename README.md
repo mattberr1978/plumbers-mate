@@ -80,7 +80,15 @@ This lets people try the demo from anywhere, e.g. Gary on his phone in London. `
 Every push to the branch redeploys automatically. Demo data is kept across deploys. Creating a fresh database needs more memory than the 512MB server has, so it's built during the build (`npm run build:demo-data`) and copied to the disk on first boot. To start the demo over, open the service's **Shell**, run `rm -rf /var/data/*`, then restart the service.
 
 ### Demo acceptance run
-`node scripts/uat.cjs` plays all 36 journeys (texting, calls, voice mode, photo link, website, inbox, digest) against a running app and prints PASS/FAIL for each. Point it at Render with `UAT_URL=https://plumbers-mate.onrender.com ADMIN_PASSWORD=<yours> node scripts/uat.cjs`. It adds test enquiries, so reset the demo afterwards if you want a clean inbox.
+`node scripts/uat.cjs` plays all 38 journeys (texting, calls, voice mode, photo link, website, inbox, digest) against a running app and prints PASS/FAIL for each. Point it at Render with `UAT_URL=https://plumbers-mate.onrender.com ADMIN_PASSWORD=<yours> node scripts/uat.cjs`. It adds test enquiries, so reset the demo afterwards if you want a clean inbox.
+
+### Voicemail reader
+Every voicemail, text and website message is read to pull out the caller's **name, address, a one-line summary, boiler make** and **flags** (gas smell, no heat, leak, vulnerable). These show in Gary's inbox. Nothing is ever sent to customers. If someone mentions smelling gas, Gary gets a **GAS SMELL** text straight away.
+
+- By default it uses built-in rules: free, and fine for clear messages.
+- To use Claude instead, which is much better with messy real speech, add **`ANTHROPIC_API_KEY`** under the service's **Environment** in Render. Optionally set **`ANTHROPIC_MODEL`** (default `claude-haiku-4-5`). If Claude is unavailable, it falls back to the rules automatically.
+
+Uptime: `GET /api/health` returns `{"ok":true}` without changing anything. Point a free monitor such as UptimeRobot at it.
 
 ## What's fake (demo mode, `PROVIDERS=fake`)
 

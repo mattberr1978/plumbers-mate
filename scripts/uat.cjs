@@ -203,6 +203,17 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   await g.getByRole('button', { name: /I’m back/ }).click(); await g.waitForTimeout(800);
   check('H4', 'Simulator shows Gary’s call status', (await sim.getByTestId('sim-call-status').count()) === 1);
 
+  // ---------- VOICEMAIL READER ----------
+  await sim.getByLabel('Pretend time (London)').first().selectOption('2026-12-02T10:00');
+  await setCaller('07700 900811'); await call(); await press('1');
+  await say("Hi it's Mrs Okoro, 22 Park Road SE13 5AB, my Vaillant boiler has stopped, no heating, my dad is elderly");
+  await setCaller('07700 900812'); await call(); await press('5'); await say('I can smell gas near the meter, SE6 2AA');
+  const garyTexts = await textsTo('+447700900200');
+  await g.goto(`${BASE}/inbox`);
+  const inboxText = await g.getByTestId('inbox-list').innerText();
+  check('R1', 'Reader: name, summary and flags show in the inbox', inboxText.includes('Mrs Okoro') && /Vaillant boiler has stopped/i.test(inboxText) && inboxText.includes('Vulnerable'));
+  check('R2', 'Reader: gas smell → GAS SMELL text to Gary + badge', garyTexts.some((x) => x.includes('GAS SMELL')) && inboxText.includes('Gas smell'));
+
   check('X', 'No browser errors on the simulator page', errors.length === 0, errors.join(' | '));
   console.log(results.map(r => `${r.ok ? 'PASS' : 'FAIL'}  ${r.id.padEnd(4)} ${r.name}${r.ok || !r.detail ? '' : `  [${r.detail}]`}`).join('\n'));
   console.log(`\n${results.filter(r => r.ok).length}/${results.length} passed`);

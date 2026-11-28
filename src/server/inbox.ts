@@ -7,6 +7,7 @@ import { nextWorkdayAt, type Clock } from '@/domain/time';
 import { travelBand, type TravelBand } from '@/domain/travel';
 import type { JobType, Outcome, PhoneKind } from '@/domain/types';
 import type { Providers } from '@/providers';
+import type { Flag } from '@/providers/types';
 import { findEngineerById, getEnquiry, sendCustomerSms } from './enquiries';
 import { render } from './templates';
 
@@ -27,6 +28,8 @@ export interface InboxRow {
   hasTranscript: boolean;
   photoCount: number;
   postcodeMissing: boolean;
+  summary: string | null;
+  flags: Flag[];
 }
 
 export async function listInbox(db: Db, engId: string, clock: Clock): Promise<InboxRow[]> {
@@ -57,6 +60,8 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
     hasTranscript: !!e.transcript,
     photoCount: e.photoKeys.length,
     postcodeMissing: !e.postcode,
+    summary: e.summary,
+    flags: e.flags,
   }));
   return mapped.sort(
     (a, b) =>
