@@ -125,3 +125,34 @@ export function awayLabel(s: EngineerSettings): string | null {
 export function isWorkday(now: Date, s: EngineerSettings): boolean {
   return !!windowFor(london(now).day, s);
 }
+
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export type StatusTone = 'ringing' | 'answerphone' | 'away';
+
+/** One-line summary for the top of the engineer's inbox. */
+export function statusLabel(now: Date, s: EngineerSettings): { text: string; tone: StatusTone } {
+  const st = callStatus(now, s);
+  const answerphone = (text: string) => ({ text, tone: 'answerphone' as const });
+  switch (st.reason) {
+    case 'away': {
+      const [, m, d] = s.away!.until.split('-').map(Number);
+      return { text: `Away until ${SHORT_DAYS[dayOf(s.away!.until)]} ${d} ${SHORT_MONTHS[m - 1]}`, tone: 'away' };
+    }
+    case 'busy':
+      return answerphone('Answerphone on all day (busy)');
+    case 'free':
+      return { text: 'Calls ring you all day (free)', tone: 'ringing' };
+    case 'off':
+      return answerphone('Ring-through is off – all calls go to the answerphone');
+    case 'hours':
+      return { text: `Calls ring you until ${hourLabel(st.window!.to)}`, tone: 'ringing' };
+  }
+  if (!hasHours(s)) return answerphone('No hours set – all calls go to the answerphone');
+  const l = london(now);
+  if (st.window && l.minutes < mins(st.window.from)) return answerphone(`Answerphone on – calls ring you from ${hourLabel(st.window.from)}`);
+  const next = firstDayWithHours(addDays(l.date, 1), s)!;
+  const when = next.date === addDays(l.date, 1) ? 'tomorrow' : DAYS[dayOf(next.date)];
+  return answerphone(`Answerphone on – calls ring you ${when} from ${hourLabel(next.window.from)}`);
+}

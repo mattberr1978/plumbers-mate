@@ -5,6 +5,7 @@ import { listInbox, markSeen } from '@/server/inbox';
 import { requireEngineer } from '@/server/session';
 import { TravelPill, URGENCY_BORDER, whenLabel } from '@/components/inbox/bits';
 import { logoutAction } from '../login/actions';
+import StatusBar from '@/components/inbox/status-bar';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +29,7 @@ export default async function InboxPage() {
         </div>
         <form action={logoutAction}><button className="text-sm text-slate-300 underline">Log out</button></form>
       </header>
+      <StatusBar eng={eng} now={new Date()} />
       {rows.length === 0 ? (
         <p className="p-8 text-center text-slate-500">All caught up. New enquiries will appear here.</p>
       ) : (
