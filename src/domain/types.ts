@@ -1,0 +1,44 @@
+export const JOB_TYPES = ['no_heat', 'service_cert', 'install', 'plumbing', 'other'] as const;
+export type JobType = (typeof JOB_TYPES)[number];
+export const ENQUIRY_SOURCES = ['call', 'missed_call', 'web_form', 'sms'] as const;
+export type EnquirySource = (typeof ENQUIRY_SOURCES)[number];
+export type EnquiryStatus = 'open' | 'snoozed' | 'done' | 'declined';
+export type Outcome = 'won' | 'lost' | 'not_suitable';
+export type PhoneKind = 'mobile' | 'landline' | 'withheld';
+export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest';
+
+export interface AnsweringWindow { days: number[]; from: string; to: string }
+
+export interface EngineerSettings {
+  ringSeconds: number;
+  callbackFrom: string; // 'HH:mm'
+  workdays: number[]; // 0=Sun..6=Sat
+  answeringHours: AnsweringWindow[];
+  digestTime: string; // 'HH:mm'
+  lastDigestAt: string | null;
+  urgentAlert: boolean;
+  travelBands: { green: number; amber: number; max: number };
+  retentionDays: number;
+  templates: Partial<Record<TemplateKey, string>>;
+}
+
+export interface Branding {
+  ownerFirstName: string;
+  areas: string[];
+  reviews: { author: string; text: string }[];
+  logoUrl?: string;
+  primaryColor?: string;
+}
+
+export const DEFAULT_SETTINGS: EngineerSettings = {
+  ringSeconds: 20,
+  callbackFrom: '15:00',
+  workdays: [1, 2, 3, 4, 5],
+  answeringHours: [{ days: [1, 2, 3, 4, 5], from: '15:00', to: '19:00' }],
+  digestTime: '15:00',
+  lastDigestAt: null,
+  urgentAlert: true,
+  travelBands: { green: 20, amber: 40, max: 60 },
+  retentionDays: 365,
+  templates: {},
+};
