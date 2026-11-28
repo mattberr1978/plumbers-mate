@@ -12,7 +12,8 @@
     "seed": "tsx src/db/seed.ts",
     "demo:reset": "node -e \"require('fs').rmSync('.data',{recursive:true,force:true})\" && tsx src/db/seed.ts",
     "e2e": "playwright test",
-    "start:render": "node --max-old-space-size=256 node_modules/next/dist/bin/next start -H 0.0.0.0 -p ${PORT:-3000}"
+    "start:render": "sh scripts/start-demo.sh",
+    "build:demo-data": "tsx scripts/prepare-demo-data.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

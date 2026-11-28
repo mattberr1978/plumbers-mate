@@ -7,9 +7,10 @@ services:
     runtime: node
     plan: starter            # needed for a persistent disk (free instances lose their files)
     region: frankfurt        # closest Render region to the UK
-    buildCommand: npm ci --include=dev && npm run build
-    # Started directly (not via npm) and seeded in-process to stay under the 512MB memory limit.
-    startCommand: node --max-old-space-size=256 node_modules/next/dist/bin/next start -H 0.0.0.0 -p $PORT
+    buildCommand: npm ci --include=dev && npm run build && npm run build:demo-data
+    # Copies the demo database built during the build onto the disk on first boot (creating one needs
+    # more memory than the server has), then starts Next directly to stay under the 512MB limit.
+    startCommand: sh scripts/start-demo.sh
     healthCheckPath: /
     disk:
       name: demo-data
@@ -22,8 +23,6 @@ services:
         value: production
       - key: PROVIDERS
         value: fake
-      - key: SEED_ON_START
-        value: "1"
       - key: DATA_DIR
         value: /var/data
       - key: SESSION_SECRET

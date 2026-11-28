@@ -75,7 +75,7 @@ This lets people try the demo from anywhere, e.g. Gary on his phone in London. `
 4. Once it's live, copy its address (e.g. `https://plumbers-mate.onrender.com`). Under **Environment**, set **APP_URL** to that address and save. Render restarts the app.
 5. Open `<address>/admin/sim` and `<address>/login`. The links in simulated texts now work on any phone.
 
-Every push to the branch redeploys automatically. Demo data is kept across deploys. To start fresh, open the service's **Shell** and run `npm run demo:reset`.
+Every push to the branch redeploys automatically. Demo data is kept across deploys. Creating a fresh database needs more memory than the 512MB server has, so it's built during the build (`npm run build:demo-data`) and copied to the disk on first boot. To start the demo over, open the service's **Shell**, run `rm -rf /var/data/*`, then restart the service.
 
 ## What's fake (demo mode, `PROVIDERS=fake`)
 
