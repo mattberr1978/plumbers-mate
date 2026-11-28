@@ -56,8 +56,9 @@ describe('postcode', () => {
 describe('time (Europe/London)', () => {
   it('builds the callback phrase', () => {
     expect(ackPhrase(new Date('2026-07-01T13:59:00Z'), s)).toBe('after 3pm today'); // 14:59 BST Wed
-    expect(ackPhrase(new Date('2026-07-01T14:01:00Z'), s)).toBe('tomorrow after 3pm'); // 15:01 BST Wed
-    expect(ackPhrase(new Date('2026-12-04T15:30:00Z'), s)).toBe('on Monday after 3pm'); // Fri GMT
+    expect(ackPhrase(new Date('2026-07-01T14:01:00Z'), s)).toBe('later today'); // 15:01 BST Wed – within hours, Gary missed it
+    expect(ackPhrase(new Date('2026-12-04T15:30:00Z'), s)).toBe('later today'); // Fri 15:30 – inside hours, Gary missed it
+    expect(ackPhrase(new Date('2026-12-04T19:30:00Z'), s)).toBe('on Monday after 3pm'); // Fri after hours
     expect(ackPhrase(new Date('2026-12-05T10:00:00Z'), s)).toBe('on Monday after 3pm'); // Sat
     expect(ackPhrase(new Date('2027-03-28T10:00:00Z'), s)).toBe('tomorrow after 3pm'); // Sun, clocks change
   });

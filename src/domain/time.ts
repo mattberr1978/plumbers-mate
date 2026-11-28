@@ -1,5 +1,6 @@
-import { toZonedTime, fromZonedTime } from 'date-fns-tz';
+import { toZonedTime } from 'date-fns-tz';
 import type { EngineerSettings } from './types';
+import { callStatus, isWorkday, nextAnswerStart, promise } from './availability';
 
 export const TZ = 'Europe/London';
 
@@ -10,7 +11,6 @@ export function fixedClock(iso: string | Date): Clock {
   return { now: () => new Date(d) };
 }
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Wall-clock parts in London. */
 export function londonParts(now: Date) {
@@ -31,35 +31,19 @@ export function formatHour(hhmm: string): string {
   return m ? `${h12}:${String(m).padStart(2, '0')}${suffix}` : `${h12}${suffix}`;
 }
 
-/** e.g. "after 3pm today", "tomorrow after 3pm", "on Monday after 3pm". */
+/** What customers are promised, e.g. "after 3pm today" – see availability.promise. */
 export function ackPhrase(now: Date, s: EngineerSettings): string {
-  const p = londonParts(now);
-  const at = formatHour(s.callbackFrom);
-  if (s.workdays.includes(p.day) && p.minutes < toMinutes(s.callbackFrom)) return `after ${at} today`;
-  for (let i = 1; i <= 7; i++) {
-    const day = (p.day + i) % 7;
-    if (s.workdays.includes(day)) return i === 1 ? `tomorrow after ${at}` : `on ${DAY_NAMES[day]} after ${at}`;
-  }
-  return `as soon as possible`;
+  return promise(now, s);
 }
 
-/** The next London workday instant at `callbackFrom`, strictly after today. */
+/** Start of the next answering window after today; 24h later if no hours are set. */
 export function nextWorkdayAt(now: Date, s: EngineerSettings): Date {
-  const p = londonParts(now);
-  for (let i = 1; i <= 7; i++) {
-    const day = (p.day + i) % 7;
-    if (!s.workdays.includes(day)) continue;
-    const local = new Date(p.year, p.month, p.date + i);
-    const [h, m] = s.callbackFrom.split(':').map(Number);
-    const stamp = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-${String(local.getDate()).padStart(2, '0')}T${String(h).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}:00`;
-    return fromZonedTime(stamp, TZ);
-  }
-  return now;
+  return nextAnswerStart(now, s) ?? new Date(now.getTime() + 24 * 60 * 60 * 1000);
 }
 
+/** Does a call ring the engineer right now? */
 export function isWithinAnsweringHours(now: Date, s: EngineerSettings): boolean {
-  const p = londonParts(now);
-  return s.answeringHours.some((w) => w.days.includes(p.day) && p.minutes >= toMinutes(w.from) && p.minutes < toMinutes(w.to));
+  return callStatus(now, s).ringThrough;
 }
 
 function sameLondonDay(a: Date, b: Date): boolean {
@@ -70,7 +54,7 @@ function sameLondonDay(a: Date, b: Date): boolean {
 
 export function isDigestDue(now: Date, lastDigestAt: Date | null, s: EngineerSettings): boolean {
   const p = londonParts(now);
-  if (!s.workdays.includes(p.day)) return false;
+  if (!isWorkday(now, s)) return false;
   if (p.minutes < toMinutes(s.digestTime)) return false;
   return !lastDigestAt || !sameLondonDay(lastDigestAt, now);
 }
