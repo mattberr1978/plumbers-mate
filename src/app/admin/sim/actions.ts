@@ -53,6 +53,24 @@ export async function simRecord(action: string, params: Record<string, string>, 
   return simVoice(action, { ...params, RecordingSid: recordingSid, RecordingUrl: url, RecordingDuration: '20' }, now);
 }
 
+/** Voice mode: the caller's real microphone audio plus the browser's transcript of it. */
+export async function simRecordAudio(form: FormData): Promise<SimResult> {
+  await requireAdmin();
+  const action = String(form.get('action') ?? '');
+  const params = JSON.parse(String(form.get('params') ?? '{}')) as Record<string, string>;
+  const words = String(form.get('words') ?? '');
+  const now = (form.get('now') as string | null) || null;
+  const audio = form.get('audio');
+  const db = await getDb();
+  const recordingSid = `REsim_${crypto.randomUUID()}`;
+  const recording =
+    audio instanceof File && audio.size > 0
+      ? { data: new Uint8Array(await audio.arrayBuffer()), contentType: audio.type || 'audio/webm' }
+      : undefined;
+  const url = await putFakeRecording(getProviders(db).files, recordingSid, words, recording);
+  return simVoice(action, { ...params, RecordingSid: recordingSid, RecordingUrl: url, RecordingDuration: String(form.get('seconds') ?? '0') }, now);
+}
+
 export async function simSms(from: string, to: string, body: string, now: string | null): Promise<void> {
   await requireAdmin();
   await post('/api/sms/incoming', { From: from, To: to, Body: body, MessageSid: `SMsim_${crypto.randomUUID()}` }, now);

@@ -57,6 +57,8 @@ On the phone, open `http://<that address>:3000/login`. The links inside simulate
 Stop the app with **Ctrl+C**. Stop it before running `npm run demo:reset`.
 
 ### Try this in the simulator
+**Voice mode:** tick **🎙 Voice mode** to hear the call through your speakers and leave the voicemail with your microphone. Use Chrome, Edge or Safari, and allow the mic when asked. Number keys 1–5 work as the keypad. What you say is transcribed by the browser and appears as you speak, and you can correct it before pressing **Finish message**. Gary's inbox then plays the real recording. Online this needs https, which Render provides.
+
 1. Leave the time on **Wed 10:00 – Gary on council job**, then press **Call**, then **3**. Say "Tom Reed SE3 7AA new combi please".
 2. The outbox shows the acknowledgement and the boiler photo link. Open the link and fill it in.
 3. Switch to **Wed 16:00**, call again, then press **Gary accepts** to see the ring-through screening.
