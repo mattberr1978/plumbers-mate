@@ -21,8 +21,11 @@ async function migrate(pg: PGlite) {
   }
 }
 
+// Small buffers keep the embedded demo database at ~150MB so the app fits a 512MB server.
+const LOW_MEMORY_CONF = ['shared_buffers=16MB', 'work_mem=1MB', 'maintenance_work_mem=8MB', 'wal_buffers=1MB', 'temp_buffers=1MB'];
+
 async function open(dataDir?: string): Promise<Db> {
-  const pg = dataDir ? new PGlite(dataDir) : new PGlite();
+  const pg = dataDir ? new PGlite(dataDir, { postgresqlconf: LOW_MEMORY_CONF }) : new PGlite({ postgresqlconf: LOW_MEMORY_CONF });
   await migrate(pg);
   return drizzle(pg, { schema });
 }

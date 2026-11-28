@@ -15,13 +15,10 @@ export const GARY = {
   basePostcode: 'SE12 8AA',
 };
 
-export async function seed() {
-  const db = await getDb();
+/** Load the demo engineers and sample enquiries into an empty database. Returns false if already seeded. */
+export async function seedDemo(db: Db): Promise<boolean> {
   const existing = await db.select().from(engineers);
-  if (existing.length) {
-    console.log('Already seeded — run `npm run demo:reset` to start fresh.');
-    return;
-  }
+  if (existing.length) return false;
   await db.insert(engineers).values([
     {
       ...GARY,
@@ -48,7 +45,12 @@ export async function seed() {
   ]);
   const [gary] = await db.select().from(engineers).orderBy(engineers.createdAt).limit(1);
   await seedSampleEnquiries(db, gary);
-  console.log('Seeded Gary Gas (with 6 sample enquiries) and Demo Heating.');
+  return true;
+}
+
+export async function seed() {
+  const seeded = await seedDemo(await getDb());
+  console.log(seeded ? 'Seeded Gary Gas (with 6 sample enquiries) and Demo Heating.' : 'Already seeded — run `npm run demo:reset` to start fresh.');
 }
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000);
