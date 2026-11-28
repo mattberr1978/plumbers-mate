@@ -14,6 +14,15 @@ export function middleware(req: NextRequest) {
     const password = decoded.slice(decoded.indexOf(':') + 1);
     if (password !== expected) return unauthorized();
   }
+  // Custom engineer domains (e.g. garygas.co.uk) serve that engineer's site at "/".
+  const host = (req.headers.get('host') ?? '').toLowerCase();
+  const appHost = new URL(process.env.APP_URL || 'http://localhost:3000').host.toLowerCase();
+  const isAppHost = host === appHost || host.startsWith('localhost') || host.startsWith('127.0.0.1') || host.endsWith('.vercel.app');
+  if (!isAppHost && host && (pathname === '/' || pathname === '/privacy')) {
+    const url = req.nextUrl.clone();
+    url.pathname = `/site/${encodeURIComponent(host)}${pathname === '/' ? '' : pathname}`;
+    return NextResponse.rewrite(url);
+  }
   return NextResponse.next();
 }
 

@@ -1,0 +1,73 @@
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '@/db/client';
+import { withTenant } from '@/db/client';
+import { enquiries, type Engineer } from '@/db/schema';
+import { normalisePhone } from '@/domain/phone';
+import { extractPostcode } from '@/domain/postcode';
+import { JOB_TYPES, type JobType } from '@/domain/types';
+import type { Clock } from '@/domain/time';
+import type { Providers } from '@/providers';
+import { acknowledge, createOrAttachEnquiry, enrichEnquiry } from './enquiries';
+import { InstallAnswersSchema, InstallError, storePhotos, validatePhotos, type Photo } from './install';
+
+export interface WebEnquiryInput {
+  name: string;
+  phone: string;
+  postcode: string;
+  jobType: JobType | string;
+  message?: string;
+  install?: unknown;
+  photos?: Photo[];
+  website?: string; // honeypot
+}
+
+export type WebEnquiryResult = { ok: true } | { ok: false; errors: Record<string, string> };
+
+const Base = z.object({
+  name: z.string().trim().min(1, 'Please tell us your name').max(80),
+  phone: z.string().refine((v) => !!normalisePhone(v), 'Please enter a UK phone number'),
+  postcode: z.string().refine((v) => !!extractPostcode(v), 'Please enter your postcode'),
+  jobType: z.enum(JOB_TYPES, { message: 'Please choose what you need' }),
+  message: z.string().trim().max(2000).optional(),
+});
+
+export async function submitWebEnquiry(db: Db, p: Providers, eng: Engineer, input: WebEnquiryInput, clock: Clock): Promise<WebEnquiryResult> {
+  if (input.website && input.website.trim()) return { ok: true };
+
+  const errors: Record<string, string> = {};
+  const base = Base.safeParse(input);
+  if (!base.success) for (const issue of base.error.issues) errors[String(issue.path[0])] ??= issue.message;
+
+  let install: z.infer<typeof InstallAnswersSchema> | null = null;
+  let photos: Photo[] = [];
+  if (input.jobType === 'install') {
+    const parsed = InstallAnswersSchema.safeParse(input.install ?? {});
+    if (!parsed.success) errors.install = 'Please fill in the boiler details';
+    else install = parsed.data;
+    try {
+      photos = validatePhotos(input.photos ?? [], 0);
+    } catch (e) {
+      if (e instanceof InstallError) errors.photos = e.message;
+      else throw e;
+    }
+  }
+  if (Object.keys(errors).length || !base.success) return { ok: false, errors };
+
+  const data = base.data;
+  const { enquiry } = await createOrAttachEnquiry(
+    db,
+    eng,
+    { source: 'web_form', rawPhone: data.phone, customerName: data.name, jobType: data.jobType, text: data.message, postcode: extractPostcode(data.postcode) ?? undefined },
+    clock,
+  );
+  if (install) {
+    const keys = await storePhotos(db, p, enquiry, photos);
+    await withTenant(db, eng.id, (tx) =>
+      tx.update(enquiries).set({ installAnswers: install, photoKeys: [...enquiry.photoKeys, ...keys] }).where(eq(enquiries.id, enquiry.id)),
+    );
+  }
+  const enriched = await enrichEnquiry(db, p, eng, enquiry.id);
+  await acknowledge(db, p, eng, enriched, clock);
+  return { ok: true };
+}

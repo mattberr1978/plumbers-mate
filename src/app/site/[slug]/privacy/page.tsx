@@ -1,0 +1,27 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { engineerForSite } from '@/server/site-data';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Privacy({ params }: { params: Promise<{ slug: string }> }) {
+  const eng = await engineerForSite((await params).slug);
+  if (!eng) notFound();
+  const days = eng.settings.retentionDays;
+  return (
+    <main className="mx-auto max-w-2xl space-y-4 p-6 text-slate-700">
+      <Link href={`/site/${eng.slug}`} className="underline">← Back</Link>
+      <h1 className="text-3xl font-bold text-slate-900">Privacy notice</h1>
+      <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Template – {eng.businessName} should check this with their own advisor before going live.</p>
+      <p>{eng.businessName} (“we”) uses the details you give us – your name, phone number, postcode, messages, voicemail recordings and any photos – only to respond to your enquiry and carry out the work you ask for.</p>
+      <h2 className="text-xl font-bold text-slate-900">Calls and texts</h2>
+      <p>When we can’t answer, calls go to voicemail. Your message is recorded and turned into text so we can call you back. We send texts to confirm your enquiry. Reply STOP to stop texts.</p>
+      <h2 className="text-xl font-bold text-slate-900">How long we keep it</h2>
+      <p>Voicemail recordings and photos are deleted after {days} days. Basic enquiry records are kept as needed for our business records.</p>
+      <h2 className="text-xl font-bold text-slate-900">Who we share it with</h2>
+      <p>We use service providers to run our phone line, texts and website, and they process data on our behalf. We don’t sell your data.</p>
+      <h2 className="text-xl font-bold text-slate-900">Your rights</h2>
+      <p>You can ask to see, correct or delete your details by calling or texting {eng.businessName}. You can also complain to the Information Commissioner’s Office (ico.org.uk).</p>
+    </main>
+  );
+}

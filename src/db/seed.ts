@@ -26,8 +26,8 @@ export async function seed() {
         ownerFirstName: 'Gary',
         areas: ['Lee', 'Lewisham', 'Hither Green', 'Blackheath', 'Eltham', 'Grove Park', 'Catford', 'Bromley'],
         reviews: [
-          { author: 'Sample review', text: 'Turned up when he said he would and had the boiler going in an hour.' },
-          { author: 'Sample review', text: 'Clear price, tidy work, sorted our landlord certificate same week.' },
+          { author: 'Placeholder', text: '[Add a real review from one of Gary’s customers here]' },
+          { author: 'Placeholder', text: '[Add a second real review – ask past customers for permission first]' },
         ],
       },
     },
