@@ -18,6 +18,19 @@ export interface FileStore {
   delete(key: string): Promise<void>;
 }
 
+export type Flag = 'gas_smell' | 'no_heat' | 'leak' | 'vulnerable';
+export const FLAGS: Flag[] = ['gas_smell', 'no_heat', 'leak', 'vulnerable'];
+export interface Reading {
+  customerName: string | null;
+  address: string | null;
+  postcode: string | null;
+  summary: string | null;
+  boilerMake: string | null;
+  flags: Flag[];
+}
+/** Pulls who/where/what out of an enquiry's free text, for the engineer only. */
+export interface Reader { read(text: string): Promise<Reading> }
+
 export interface Providers {
   messenger: Messenger;
   telephony: Telephony;
@@ -25,4 +38,5 @@ export interface Providers {
   travel: TravelTime;
   postcodes: PostcodeLookup;
   files: FileStore;
+  reader: Reader;
 }

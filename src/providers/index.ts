@@ -5,6 +5,7 @@ import { fakeMessenger, fakeTelephony } from './fake/outbox';
 import { diskFileStore } from './fake/files';
 import { fakeTranscriber } from './fake/transcriber';
 import { fakePostcodeLookup, fakeTravelTime } from './fake/geo';
+import { rulesReader } from './reader/rules';
 
 export type { Providers } from './types';
 
@@ -17,6 +18,7 @@ export function createFakeProviders(db: Db): Providers {
     travel: fakeTravelTime(),
     postcodes: fakePostcodeLookup(),
     files,
+    reader: rulesReader(),
   };
 }
 
