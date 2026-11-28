@@ -1,10 +1,16 @@
 #!/bin/sh
-# Render start: on first boot copy the pre-built demo database onto the persistent disk, then start the app.
+# Render start: make sure the persistent disk holds a complete demo database, then start the app.
+# Creating a database from scratch needs more memory than the server has, so a ready-made one is
+# built during the build (.demo-template) and copied here. Anything without the .demo-ready marker
+# (e.g. a half-made database from an earlier failed boot) is replaced.
 set -e
 DATA="${DATA_DIR:-/var/data}"
-if [ ! -d "$DATA/pg" ]; then
-  echo "First boot: copying demo data to $DATA"
+if [ ! -f "$DATA/.demo-ready" ]; then
+  echo "Installing demo data into $DATA"
   mkdir -p "$DATA"
+  rm -rf "$DATA/pg" "$DATA/files"
   cp -R .demo-template/. "$DATA/"
+else
+  echo "Using existing demo data in $DATA"
 fi
 exec node --max-old-space-size=256 node_modules/next/dist/bin/next start -H 0.0.0.0 -p "${PORT:-3000}"
