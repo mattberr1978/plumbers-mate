@@ -6,6 +6,7 @@ import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { acknowledge, createOrAttachEnquiry, enrichEnquiry, findEngineerByNumber, onceEvent } from './enquiries';
 import { response } from './voice';
+import { applyReading } from './reading';
 
 const STOP_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
 
@@ -37,6 +38,7 @@ async function processSms(db: Db, p: Providers, eng: Engineer, form: URLSearchPa
   await withTenant(db, eng.id, (tx) =>
     tx.insert(messages).values({ engineerId: eng.id, enquiryId: enquiry.id, direction: 'in', kind: 'customer_reply', toNumber: eng.businessNumber, fromNumber: from, body, providerSid: sid, createdAt: now }),
   );
-  const enriched = await enrichEnquiry(db, p, eng, enquiry.id);
-  if (created) await acknowledge(db, p, eng, enriched, clock);
+  await enrichEnquiry(db, p, eng, enquiry.id);
+  const read = await applyReading(db, p, eng, enquiry.id, clock);
+  if (created) await acknowledge(db, p, eng, read, clock);
 }

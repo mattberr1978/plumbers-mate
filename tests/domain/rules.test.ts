@@ -89,3 +89,9 @@ describe('travel bands', () => {
     expect(travelBand(null, s)).toBe('unknown');
   });
 });
+
+describe('postcode extraction from speech (reader regression)', () => {
+  it('ignores short words around a spelled-out postcode', () => {
+    expect(extractPostcode("This is Tom Reed at 3 Hill Road, it's S E 3 7 A A, need a service")).toBe('SE3 7AA');
+  });
+});

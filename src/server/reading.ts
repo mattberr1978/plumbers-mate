@@ -1,0 +1,48 @@
+import { and, eq } from 'drizzle-orm';
+import type { Db } from '@/db/client';
+import { withTenant } from '@/db/client';
+import { enquiries, messages, type Engineer, type Enquiry } from '@/db/schema';
+import { isFullPostcode } from '@/domain/postcode';
+import type { Clock } from '@/domain/time';
+import type { Providers } from '@/providers';
+import { FLAGS } from '@/providers/types';
+import { enrichEnquiry, getEnquiry, inboxLink, sendEngineerSms } from './enquiries';
+
+/**
+ * Run the reader over an enquiry's text and store what it finds – for the engineer only.
+ * Name, address and postcode are only filled in when missing; summary, boiler and flags follow the latest text.
+ */
+export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryId: string, clock: Clock): Promise<Enquiry> {
+  const e = await getEnquiry(db, eng.id, enquiryId);
+  if (!e?.transcript?.trim()) return e!;
+  const r = await p.reader.read(e.transcript);
+  const needsPostcode = !e.postcode || !isFullPostcode(e.postcode);
+  const newPostcode = needsPostcode && r.postcode ? r.postcode : null;
+  await withTenant(db, eng.id, (tx) =>
+    tx
+      .update(enquiries)
+      .set({
+        customerName: e.customerName ?? r.customerName,
+        address: e.address ?? r.address,
+        summary: r.summary ?? e.summary,
+        boilerMake: r.boilerMake ?? e.boilerMake,
+        flags: FLAGS.filter((f) => e.flags.includes(f) || r.flags.includes(f)),
+        ...(newPostcode ? { postcode: newPostcode } : {}),
+      })
+      .where(eq(enquiries.id, e.id)),
+  );
+  const updated = newPostcode ? await enrichEnquiry(db, p, eng, e.id) : (await getEnquiry(db, eng.id, e.id))!;
+
+  if (updated.flags.includes('gas_smell')) {
+    const sent = await withTenant(db, eng.id, (tx) =>
+      tx.select({ id: messages.id }).from(messages).where(and(eq(messages.enquiryId, e.id), eq(messages.kind, 'gas_alert'))),
+    );
+    if (!sent.length) {
+      const who = updated.customerName || updated.customerPhone || 'withheld number';
+      const where = updated.outcode || 'postcode ?';
+      await sendEngineerSms(db, p, eng, 'gas_alert', `GAS SMELL mentioned by ${who}, ${where}. Check they've rung 0800 111 999. ${inboxLink(e.id)}`, e.id);
+    }
+  }
+  void clock;
+  return (await getEnquiry(db, eng.id, e.id))!;
+}

@@ -7,6 +7,7 @@ import { ackPhrase, type Clock } from '@/domain/time';
 import { awayLabel, callStatus, isAway } from '@/domain/availability';
 import type { Providers } from '@/providers';
 import { recordingKeyFromUrl } from '@/providers/fake/transcriber';
+import { applyReading } from './reading';
 import { acknowledge, createOrAttachEnquiry, enrichEnquiry, findEngineerById, findEngineerByNumber, getEnquiry, onceEvent } from './enquiries';
 
 export type Query = Record<string, string | undefined>;
@@ -157,7 +158,8 @@ export const handleRecording: VoiceHandler = async (db, p, form, clock, query = 
       clock,
     );
     await linkCall(enquiry.id);
-    await acknowledge(db, p, eng, await enrichEnquiry(db, p, eng, enquiry.id), clock);
+    await enrichEnquiry(db, p, eng, enquiry.id);
+    await acknowledge(db, p, eng, await applyReading(db, p, eng, enquiry.id, clock), clock);
   });
   return goodbye;
 };

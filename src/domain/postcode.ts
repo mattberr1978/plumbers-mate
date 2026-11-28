@@ -17,7 +17,8 @@ function collapseSpelled(text: string): string {
     run = [];
   };
   for (const t of tokens) {
-    if (/^[A-Za-z0-9]{1,2}$/.test(t)) run.push(t);
+    // Spoken postcodes come out as single letters and 1–2 digit numbers ("S E 12 8 A B").
+    if (/^(?:[A-Za-z]|\d{1,2})$/.test(t)) run.push(t);
     else {
       flush();
       out.push(t);
@@ -42,7 +43,7 @@ function firstMatch(text: string): string | null {
 export function extractPostcode(text: string | null | undefined): string | null {
   if (!text) return null;
   const cleaned = text.replace(/\d{10,}/g, ' ');
-  return firstMatch(cleaned) ?? firstMatch(collapseSpelled(cleaned.replace(/[^A-Za-z0-9\s]/g, ' ')));
+  return firstMatch(cleaned) ?? firstMatch(collapseSpelled(cleaned.replace(/'/g, '').replace(/[^A-Za-z0-9\s]/g, ' ')));
 }
 
 export function outcodeOf(pc: string): string {
