@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/db/seed.ts",
-    "demo:reset": "rm -rf .data && tsx src/db/seed.ts"
+    "demo:reset": "rm -rf .data && tsx src/db/seed.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

@@ -44,3 +44,6 @@ next-env.d.ts
 .data-test/
 /test-results/
 /playwright-report/
+/.next-e2e/
+.data-e2e/
+/.next-build/
