@@ -27,8 +27,13 @@ async function open(dataDir?: string): Promise<Db> {
   return drizzle(pg, { schema });
 }
 
-export function createTestDb(): Promise<Db> {
-  return open();
+let testDb: Promise<Db> | null = null;
+/** One migrated in-memory database per test worker, wiped clean on every call. */
+export async function createTestDb(): Promise<Db> {
+  testDb ??= open();
+  const db = await testDb;
+  await db.execute(sql`TRUNCATE engineers, enquiries, messages, call_logs, processed_events, opt_outs, login_codes, sim_outbox CASCADE`);
+  return db;
 }
 
 const g = globalThis as unknown as { __pmDb?: Promise<Db> };
