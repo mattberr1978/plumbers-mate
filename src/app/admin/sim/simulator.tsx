@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fromZonedTime } from 'date-fns-tz';
 import type { SimStep } from '@/lib/twiml-read';
-import { clearOutbox, listOutbox, runCron, simAnswerBridge, simRecord, simRecordAudio, simSms, simVoice, type OutboxRow, type SimResult } from './actions';
+import { clearOutbox, listOutbox, runCron, simAnswerBridge, simCallStatus, simRecord, simRecordAudio, simSms, simVoice, type OutboxRow, type SimResult } from './actions';
 import { beep, recordVoicemail, speak, stopSpeaking, testSpeech, voiceSupport, type VoicemailRecording } from './browser-voice';
 
 interface Eng { id: string; slug: string; name: string; number: string; mobile: string }
@@ -57,7 +57,11 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
   const from = customCaller.trim() || caller;
   const now = useMemo(() => (localTime ? fromZonedTime(localTime, 'Europe/London').toISOString() : null), [localTime]);
 
-  const refresh = useCallback(async () => setOutbox(await listOutbox()), []);
+  const [callStatusText, setCallStatusText] = useState('');
+  const refresh = useCallback(async () => {
+    setOutbox(await listOutbox());
+    if (engId) setCallStatusText(await simCallStatus(engId, now));
+  }, [engId, now]);
   useEffect(() => {
     refresh();
     const t = setInterval(refresh, 2000);
@@ -244,6 +248,7 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
             <select className="mt-1 w-full rounded border p-2" value={engId} onChange={(e) => setEngId(e.target.value)}>
               {engineers.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.number})</option>)}
             </select>
+            {callStatusText && <span className="mt-1 block text-sm text-slate-600" data-testid="sim-call-status">{eng?.name.split(' ')[0]}’s calls: <b>{callStatusText}</b> <span className="text-slate-400">(set in his inbox → Hours)</span></span>}
           </label>
           <label className="block text-sm font-medium">Caller
             <select className="mt-1 w-full rounded border p-2" value={caller} onChange={(e) => setCaller(e.target.value)}>

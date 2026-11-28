@@ -184,6 +184,25 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const dg = await textsTo('+447700900200');
   check('D1', '3pm digest text to Gary', dg.some(x => /Gary Gas: \d+ new enquir/.test(x)));
 
+  // ---------- WORKING HOURS (real time, because overrides last until tonight) ----------
+  await sim.getByLabel('Pretend time (London)').first().selectOption('');
+  const realCall = async (n) => { await setCaller(n); await call(); const log = await callLog(); await hang(); return log; };
+  await g.goto(`${BASE}/inbox`);
+  await g.getByRole('button', { name: 'I’m free now' }).click(); await g.waitForTimeout(1000);
+  check('H1', 'Gary taps "I’m free now" → calls ring him', (await realCall('07700 900801')).includes('Ringing Gary'));
+  await g.getByRole('button', { name: 'I’m busy' }).click(); await g.waitForTimeout(1000);
+  check('H2', 'Gary taps "I’m busy" → calls go to the answerphone', !(await realCall('07700 900802')).includes('Ringing Gary'));
+  await g.getByRole('button', { name: 'Back to my hours' }).click(); await g.waitForTimeout(800);
+  await g.goto(`${BASE}/inbox/settings`);
+  const awayDate = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+  await g.locator('input[name=until]').fill(awayDate); await g.getByRole('button', { name: 'Set away' }).click(); await g.waitForTimeout(1000);
+  await setCaller('07700 900803'); await call(); await press('2'); await say('Service please SE13 5AB');
+  t = await textsTo('+447700900803');
+  check('H3', 'Away → menu says away, text says "(away until then)"', (await callLog()).includes('is away until') && t.some(x => x.includes('(away until then)')), t.join(' | ').slice(0, 120));
+  await g.goto(`${BASE}/inbox`);
+  await g.getByRole('button', { name: /I’m back/ }).click(); await g.waitForTimeout(800);
+  check('H4', 'Simulator shows Gary’s call status', (await sim.getByTestId('sim-call-status').count()) === 1);
+
   check('X', 'No browser errors on the simulator page', errors.length === 0, errors.join(' | '));
   console.log(results.map(r => `${r.ok ? 'PASS' : 'FAIL'}  ${r.id.padEnd(4)} ${r.name}${r.ok || !r.detail ? '' : `  [${r.detail}]`}`).join('\n'));
   console.log(`\n${results.filter(r => r.ok).length}/${results.length} passed`);

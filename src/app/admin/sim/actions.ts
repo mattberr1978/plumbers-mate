@@ -10,6 +10,7 @@ import { readTwiml, type SimStep } from '@/lib/twiml-read';
 import { simulateSms, simulateVoice } from '@/server/sim';
 import { runDigest, runRetention } from '@/server/digest';
 import { fixedClock, systemClock } from '@/domain/time';
+import { statusLabel } from '@/domain/availability';
 import { isAdminAuthorized } from '@/lib/admin-auth';
 import { config } from '@/config';
 
@@ -95,4 +96,12 @@ export async function runCron(job: 'digest' | 'retention', now: string | null): 
   const clock = now ? fixedClock(now) : systemClock;
   if (job === 'digest') return `Digest: ${await runDigest(db, p, clock)} sent`;
   return `Retention: ${await runRetention(db, p, clock)} files deleted`;
+}
+
+/** The selected engineer's call status at the pretend time, e.g. "Calls ring you until 7pm". */
+export async function simCallStatus(engineerId: string, now: string | null): Promise<string> {
+  await requireAdmin();
+  const db = await getDb();
+  const [eng] = await db.select().from(engineers).where(eq(engineers.id, engineerId));
+  return eng ? statusLabel(now ? new Date(now) : new Date(), eng.settings).text : '';
 }
