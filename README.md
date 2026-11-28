@@ -10,13 +10,31 @@ Enquiry capture for one-man-band gas engineers. Gary Gas (Lee, SE12) is the pilo
 
 Design: [`docs/superpowers/specs/2026-11-28-phase1-enquiry-capture-design.md`](docs/superpowers/specs/2026-11-28-phase1-enquiry-capture-design.md) · Build plan: [`docs/superpowers/plans/2026-11-28-phase1-enquiry-capture.md`](docs/superpowers/plans/2026-11-28-phase1-enquiry-capture.md) · Look and feel: [`DESIGN.md`](DESIGN.md)
 
-## Run the demo
+## Install Node.js (one-off)
 
-Requires Node 20+.
+You need **Node.js 20 or newer**. Check with `node -v` in a terminal. If it says "command not found" or shows a version below 20, install it:
+
+| Computer | How |
+|---|---|
+| **Mac** | `brew install node`, or download the **LTS** installer from https://nodejs.org |
+| **Windows** | Download the **LTS** installer (.msi) from https://nodejs.org and run it with the default options. Alternatively, in PowerShell: `winget install OpenJS.NodeJS.LTS` |
+| **Linux (Ubuntu/Debian)** | `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash - && sudo apt-get install -y nodejs` |
+
+Afterwards, **close the terminal and open a new one**, then check `node -v` again.
+
+You also need **git** to get the code: on Mac it's already there (or `brew install git`); on Windows use https://git-scm.com; on Linux run `sudo apt-get install -y git`. Then:
+
+```bash
+git clone https://github.com/mattberr1978/plumbers-mate.git
+cd plumbers-mate
+```
+
+On Windows, use **PowerShell** or **Windows Terminal**. All the `npm` commands below are the same on every computer.
+
+## Run the demo
 
 ```bash
 npm install
-cp .env.example .env.local     # optional – the defaults work for the demo
 npm run demo:reset             # fresh local database with Gary Gas + 6 sample enquiries
 npm run dev
 ```
@@ -28,7 +46,15 @@ npm run dev
 | http://localhost:3000/login | Gary's inbox. Log in with **07700 900200**; the code appears in the simulator's outbox. |
 | http://localhost:3000/admin/metrics | Pilot metrics for the last 7 days |
 
-**Show Gary on his phone:** put your computer and his phone on the same Wi-Fi and run `npm run dev -- -H 0.0.0.0`. Then open `http://<your-computer's-IP>:3000/login` on the phone.
+**Show Gary on his phone:** put your computer and his phone on the same Wi-Fi, and start the app with `npm run dev -- -H 0.0.0.0`. Find your computer's address:
+
+- **Mac:** `ipconfig getifaddr en0`
+- **Windows:** `ipconfig`, then look for the "IPv4 Address" line
+- **Linux:** `hostname -I`
+
+On the phone, open `http://<that address>:3000/login`. The links inside simulated texts still say `localhost`, so on the phone type the address yourself. On Windows, allow Node through the firewall if it asks.
+
+Stop the app with **Ctrl+C**. Stop it before running `npm run demo:reset`.
 
 ### Try this in the simulator
 1. Leave the time on **Wed 10:00 – Gary on council job**, then press **Call**, then **3**. Say "Tom Reed SE3 7AA new combi please".

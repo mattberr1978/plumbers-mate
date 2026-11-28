@@ -10,7 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/db/seed.ts",
-    "demo:reset": "rm -rf .data && tsx src/db/seed.ts",
+    "demo:reset": "node -e \"require('fs').rmSync('.data',{recursive:true,force:true})\" && tsx src/db/seed.ts",
     "e2e": "playwright test"
   },
   "dependencies": {
