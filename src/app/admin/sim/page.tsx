@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function SimPage() {
   const db = await getDb();
-  const engs = await db.select({ id: engineers.id, name: engineers.businessName, number: engineers.businessNumber, mobile: engineers.mobileNumber }).from(engineers);
+  const engs = await db.select({ id: engineers.id, name: engineers.businessName, number: engineers.businessNumber, mobile: engineers.mobileNumber }).from(engineers).orderBy(engineers.createdAt);
   return (
     <main className="mx-auto max-w-6xl p-4">
       <h1 className="text-2xl font-bold">Phone simulator</h1>

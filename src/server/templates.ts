@@ -3,7 +3,7 @@ import type { TemplateKey } from '@/domain/types';
 
 export const DEFAULT_TEMPLATES: Record<TemplateKey, string> = {
   ack: 'Thanks, {business} has your details. {first} will call you back {ackPhrase}. If you smell gas call 0800 111 999.',
-  postcodeRequest: 'To help {first} plan his route, please reply with your postcode.',
+  postcodeRequest: 'To help {first} plan the route, please reply with your postcode.',
   installLink: 'For a quicker quote, add a few photos of your boiler here: {link}',
   missedCall: 'Sorry we missed you – reply with your name, postcode and what you need, or {first} will call you back {ackPhrase}.',
   decline: "Sorry, {first} isn't able to help with this one. Thanks for getting in touch.",
