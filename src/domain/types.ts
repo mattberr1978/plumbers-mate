@@ -26,6 +26,8 @@ export interface EngineerSettings {
   override: { mode: 'free' | 'busy'; until: string } | null;
   /** Away (holiday / days off) until this London date (YYYY-MM-DD), exclusive. */
   away: { until: string } | null;
+  /** Feature flags switched for this engineer (see src/domain/features.ts). Missing = use the default. */
+  features?: Record<string, boolean>;
 }
 
 export interface Branding {

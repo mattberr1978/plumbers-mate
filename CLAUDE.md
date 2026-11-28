@@ -12,6 +12,7 @@ The people using it are busy tradespeople: plain words, big buttons, nothing cle
 - Never weaken a test or the CI checks to make something pass.
 
 ## How to work
+- **Every new feature goes behind a feature flag** (`src/domain/features.ts`): add it with `demo: true, live: false`, check it with `isFeatureOn(eng, 'key')` on the server, and test both on and off. With the flag off, the app must behave exactly as before. Matt switches features on at `/admin/features`. Bug fixes and refactors don't need a flag.
 - One small change per PR (at most a day's work), tied to one GitHub issue (`Closes #N`).
 - Test first: write a failing test, make it pass, then tidy up. Vitest for logic, Playwright for journeys.
 - Before opening a PR, all of these must pass locally:
@@ -30,7 +31,7 @@ The people using it are busy tradespeople: plain words, big buttons, nothing cle
 - `src/domain` – pure rules (hours, jobs, postcodes, phone numbers). Times are Europe/London.
 - `src/server` – enquiries, voice/SMS webhooks (Twilio-shaped), reading, settings, inbox.
 - `src/providers` – pluggable providers; `fake` ones write to `sim_outbox` for the simulator.
-- `src/app` – Next.js App Router: `/site/[slug]` website, `/inbox` Gary's inbox, `/admin/sim` phone simulator.
+- `src/app` – Next.js App Router: `/site/[slug]` website, `/inbox` Gary's inbox, `/admin/sim` phone simulator, `/admin/features` feature switches.
 - `src/db` – Drizzle + PGlite, migrations, demo seed (`data/demo-enquiries.json`).
 - Design tokens and rules: `DESIGN.md`. Specs and plans: `docs/superpowers/`.
 - Security must-do before any real phone number: verify Twilio/WhatsApp webhook signatures.

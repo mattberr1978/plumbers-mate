@@ -1,0 +1,45 @@
+/**
+ * Feature flags. Every new feature is built behind a flag so unfinished or untested work can be
+ * merged safely: it shows in the demo but stays off for real engineers until Matt switches it on.
+ *
+ * Who wins, strongest first:
+ *   1. FEATURES_OFF (env, comma list) – kill switch for everyone.
+ *   2. FEATURES_ON (env, comma list) – on for everyone.
+ *   3. The engineer's own setting (switched in /admin/features).
+ *   4. The default: `demo` in demo mode, `live` otherwise.
+ *
+ * To add a feature: add an entry below (demo: true, live: false), check it with isFeatureOn(eng, 'key')
+ * on the server, and test both states. When a feature has been on for everyone for a while, delete the
+ * flag and the old code path.
+ */
+export interface FeatureDef {
+  label: string;
+  /** One plain sentence for Matt: what changes for Gary or his customers when this is on. */
+  description: string;
+  demo: boolean;
+  live: boolean;
+}
+
+export const FEATURES = {} satisfies Record<string, FeatureDef>;
+
+export type FeatureKey = keyof typeof FEATURES;
+
+export interface FeatureContext {
+  demo: boolean;
+  overrides: Record<string, boolean>;
+  envOn: string[];
+  envOff: string[];
+}
+
+export function featureOn<R extends Record<string, FeatureDef>>(key: keyof R & string, ctx: FeatureContext, registry: R): boolean {
+  const def = Object.prototype.hasOwnProperty.call(registry, key) ? registry[key] : undefined;
+  if (!def) return false;
+  if (ctx.envOff.includes(key)) return false;
+  if (ctx.envOn.includes(key)) return true;
+  if (typeof ctx.overrides[key] === 'boolean') return ctx.overrides[key];
+  return ctx.demo ? def.demo : def.live;
+}
+
+export function parseFeatureList(raw: string | undefined): string[] {
+  return (raw ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+}
