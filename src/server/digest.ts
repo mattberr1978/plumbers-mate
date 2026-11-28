@@ -6,6 +6,7 @@ import { isDigestDue, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { inboxLink, sendEngineerSms } from './enquiries';
 import { render } from './templates';
+import { mergeSettings } from './settings';
 
 export function digestSummary(n: number, noHeat: number, installs: number): string {
   const parts = [noHeat && `${noHeat} no heat`, installs && `${installs} install`].filter(Boolean);
@@ -30,7 +31,7 @@ export async function runDigest(db: Db, p: Providers, clock: Clock): Promise<num
       await sendEngineerSms(db, p, eng, 'digest', render(eng, 'digest', { summary, link: inboxLink() }));
       sent++;
     }
-    await db.update(engineers).set({ settings: { ...eng.settings, lastDigestAt: now.toISOString() } }).where(eq(engineers.id, eng.id));
+    await mergeSettings(db, eng.id, { lastDigestAt: now.toISOString() });
   }
   return sent;
 }

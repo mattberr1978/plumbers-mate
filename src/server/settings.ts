@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { toZonedTime } from 'date-fns-tz';
 import type { Db } from '@/db/client';
@@ -23,10 +23,18 @@ export type HoursForm = z.infer<typeof HoursFormSchema>;
 
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
+/** Merge only the changed keys into settings in the database, so concurrent writers (e.g. the digest) aren't undone. */
 async function update(db: Db, engId: string, patch: (s: EngineerSettings) => Partial<EngineerSettings>) {
   const eng = await findEngineerById(db, engId);
   if (!eng) throw new Error('Engineer not found');
-  await db.update(engineers).set({ settings: { ...eng.settings, ...patch(eng.settings) } }).where(eq(engineers.id, engId));
+  await mergeSettings(db, engId, patch(eng.settings));
+}
+
+export async function mergeSettings(db: Db, engId: string, patch: Partial<EngineerSettings>) {
+  await db
+    .update(engineers)
+    .set({ settings: sql`${engineers.settings} || ${JSON.stringify(patch)}::jsonb` })
+    .where(eq(engineers.id, engId));
 }
 
 export async function saveHours(db: Db, engId: string, input: unknown): Promise<{ ok: true } | { ok: false; errors: Record<string, string> }> {

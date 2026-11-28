@@ -88,7 +88,9 @@ export function promise(now: Date, s: EngineerSettings): string {
     const back = firstDayWithHours(s.away!.until, s);
     return back ? `on ${longDate(back.date)} after ${hourLabel(back.window.from)} (away until then)` : 'as soon as possible';
   }
-  const today = windowFor(l.day, s);
+  // Busy today means no call-back today: promise the next day with hours.
+  const busy = activeOverride(now, s)?.mode === 'busy';
+  const today = busy ? null : windowFor(l.day, s);
   if (today && l.minutes < mins(today.from)) return `after ${hourLabel(today.from)} today`;
   if (today && l.minutes < mins(today.to)) return 'later today';
   const next = firstDayWithHours(addDays(l.date, 1), s);
