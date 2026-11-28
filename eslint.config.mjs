@@ -18,7 +18,17 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      ".next-*/**",
+      ".demo-template/**",
+      ".data/**",
+      ".data-e2e/**",
+      "test-results/**",
+      "playwright-report/**",
     ],
+  },
+  {
+    files: ["**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
   },
 ];
 

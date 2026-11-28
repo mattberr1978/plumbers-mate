@@ -1,0 +1,35 @@
+# Plumbers Mate – house rules for agents
+
+Plumbers Mate catches missed calls for one-man-band gas engineers and turns them into jobs ("never miss a big job").
+Pilot customer: Gary Gas (Lee, SE12). Owners: Matt (product/tech) and Gary (trade), 50/50.
+The people using it are busy tradespeople: plain words, big buttons, nothing clever.
+
+## Never
+- Never push to `main`, merge a pull request, or deploy. Every change goes through a PR that Matt approves.
+- Never read, write, print or commit secrets (`.env*`, API keys, tokens, Render settings).
+- Never use real customer data. Demo data only (Ofcom drama-range numbers, fictional names).
+- Never contact Gary, customers or anyone outside this repo, and never sign up for or pay for anything.
+- Never weaken a test or the CI checks to make something pass.
+
+## How to work
+- One small change per PR (at most a day's work), tied to one GitHub issue (`Closes #N`).
+- Test first: write a failing test, make it pass, then tidy up. Vitest for logic, Playwright for journeys.
+- Before opening a PR, all of these must pass locally:
+  - `npm run typecheck`
+  - `npx eslint .`
+  - `npm test`
+  - `npm run e2e`
+  - `npx tsx scripts/reader-eval.ts --min 95` and `npx tsx scripts/reader-eval.ts --file data/reader-holdout.json --min 85`
+  - The 41-journey UAT against a production build (see `.github/workflows/ci.yml` for the exact commands).
+- Don't tune the reader rules on `data/reader-holdout.json`; it's the honest check.
+- PR description in plain English for Matt: what changed, why, how to check it on the preview, screenshots for anything visual, risks.
+- If an issue is unclear or needs a product/money/security decision, don't guess: comment on the issue, add the `needs-decision` label and stop.
+
+## Map
+- `src/domain` – pure rules (hours, jobs, postcodes, phone numbers). Times are Europe/London.
+- `src/server` – enquiries, voice/SMS webhooks (Twilio-shaped), reading, settings, inbox.
+- `src/providers` – pluggable providers; `fake` ones write to `sim_outbox` for the simulator.
+- `src/app` – Next.js App Router: `/site/[slug]` website, `/inbox` Gary's inbox, `/admin/sim` phone simulator.
+- `src/db` – Drizzle + PGlite, migrations, demo seed (`data/demo-enquiries.json`).
+- Design tokens and rules: `DESIGN.md`. Specs and plans: `docs/superpowers/`.
+- Security must-do before any real phone number: verify Twilio/WhatsApp webhook signatures.

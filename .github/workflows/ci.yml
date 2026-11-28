@@ -1,0 +1,64 @@
+name: CI
+
+# Runs on every pull request and on main. A PR should only be merged when this is green.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PROVIDERS: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npx eslint .
+      - name: Unit and integration tests
+        run: npm test
+      - name: Voicemail reader scores (examples and unseen holdout)
+        run: |
+          npx tsx scripts/reader-eval.ts --min 95
+          npx tsx scripts/reader-eval.ts --file data/reader-holdout.json --min 85
+      - name: End-to-end tests
+        run: npm run e2e
+
+      - name: Demo journeys (41) against a production build
+        env:
+          NODE_ENV: production
+          DATA_DIR: /tmp/uat-data
+          SESSION_SECRET: ci-session-secret-ci-session-secret-ci
+          CRON_SECRET: ci-cron-secret-ci-cron-secret
+          ADMIN_PASSWORD: ci-admin-password
+          PORT: 10000
+          RENDER_EXTERNAL_URL: http://localhost:10000
+          UAT_URL: http://localhost:10000
+        run: |
+          npm run build
+          npm run build:demo-data
+          (sh scripts/start-demo.sh > /tmp/server.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf localhost:10000/api/health && break; sleep 2; done
+          node scripts/uat.cjs | tee /tmp/uat.log
+          grep -q "41/41 passed" /tmp/uat.log
+
+      - name: Keep logs and screenshots if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-logs
+          path: |
+            test-results
+            /tmp/server.log
+            /tmp/uat.log
+          if-no-files-found: ignore

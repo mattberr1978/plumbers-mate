@@ -1,7 +1,8 @@
 /**
  * Scores the voicemail reader against data/demo-enquiries.json (hand-labelled examples).
  * Uses Claude when ANTHROPIC_API_KEY is set, otherwise the built-in rules.
- *   npx tsx scripts/reader-eval.ts [--file data/reader-holdout.json] [--out report.md]
+ *   npx tsx scripts/reader-eval.ts [--file data/reader-holdout.json] [--out report.md] [--min 90]
+ *   --min: exit with an error if any field scores below this percentage (used by CI).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { rulesReader } from '../src/providers/reader/rules';
@@ -64,6 +65,15 @@ async function main() {
   if (outIdx > 0) writeFileSync(process.argv[outIdx + 1], report);
   console.log(report.split('## Every example')[0]);
   console.log(`${misses.length} misses`);
+  const minIdx = process.argv.indexOf('--min');
+  if (minIdx > 0) {
+    const min = Number(process.argv[minIdx + 1]);
+    const low = [...FIELDS.map((f) => [f, score[f]] as const), ['summary written', summaries] as const].filter(([, s]) => (100 * s) / n < min);
+    if (low.length) {
+      console.error(`Below ${min}%: ${low.map(([f]) => f).join(', ')}`);
+      process.exit(1);
+    }
+  }
 }
 
 main();
