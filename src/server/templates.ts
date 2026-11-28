@@ -1,0 +1,18 @@
+import type { Engineer } from '@/db/schema';
+import type { TemplateKey } from '@/domain/types';
+
+export const DEFAULT_TEMPLATES: Record<TemplateKey, string> = {
+  ack: 'Thanks, {business} has your details. {first} will call you back {ackPhrase}. If you smell gas call 0800 111 999.',
+  postcodeRequest: 'To help {first} plan the route, please reply with your postcode.',
+  installLink: 'For a quicker quote, add a few photos of your boiler here: {link}',
+  missedCall: 'Sorry we missed you – reply with your name, postcode and what you need, or {first} will call you back {ackPhrase}.',
+  decline: "Sorry, {first} isn't able to help with this one. Thanks for getting in touch.",
+  urgentAlert: 'URGENT no heat: {who}, {where}. {link}',
+  digest: '{business}: {summary}. {link}',
+};
+
+export function render(eng: Engineer, key: TemplateKey, vars: Record<string, string> = {}): string {
+  const tpl = eng.settings.templates?.[key] ?? DEFAULT_TEMPLATES[key];
+  const all: Record<string, string> = { business: eng.businessName, first: eng.branding.ownerFirstName || eng.businessName, ...vars };
+  return tpl.replace(/\{(\w+)\}/g, (m, k: string) => (k in all ? all[k] : m));
+}
