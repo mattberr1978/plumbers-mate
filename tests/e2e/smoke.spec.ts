@@ -23,7 +23,7 @@ test('a missed call becomes a boiler quote Gary can call back', async ({ browser
   // 2. Call at Wed 10:00, press 3, leave a message.
   await sim.getByRole('button', { name: '📞 Call' }).click();
   await sim.getByRole('button', { name: '3', exact: true }).click();
-  await sim.getByLabel('What the caller says').fill("Hi it's Tom Reed, SE3 7AA, new combi please");
+  await sim.getByLabel('What the caller says').fill("Hi it's Nadia Brooks, SE3 7AA, new combi please");
   await sim.getByRole('button', { name: 'Leave message' }).click();
 
   // 3. Outbox shows the ack and the install link.
@@ -51,14 +51,14 @@ test('a missed call becomes a boiler quote Gary can call back', async ({ browser
   await gary.getByRole('button', { name: 'Open Gary Gas’s inbox' }).click();
 
   // 6. The enquiry is in the inbox with area and travel time.
-  const row = gary.getByTestId('inbox-list').locator('a', { hasText: 'SE3 Blackheath' });
-  await expect(row).toContainText('Tom Reed');
+  const row = gary.getByTestId('inbox-list').locator('a', { hasText: 'Nadia Brooks' });
+  await expect(row).toContainText('Nadia Brooks');
   await expect(row).toContainText('14 min');
 
   // 7. Gary calls back through the business number.
   await row.click();
   await expect(gary.getByText('Current boiler')).toBeVisible();
-  await gary.getByRole('button', { name: /Call Tom Reed/ }).click();
-  await expect(gary.getByRole('status')).toHaveText('Answer your phone – we’ll put you through to Tom Reed.');
+  await gary.getByRole('button', { name: /Call Nadia Brooks/ }).click();
+  await expect(gary.getByRole('status')).toHaveText('Answer your phone – we’ll put you through to Nadia Brooks.');
   await expect(outbox).toContainText('to connect him to +447700900555');
 });
