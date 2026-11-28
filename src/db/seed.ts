@@ -2,10 +2,16 @@ import { randomBytes } from 'node:crypto';
 import { getDb, withTenant, type Db } from './client';
 import { engineers, enquiries, type Engineer } from './schema';
 import { DEFAULT_SETTINGS } from '@/domain/types';
-import { urgencyOf } from '@/domain/jobs';
+import { urgencyOf, jobTypeFromDigit } from '@/domain/jobs';
+import type { JobType } from '@/domain/types';
+import { normalisePhone, phoneKind } from '@/domain/phone';
+import { outcodeOf } from '@/domain/postcode';
+import examples from '../../data/demo-enquiries.json';
 import { getProviders } from '@/providers';
 import { putFakeRecording } from '@/providers/fake/transcriber';
 import { readWithRules } from '@/providers/reader/rules';
+
+const GARY_FIRST_NAME = 'Gary';
 
 export const GARY = {
   slug: 'gary-gas',
@@ -25,7 +31,7 @@ export async function seedDemo(db: Db): Promise<boolean> {
       ...GARY,
       settings: DEFAULT_SETTINGS,
       branding: {
-        ownerFirstName: 'Gary',
+        ownerFirstName: GARY_FIRST_NAME,
         about: 'Gary is a Gas Safe registered engineer based in Lee. Day to day he services boilers across South-East London, so he has seen most makes and most faults. He works for himself, so the person you speak to is the person who turns up.',
         areas: ['Lee', 'Lewisham', 'Hither Green', 'Blackheath', 'Eltham', 'Grove Park', 'Catford', 'Bromley'],
         reviews: [
@@ -52,40 +58,63 @@ export async function seedDemo(db: Db): Promise<boolean> {
 
 export async function seed() {
   const seeded = await seedDemo(await getDb());
-  console.log(seeded ? 'Seeded Gary Gas (with 6 sample enquiries) and Demo Heating.' : 'Already seeded — run `npm run demo:reset` to start fresh.');
+  console.log(seeded ? 'Seeded Gary Gas (with 31 sample enquiries) and Demo Heating.' : 'Already seeded — run `npm run demo:reset` to start fresh.');
 }
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000);
 
-/** Fictional sample enquiries (Ofcom drama-range numbers) so the inbox isn't empty in a demo. */
+type Example = { id: string; source: 'call' | 'sms' | 'web_form' | 'missed_call'; digit?: string; from?: string; name?: string; phone?: string; postcode?: string; jobType?: JobType; hoursAgo: number; text: string };
+
+/** The job a caller picked, upgraded to a boiler install when they asked for a new boiler or a quote (as applyReading does live). */
+function exampleJob(e: Example): JobType | null {
+  if (e.source === 'web_form') return e.jobType ?? 'other';
+  if (e.source !== 'call') return null;
+  const job = jobTypeFromDigit(e.digit ?? '') ?? 'other';
+  return job === 'other' && /\b(new|replace(?:ment)?|quote)\b[\w\s]{0,20}\b(boiler|combi)\b/i.test(e.text) ? 'install' : job;
+}
+
+/**
+ * Fictional Gary Gas enquiries (Ofcom drama-range numbers) so the demo inbox looks like a real week:
+ * the 30 hand-written examples in data/demo-enquiries.json, read by the rules reader like a live voicemail.
+ * Anything older than 9 hours (bar gas smells) is marked done, so the open list is about a dozen.
+ */
 async function seedSampleEnquiries(db: Db, gary: Engineer) {
-  const files = getProviders(db).files;
-  const samples: (Partial<typeof enquiries.$inferInsert> & { say?: string })[] = [
-    { source: 'call', jobType: 'no_heat', customerPhone: '+447700900501', phoneKind: 'mobile', postcode: 'SE9 4AB', outcode: 'SE9', areaName: 'Eltham', travelMinutes: 15, say: "Hi, it's Mrs Patel, SE9 4AB. No heating or hot water since this morning.", createdAt: hoursAgo(2) },
-    { source: 'web_form', jobType: 'install', customerName: 'J. Okafor', customerPhone: '+447700900502', phoneKind: 'mobile', postcode: 'SE12 9QR', outcode: 'SE12', areaName: 'Lee', travelMinutes: 5, transcript: 'Old back boiler, looking to switch to a combi.', installAnswers: { propertyType: 'house', bedrooms: 3, bathrooms: 1, boilerType: 'regular', boilerLocation: 'Living room fireplace', timescale: '1_3_months' }, createdAt: hoursAgo(3) },
-    { source: 'missed_call', customerPhone: '+447700900503', phoneKind: 'mobile', createdAt: hoursAgo(4) },
-    { source: 'sms', jobType: 'service_cert', customerPhone: '+447700900504', phoneKind: 'mobile', postcode: 'SE13 6LH', outcode: 'SE13', areaName: 'Lewisham', travelMinutes: 12, transcript: 'Hi, I need a landlord gas safety certificate for my flat in SE13 6LH, due next month.', createdAt: hoursAgo(5) },
-    { source: 'call', jobType: 'plumbing', customerPhone: '+442083180505', phoneKind: 'landline', postcode: 'SE6 2AA', outcode: 'SE6', areaName: 'Catford', travelMinutes: 15, say: 'Hello, dripping tap and a leaking radiator valve, SE6 2AA. Please ring the house phone.', createdAt: hoursAgo(26) },
-    { source: 'web_form', jobType: 'other', customerName: 'Sam', customerPhone: '+447700900506', phoneKind: 'mobile', postcode: 'SW11 1AA', outcode: 'SW11', areaName: 'Battersea', travelMinutes: 55, transcript: 'Can you fit a new outside tap?', createdAt: hoursAgo(28) },
-  ];
-  for (const { say, ...e } of samples) {
-    const sid = `REseed_${randomBytes(6).toString('hex')}`;
-    const recordingKey = say ? (await putFakeRecording(files, sid, say)).replace('fake://', '') : null;
-    const r = readWithRules(say ?? e.transcript ?? '');
+  const p = getProviders(db);
+  const all: Example[] = [...(examples as Example[]), { id: 'm01', source: 'missed_call', from: '+447700900503', hoursAgo: 0.5, text: '' }];
+  for (const e of all) {
+    const createdAt = hoursAgo(e.hoursAgo);
+    const phone = e.phone ?? e.from ?? '';
+    const isCall = e.source === 'call';
+    const recordingKey = isCall ? (await putFakeRecording(p.files, `REseed_${randomBytes(6).toString('hex')}`, e.text)).replace('fake://', '') : null;
+    const r = readWithRules(e.text, { engineerFirstName: GARY_FIRST_NAME });
+    const jobType = exampleJob(e);
+    const pc = e.postcode ?? r.postcode;
+    const info = pc ? await p.postcodes.lookup(pc) : null;
+    const travelMinutes = info ? await p.travel.minutesFrom(outcodeOf(GARY.basePostcode), info.postcode) : null;
+    const status = e.hoursAgo >= 9 && !r.flags.includes('gas_smell') ? 'done' : 'open';
     await withTenant(db, gary.id, (tx) =>
       tx.insert(enquiries).values({
         engineerId: gary.id,
-        customerName: r.customerName,
+        source: e.source,
+        jobType,
+        customerName: e.name ?? r.customerName,
+        customerPhone: normalisePhone(phone) ?? phone,
+        phoneKind: phoneKind(phone),
         address: r.address,
-        summary: r.summary,
+        postcode: info?.postcode ?? null,
+        outcode: info?.outcode ?? null,
+        areaName: info?.areaName ?? null,
+        travelMinutes,
+        summary: e.source === 'missed_call' ? null : r.summary,
         boilerMake: r.boilerMake,
         flags: r.flags,
-        urgency: urgencyOf(e.jobType ?? null),
+        urgency: urgencyOf(jobType),
         installToken: randomBytes(16).toString('base64url'),
-        transcript: say ?? null,
+        transcript: e.text || null,
         recordingKey,
-        updatedAt: e.createdAt,
-        ...e,
+        status,
+        createdAt,
+        updatedAt: createdAt,
       } as typeof enquiries.$inferInsert),
     );
   }
