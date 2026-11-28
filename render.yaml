@@ -7,8 +7,10 @@ services:
     runtime: node
     plan: starter            # needed for a persistent disk (free instances lose their files)
     region: frankfurt        # closest Render region to the UK
-    buildCommand: npm ci --include=dev && npm run build
-    startCommand: npm run start:render
+    buildCommand: npm ci --include=dev && npm run build && npm run build:demo-data
+    # Copies the demo database built during the build onto the disk on first boot (creating one needs
+    # more memory than the server has), then starts Next directly to stay under the 512MB limit.
+    startCommand: sh scripts/start-demo.sh
     healthCheckPath: /
     disk:
       name: demo-data

@@ -11,12 +11,19 @@ import { requireEngineer } from '@/server/session';
 
 const OUTCOMES: Outcome[] = ['won', 'lost', 'not_suitable'];
 
-export async function doneAction(id: string, form: FormData) {
+export async function doneAction(id: string) {
   const eng = await requireEngineer();
-  const o = String(form.get('outcome') ?? '');
-  await closeEnquiry(await getDb(), eng.id, id, OUTCOMES.includes(o as Outcome) ? (o as Outcome) : undefined);
+  await closeEnquiry(await getDb(), eng.id, id);
   revalidatePath('/inbox');
-  redirect('/inbox');
+  redirect(`/inbox/${id}`);
+}
+
+/** Optional, after Done: did they get the job? */
+export async function outcomeAction(id: string, outcome: Outcome) {
+  if (!OUTCOMES.includes(outcome)) return;
+  const eng = await requireEngineer();
+  await closeEnquiry(await getDb(), eng.id, id, outcome);
+  revalidatePath(`/inbox/${id}`);
 }
 
 export async function declineAction(id: string) {
@@ -45,7 +52,7 @@ export async function callBackAction(id: string): Promise<{ ok: boolean; message
   const db = await getDb();
   try {
     await callBack(db, getProviders(db), eng, id);
-    return { ok: true, message: 'Your phone will ring – answer to connect.' };
+    return { ok: true, message: 'Answer your phone – we’ll put you through.' };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }

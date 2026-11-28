@@ -1,0 +1,12 @@
+[
+ {"id":"h01","source":"call","text":"hiya it's Kev at 9 Taunton Road SE12 8PB the boiler's showing an EA fault and there's no hot water","expect":{"customerName":"Kev","address":"9 Taunton Road","postcode":"SE12 8PB","boilerMake":null,"flags":["no_heat"]}},
+ {"id":"h02","source":"call","text":"Hello there, Mrs Dobson speaking, my Worcester is making a whistling noise, I'm in Blackheath SE3 0TB, I'm 79","expect":{"customerName":"Mrs Dobson","address":null,"postcode":"SE3 0TB","boilerMake":"Worcester Bosch","flags":["vulnerable"]}},
+ {"id":"h03","source":"sms","text":"Hi, water coming out of the pressure release pipe outside. Is that bad? SE13 6QD. Thanks, Anna","expect":{"customerName":"Anna","address":null,"postcode":"SE13 6QD","boilerMake":null,"flags":[]}},
+ {"id":"h04","source":"call","text":"yes hello I think there's a gas smell near the boiler cupboard can someone come today please 55 Lee High Road SE13 5PL","expect":{"customerName":null,"address":"55 Lee High Road","postcode":"SE13 5PL","boilerMake":null,"flags":["gas_smell"]}},
+ {"id":"h05","source":"sms","text":"Need a quote to replace an old Glowworm with a combi please, 2 bed flat SE12 0LB","expect":{"customerName":null,"address":null,"postcode":"SE12 0LB","boilerMake":"Glow-worm","flags":[]}},
+ {"id":"h06","source":"call","text":"It's Ravi Patel calling, heating comes on but radiators only lukewarm, could be the pump, SE9 5HX","expect":{"customerName":"Ravi Patel","address":null,"postcode":"SE9 5HX","boilerMake":null,"flags":[]}},
+ {"id":"h07","source":"call","text":"hello I'm ringing about my mum she's disabled and her heating's gone off at 31 Weigall Road SE12 8HE","expect":{"customerName":null,"address":"31 Weigall Road","postcode":"SE12 8HE","boilerMake":null,"flags":["no_heat","vulnerable"]}},
+ {"id":"h08","source":"sms","text":"Burst pipe under the stairs!! Water everywhere, turned off at stopcock. 4 Lampmead Road SE12 8QL","expect":{"customerName":null,"address":"4 Lampmead Road","postcode":"SE12 8QL","boilerMake":null,"flags":["leak"]}},
+ {"id":"h09","source":"call","text":"Hi Gary it's Linda you fitted my Vaillant two years ago it's due a service Lee Green SE12 8RZ","expect":{"customerName":"Linda","address":null,"postcode":"SE12 8RZ","boilerMake":"Vaillant","flags":[]}},
+ {"id":"h10","source":"call","text":"er yeah my boiler keeps losing pressure every couple of days and I have to top it up, it's an Ideal Logic, Grove Park SE12 9NP","expect":{"customerName":null,"address":null,"postcode":"SE12 9NP","boilerMake":"Ideal","flags":[]}}
+]

@@ -1,12 +1,34 @@
 @import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/public-sans";
 
-:root {
-  --background: #ffffff;
-  --foreground: #0f172a;
+/* Design tokens – see DESIGN.md. Pages use these names, never raw values. */
+@theme {
+  --color-ink: #14213d;
+  --color-body: #3d4656;
+  --color-muted: #5f6673;
+  --color-cream: #fbf8f3;
+  --color-paper: #ffffff;
+  --color-line: #e7e1d6;
+  --color-primary: #c2410c;
+  --color-primary-hover: #9a3412;
+  --color-primary-soft: #fff1e6;
+  --color-accent: #f2b544;
+  --color-on-ink-muted: #c9cfdb;
+
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  --shadow-card: 0 1px 2px rgb(20 33 61 / 0.06), 0 8px 24px -12px rgb(20 33 61 / 0.18);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--font-sans);
 }

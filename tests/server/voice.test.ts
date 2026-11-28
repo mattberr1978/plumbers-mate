@@ -33,7 +33,7 @@ describe('voice webhooks', () => {
     const xml = await voice.handleIncoming(db, p, form({ CallSid: 'CA1', From: '+447700900123', To: BIZ }), WED_10);
     expect(xml).toContain('<Gather');
     expect(xml).toContain('If you smell gas, hang up and call 0800 111 999 now.');
-    expect(xml).toContain('Press 1 for no heating or hot water');
+    expect(xml).toContain('Press 1 for no heating or a leak');
     expect(xml).not.toContain('<Dial');
   });
 
@@ -61,10 +61,10 @@ describe('voice webhooks', () => {
     expect(after).toContain('<Gather');
   });
 
-  it('menu digit 3 records with job=install', async () => {
+  it('menu digit 3 (new boiler or anything else) records with job=other', async () => {
     const xml = await voice.handleMenu(db, p, form({ CallSid: 'CA5', Digits: '3', To: BIZ }), WED_10, {});
     expect(xml).toContain('<Record');
-    expect(xml).toContain('job=install');
+    expect(xml).toContain('job=other');
     expect(xml).toContain('Your message will be recorded.');
   });
 

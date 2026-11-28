@@ -41,9 +41,9 @@ npm run dev
 
 | URL | What it is |
 |---|---|
-| http://localhost:3000/site/gary-gas | Gary's public website |
+| http://localhost:3000/site/gary-gas | Gary's public website. In demo mode its **Call** buttons open the phone simulator with Gary selected. |
 | http://localhost:3000/admin/sim | **Phone simulator.** Play the customer and see every text/call in the outbox. Basic auth with any username and password `admin` (`ADMIN_PASSWORD`). |
-| http://localhost:3000/login | Gary's inbox. Log in with **07700 900200**; the code appears in the simulator's outbox. |
+| http://localhost:3000/login | Gary's inbox. In demo mode, tap **Open Gary Gas's inbox**: there's no texted code. The live version texts a code to the engineer's mobile. |
 | http://localhost:3000/admin/metrics | Pilot metrics for the last 7 days |
 
 **Show Gary on his phone:** put your computer and his phone on the same Wi-Fi, and start the app with `npm run dev -- -H 0.0.0.0`. Find your computer's address:
@@ -57,6 +57,10 @@ On the phone, open `http://<that address>:3000/login`. The links inside simulate
 Stop the app with **Ctrl+C**. Stop it before running `npm run demo:reset`.
 
 ### Try this in the simulator
+**Working hours:** the bar at the top of Gary's inbox shows **Answerphone on** or **Calls ring you**. One switch flips it until midnight. **Hours** offers ready-made choices (weekdays 3–7pm, or weekdays plus Saturday morning), a **Custom** day-by-day option, and **Going away?** with a back-on day. Customer texts and the voicemail follow these automatically. The switch uses the real clock, so set the simulator's time to **Real time** to try it.
+
+**Voice mode:** tick **🎙 Voice mode** to hear the call through your speakers and leave the voicemail with your microphone. Use Chrome, Edge or Safari, and allow the mic when asked. Number keys 1–5 work as the keypad. What you say is transcribed by the browser and appears as you speak, and you can correct it before pressing **Finish message**. Gary's inbox then plays the real recording. Online this needs https, which Render provides.
+
 1. Leave the time on **Wed 10:00 – Gary on council job**, then press **Call**, then **3**. Say "Tom Reed SE3 7AA new combi please".
 2. The outbox shows the acknowledgement and the boiler photo link. Open the link and fill it in.
 3. Switch to **Wed 16:00**, call again, then press **Gary accepts** to see the ring-through screening.
@@ -73,7 +77,18 @@ This lets people try the demo from anywhere, e.g. Gary on his phone in London. `
 4. Once it's live, copy its address (e.g. `https://plumbers-mate.onrender.com`). Under **Environment**, set **APP_URL** to that address and save. Render restarts the app.
 5. Open `<address>/admin/sim` and `<address>/login`. The links in simulated texts now work on any phone.
 
-Every push to the branch redeploys automatically. Demo data is kept across deploys. To start fresh, open the service's **Shell** and run `npm run demo:reset`.
+Every push to the branch redeploys automatically. Demo data is kept across deploys. Creating a fresh database needs more memory than the 512MB server has, so it's built during the build (`npm run build:demo-data`) and copied to the disk on first boot. To start the demo over, open the service's **Shell**, run `rm -rf /var/data/*`, then restart the service.
+
+### Demo acceptance run
+`node scripts/uat.cjs` plays all 41 journeys (texting, calls, voice mode, photo link, website, inbox, digest) against a running app and prints PASS/FAIL for each. Point it at Render with `UAT_URL=https://plumbers-mate.onrender.com ADMIN_PASSWORD=<yours> node scripts/uat.cjs`. It adds test enquiries, so reset the demo afterwards if you want a clean inbox.
+
+### Voicemail reader
+Every voicemail, text and website message is read to pull out the caller's **name, address, a one-line summary, boiler make** and **flags** (gas smell, no heat, leak, vulnerable). These show in Gary's inbox. Nothing is ever sent to customers. If someone mentions smelling gas, Gary gets a **GAS SMELL** text straight away.
+
+- By default it uses built-in rules: free, and fine for clear messages.
+- To use Claude instead, which is much better with messy real speech, add **`ANTHROPIC_API_KEY`** under the service's **Environment** in Render. Optionally set **`ANTHROPIC_MODEL`** (default `claude-haiku-4-5`). If Claude is unavailable, it falls back to the rules automatically.
+
+Uptime: `GET /api/health` returns `{"ok":true}` without changing anything. Point a free monitor such as UptimeRobot at it.
 
 ## What's fake (demo mode, `PROVIDERS=fake`)
 

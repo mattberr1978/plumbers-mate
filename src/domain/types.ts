@@ -20,6 +20,14 @@ export interface EngineerSettings {
   travelBands: { green: number; amber: number; max: number };
   retentionDays: number;
   templates: Partial<Record<TemplateKey, string>>;
+  /** Ring the engineer's mobile during their hours before the answerphone. */
+  ringThrough: boolean;
+  /** Today-only override: free = ring all day, busy = answerphone all day. `until` is an ISO instant (next London midnight). */
+  override: { mode: 'free' | 'busy'; until: string } | null;
+  /** Away (holiday / days off) until this London date (YYYY-MM-DD), exclusive. */
+  away: { until: string } | null;
+  /** Feature flags switched for this engineer (see src/domain/features.ts). Missing = use the default. */
+  features?: Record<string, boolean>;
 }
 
 export interface Branding {
@@ -28,6 +36,8 @@ export interface Branding {
   reviews: { author: string; text: string }[];
   logoUrl?: string;
   primaryColor?: string;
+  /** A few plain sentences about the engineer, in their words. Shown in "Meet …" when present. */
+  about?: string;
 }
 
 export const DEFAULT_SETTINGS: EngineerSettings = {
@@ -37,8 +47,11 @@ export const DEFAULT_SETTINGS: EngineerSettings = {
   answeringHours: [{ days: [1, 2, 3, 4, 5], from: '15:00', to: '19:00' }],
   digestTime: '15:00',
   lastDigestAt: null,
-  urgentAlert: true,
+  urgentAlert: false,
   travelBands: { green: 20, amber: 40, max: 60 },
   retentionDays: 365,
   templates: {},
+  ringThrough: true,
+  override: null,
+  away: null,
 };

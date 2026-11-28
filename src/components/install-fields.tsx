@@ -1,36 +1,36 @@
 import type { InstallAnswers } from '@/server/install';
 
-const field = 'mt-1 w-full rounded-xl border bg-white px-3 py-3';
+const field = 'mt-1 w-full min-h-12 rounded-sm border border-line bg-paper px-3 py-3 text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
 
 export default function InstallFields({ defaults }: { defaults?: Partial<InstallAnswers> | null }) {
   const d = defaults ?? {};
   return (
     <div className="space-y-4">
-      <label className="block"><span className="font-medium">Type of property</span>
+      <label className="block"><span className="font-semibold text-ink">Type of property</span>
         <select name="propertyType" required defaultValue={d.propertyType ?? ''} className={field}>
           <option value="" disabled>Choose…</option>
           <option value="house">House</option><option value="flat">Flat</option><option value="bungalow">Bungalow</option><option value="other">Other</option>
         </select>
       </label>
       <div className="grid grid-cols-2 gap-3">
-        <label className="block"><span className="font-medium">Bedrooms</span>
+        <label className="block"><span className="font-semibold text-ink">Bedrooms</span>
           <input name="bedrooms" type="number" min={1} max={10} required defaultValue={d.bedrooms ?? ''} inputMode="numeric" className={field} />
         </label>
-        <label className="block"><span className="font-medium">Bathrooms</span>
+        <label className="block"><span className="font-semibold text-ink">Bathrooms</span>
           <input name="bathrooms" type="number" min={1} max={6} required defaultValue={d.bathrooms ?? ''} inputMode="numeric" className={field} />
         </label>
       </div>
-      <label className="block"><span className="font-medium">Current boiler</span>
+      <label className="block"><span className="font-semibold text-ink">Current boiler</span>
         <select name="boilerType" required defaultValue={d.boilerType ?? ''} className={field}>
           <option value="" disabled>Choose…</option>
           <option value="combi">Combi (no hot water tank)</option><option value="system">System (tank, no loft tanks)</option>
           <option value="regular">Regular (tank and loft tanks)</option><option value="not_sure">Not sure</option>
         </select>
       </label>
-      <label className="block"><span className="font-medium">Where is the boiler?</span>
+      <label className="block"><span className="font-semibold text-ink">Where is the boiler?</span>
         <input name="boilerLocation" maxLength={100} defaultValue={d.boilerLocation ?? ''} placeholder="e.g. kitchen cupboard, loft" className={field} />
       </label>
-      <label className="block"><span className="font-medium">When do you need it?</span>
+      <label className="block"><span className="font-semibold text-ink">When do you need it?</span>
         <select name="timescale" required defaultValue={d.timescale ?? ''} className={field}>
           <option value="" disabled>Choose…</option>
           <option value="asap">As soon as possible</option><option value="within_month">Within a month</option>
@@ -49,7 +49,7 @@ export function PhotoInputs({ remaining }: { remaining: number }) {
   return (
     <div className="grid grid-cols-2 gap-3">
       {slots.map((label, i) => (
-        <label key={i} className="block rounded-xl border border-dashed bg-white p-3 text-center text-sm">
+        <label key={i} className="block rounded-sm border border-dashed border-line bg-paper p-3 text-center text-sm text-ink">
           📷 {label}
           <input name="photos" type="file" accept="image/*" capture="environment" className="mt-2 block w-full text-xs" />
         </label>

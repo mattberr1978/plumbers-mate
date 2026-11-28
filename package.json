@@ -12,15 +12,19 @@
     "seed": "tsx src/db/seed.ts",
     "demo:reset": "node -e \"require('fs').rmSync('.data',{recursive:true,force:true})\" && tsx src/db/seed.ts",
     "e2e": "playwright test",
-    "start:render": "tsx src/db/seed.ts && next start -H 0.0.0.0 -p ${PORT:-3000}"
+    "start:render": "sh scripts/start-demo.sh",
+    "build:demo-data": "tsx scripts/prepare-demo-data.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/public-sans": "^5.3.0",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
     "drizzle-orm": "^0.45.4",
     "fast-xml-parser": "^5.12.1",
     "jose": "^6.2.18",
+    "lucide-react": "^1.83.0",
     "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0",

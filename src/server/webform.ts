@@ -9,6 +9,7 @@ import { JOB_TYPES, type JobType } from '@/domain/types';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { acknowledge, createOrAttachEnquiry, enrichEnquiry } from './enquiries';
+import { applyReading } from './reading';
 import { InstallAnswersSchema, InstallError, storePhotos, validatePhotos, type Photo } from './install';
 
 export interface WebEnquiryInput {
@@ -67,7 +68,7 @@ export async function submitWebEnquiry(db: Db, p: Providers, eng: Engineer, inpu
       tx.update(enquiries).set({ installAnswers: install, photoKeys: [...enquiry.photoKeys, ...keys] }).where(eq(enquiries.id, enquiry.id)),
     );
   }
-  const enriched = await enrichEnquiry(db, p, eng, enquiry.id);
-  await acknowledge(db, p, eng, enriched, clock);
+  await enrichEnquiry(db, p, eng, enquiry.id);
+  await acknowledge(db, p, eng, await applyReading(db, p, eng, enquiry.id, clock), clock);
   return { ok: true };
 }

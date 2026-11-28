@@ -2,7 +2,7 @@ import { engineers } from '@/db/schema';
 import { DEFAULT_SETTINGS, type Branding, type EngineerSettings } from '@/domain/types';
 import type { Db } from '@/db/client';
 
-export type EngineerInput = Partial<typeof engineers.$inferInsert> & { settings?: Partial<EngineerSettings>; branding?: Partial<Branding> };
+export type EngineerInput = Omit<Partial<typeof engineers.$inferInsert>, 'settings' | 'branding'> & { settings?: Partial<EngineerSettings>; branding?: Partial<Branding> };
 
 let n = 0;
 export async function insertEngineer(db: Db, partial: EngineerInput = {}) {

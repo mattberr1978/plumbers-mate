@@ -1,4 +1,5 @@
 import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey } from 'drizzle-orm/pg-core';
+import type { Flag } from '@/providers/types';
 import type { Branding, EngineerSettings, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
 
 export const engineers = pgTable('engineers', {
@@ -30,6 +31,10 @@ export const enquiries = pgTable('enquiries', {
   areaName: text('area_name'),
   travelMinutes: integer('travel_minutes'),
   transcript: text('transcript'),
+  address: text('address'),
+  summary: text('summary'),
+  boilerMake: text('boiler_make'),
+  flags: text('flags').array().$type<Flag[]>().notNull().default([]),
   recordingKey: text('recording_key'),
   installToken: text('install_token').notNull().unique(),
   installAnswers: jsonb('install_answers'),
@@ -43,7 +48,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),

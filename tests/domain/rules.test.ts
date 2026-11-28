@@ -11,7 +11,7 @@ const s = DEFAULT_SETTINGS;
 describe('jobs', () => {
   it('maps digits to job types', () => {
     expect(jobTypeFromDigit('1')).toBe('no_heat');
-    expect(jobTypeFromDigit('3')).toBe('install');
+    expect(jobTypeFromDigit('3')).toBe('other');
     expect(jobTypeFromDigit('9')).toBeNull();
     expect(JOB_LABELS.install).toBe('New boiler / boiler quote');
   });
@@ -56,8 +56,9 @@ describe('postcode', () => {
 describe('time (Europe/London)', () => {
   it('builds the callback phrase', () => {
     expect(ackPhrase(new Date('2026-07-01T13:59:00Z'), s)).toBe('after 3pm today'); // 14:59 BST Wed
-    expect(ackPhrase(new Date('2026-07-01T14:01:00Z'), s)).toBe('tomorrow after 3pm'); // 15:01 BST Wed
-    expect(ackPhrase(new Date('2026-12-04T15:30:00Z'), s)).toBe('on Monday after 3pm'); // Fri GMT
+    expect(ackPhrase(new Date('2026-07-01T14:01:00Z'), s)).toBe('later today'); // 15:01 BST Wed – within hours, Gary missed it
+    expect(ackPhrase(new Date('2026-12-04T15:30:00Z'), s)).toBe('later today'); // Fri 15:30 – inside hours, Gary missed it
+    expect(ackPhrase(new Date('2026-12-04T19:30:00Z'), s)).toBe('on Monday after 3pm'); // Fri after hours
     expect(ackPhrase(new Date('2026-12-05T10:00:00Z'), s)).toBe('on Monday after 3pm'); // Sat
     expect(ackPhrase(new Date('2027-03-28T10:00:00Z'), s)).toBe('tomorrow after 3pm'); // Sun, clocks change
   });
@@ -86,5 +87,11 @@ describe('travel bands', () => {
     expect(travelBand(41, s)).toBe('red');
     expect(travelBand(61, s)).toBe('outside');
     expect(travelBand(null, s)).toBe('unknown');
+  });
+});
+
+describe('postcode extraction from speech (reader regression)', () => {
+  it('ignores short words around a spelled-out postcode', () => {
+    expect(extractPostcode("This is Tom Reed at 3 Hill Road, it's S E 3 7 A A, need a service")).toBe('SE3 7AA');
   });
 });

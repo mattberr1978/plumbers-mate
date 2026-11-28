@@ -3,9 +3,11 @@ import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { callLogs, enquiries, type Engineer } from '@/db/schema';
 import { jobTypeFromDigit, isJobType } from '@/domain/jobs';
-import { ackPhrase, isWithinAnsweringHours, type Clock } from '@/domain/time';
+import { ackPhrase, type Clock } from '@/domain/time';
+import { awayLabel, callStatus, isAway } from '@/domain/availability';
 import type { Providers } from '@/providers';
 import { recordingKeyFromUrl } from '@/providers/fake/transcriber';
+import { applyReading } from './reading';
 import { acknowledge, createOrAttachEnquiry, enrichEnquiry, findEngineerById, findEngineerByNumber, getEnquiry, onceEvent } from './enquiries';
 
 export type Query = Record<string, string | undefined>;
@@ -22,14 +24,13 @@ const HANGUP = '<Hangup/>';
 
 const NOT_IN_SERVICE = response(say('This number is not in service.'), HANGUP);
 
-function menuTwiml(eng: Engineer, attempt: number): string {
+function menuTwiml(eng: Engineer, attempt: number, now: Date): string {
   const first = eng.branding.ownerFirstName || 'The engineer';
   const text =
-    `Thanks for calling ${eng.businessName}, Gas Safe registered engineer. ` +
+    `Thanks for calling ${eng.businessName}. ` +
     `If you smell gas, hang up and call 0800 111 999 now. ` +
-    `${first} is on a job. ` +
-    `Press 1 for no heating or hot water, 2 for a boiler service or landlord gas safety certificate, ` +
-    `3 for a new boiler or boiler quote, 4 for other plumbing, or 5 for anything else.`;
+    (isAway(now, eng.settings) ? `${first} is away until ${awayLabel(eng.settings)}. ` : `${first} is on a job. `) +
+    `Press 1 for no heating or a leak, 2 for a service or landlord certificate, or 3 for a new boiler or anything else.`;
   return response(
     `<Gather numDigits="1" timeout="6" action="/api/voice/menu?attempt=${attempt}" method="POST">${say(text)}</Gather>`,
     `<Redirect method="POST">/api/voice/menu?attempt=${attempt}</Redirect>`,
@@ -75,12 +76,12 @@ export const handleIncoming: VoiceHandler = async (db, p, form, clock) => {
   await withTenant(db, eng.id, (tx) =>
     tx.insert(callLogs).values({ engineerId: eng.id, callSid, kind: 'inbound', createdAt: clock.now() }).onConflictDoNothing(),
   );
-  if (isWithinAnsweringHours(clock.now(), eng.settings)) {
+  if (callStatus(clock.now(), eng.settings).ringThrough) {
     return response(
       `<Dial timeout="${eng.settings.ringSeconds}" action="/api/voice/after-dial" method="POST"><Number url="/api/voice/screen">${esc(eng.mobileNumber)}</Number></Dial>`,
     );
   }
-  return menuTwiml(eng, 1);
+  return menuTwiml(eng, 1, clock.now());
 };
 
 export const handleScreen: VoiceHandler = async (db, p, form) => {
@@ -102,12 +103,12 @@ export const handleScreenResult: VoiceHandler = async (db, p, form) => {
   return response(HANGUP);
 };
 
-export const handleAfterDial: VoiceHandler = async (db, p, form) => {
+export const handleAfterDial: VoiceHandler = async (db, p, form, clock) => {
   const eng = await engineerFor(db, form);
   if (!eng) return NOT_IN_SERVICE;
   const log = await getCallLog(db, eng.id, form.get('CallSid') ?? '');
   if (log?.answeredLive) return response(HANGUP);
-  return menuTwiml(eng, 1);
+  return menuTwiml(eng, 1, clock.now());
 };
 
 /** Once the caller is sent to voicemail, the Record action (not the status callback) owns creating the enquiry. */
@@ -120,7 +121,7 @@ export const handleMenu: VoiceHandler = async (db, p, form, clock, query = {}) =
   if (!eng) return NOT_IN_SERVICE;
   const job = jobTypeFromDigit(form.get('Digits') ?? '');
   const attempt = Number(query.attempt ?? '1');
-  if (!job && attempt < 2) return menuTwiml(eng, attempt + 1);
+  if (!job && attempt < 2) return menuTwiml(eng, attempt + 1, clock.now());
   await markRecordStarted(db, eng.id, form.get('CallSid') ?? '');
   return recordTwiml(job);
 };
@@ -156,7 +157,8 @@ export const handleRecording: VoiceHandler = async (db, p, form, clock, query = 
       clock,
     );
     await linkCall(enquiry.id);
-    await acknowledge(db, p, eng, await enrichEnquiry(db, p, eng, enquiry.id), clock);
+    await enrichEnquiry(db, p, eng, enquiry.id);
+    await acknowledge(db, p, eng, await applyReading(db, p, eng, enquiry.id, clock), clock);
   });
   return goodbye;
 };

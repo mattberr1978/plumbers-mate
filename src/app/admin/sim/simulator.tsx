@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fromZonedTime } from 'date-fns-tz';
 import type { SimStep } from '@/lib/twiml-read';
-import { clearOutbox, listOutbox, runCron, simAnswerBridge, simRecord, simSms, simVoice, type OutboxRow, type SimResult } from './actions';
+import { clearOutbox, listOutbox, runCron, simAnswerBridge, simCallStatus, simRecord, simRecordAudio, simSms, simVoice, type OutboxRow, type SimResult } from './actions';
+import { beep, recordVoicemail, speak, stopSpeaking, testSpeech, voiceSupport, type VoicemailRecording } from './browser-voice';
 
-interface Eng { id: string; name: string; number: string; mobile: string }
+interface Eng { id: string; slug: string; name: string; number: string; mobile: string }
 
 const CALLERS = [
   { label: 'Mobile 07700 900555', value: '+447700900555' },
@@ -32,8 +33,8 @@ type Pending =
 
 interface LogLine { who: 'caller' | 'system' | 'gary' | 'note'; text: string }
 
-export default function Simulator({ engineers }: { engineers: Eng[] }) {
-  const [engId, setEngId] = useState(engineers[0]?.id ?? '');
+export default function Simulator({ engineers, initialEngineerId }: { engineers: Eng[]; initialEngineerId?: string }) {
+  const [engId, setEngId] = useState(initialEngineerId ?? engineers[0]?.id ?? '');
   const eng = engineers.find((e) => e.id === engId);
   const [caller, setCaller] = useState(CALLERS[0].value);
   const [customCaller, setCustomCaller] = useState('');
@@ -46,11 +47,21 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
   const [smsBody, setSmsBody] = useState('');
   const [outbox, setOutbox] = useState<OutboxRow[]>([]);
   const [cronResult, setCronResult] = useState('');
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [support, setSupport] = useState({ speak: false, record: false, transcribe: false });
+  const [recording, setRecording] = useState(false);
+  const [micError, setMicError] = useState('');
+  const recRef = useRef<VoicemailRecording | null>(null);
+  useEffect(() => setSupport(voiceSupport()), []);
 
   const from = customCaller.trim() || caller;
   const now = useMemo(() => (localTime ? fromZonedTime(localTime, 'Europe/London').toISOString() : null), [localTime]);
 
-  const refresh = useCallback(async () => setOutbox(await listOutbox()), []);
+  const [callStatusText, setCallStatusText] = useState('');
+  const refresh = useCallback(async () => {
+    setOutbox(await listOutbox());
+    if (engId) setCallStatusText(await simCallStatus(engId, now));
+  }, [engId, now]);
   useEffect(() => {
     refresh();
     const t = setInterval(refresh, 2000);
@@ -81,12 +92,39 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
     if (steps.length === 0) lines.push({ who: 'note', text: 'Connected — live call with Gary.' });
     add(lines);
     setPending(next);
+    if (voiceMode) {
+      const spoken = lines.filter((l) => l.who === 'system').map((l) => l.text);
+      speak(spoken).then(() => {
+        if (next?.kind === 'record') startMic();
+      });
+    }
     return next;
   }
 
+  async function startMic() {
+    setMicError('');
+    try {
+      await beep();
+      setWords('');
+      recRef.current = await recordVoicemail(setWords);
+      setRecording(true);
+    } catch (e) {
+      setMicError(`Couldn't use the microphone: ${(e as Error).message}. Type the message instead.`);
+    }
+  }
+
+  const [error, setError] = useState('');
   async function run<T>(fn: () => Promise<T>) {
     setBusy(true);
-    try { return await fn(); } finally { setBusy(false); refresh(); }
+    setError('');
+    try {
+      return await fn();
+    } catch (e) {
+      setError(`Something went wrong: ${(e as Error).message || 'server error'}. Try again, or reload the page.`);
+    } finally {
+      setBusy(false);
+      refresh();
+    }
   }
 
   const startCall = () => run(async () => {
@@ -98,6 +136,12 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
 
   const hangUp = () => run(async () => {
     if (!callSid) return;
+    stopSpeaking();
+    if (recRef.current && pending?.kind === 'record') {
+      // Hanging up mid-voicemail still delivers the message, like a real phone.
+      await finishVoicemail();
+      return;
+    }
     add([{ who: 'note', text: 'Call ended.' }]);
     await simVoice('/api/voice/status', { ...base(callSid), CallStatus: 'completed' }, now);
     setPending(null);
@@ -106,6 +150,7 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
 
   const press = (digit: string | null) => run(async () => {
     if (!callSid || pending?.kind !== 'gather') return;
+    stopSpeaking();
     if (digit === null) {
       add([{ who: 'caller', text: '(presses nothing)' }]);
       apply(await simVoice(pending.redirect ?? pending.action, base(callSid), now));
@@ -114,6 +159,30 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
       apply(await simVoice(pending.action, { ...base(callSid), Digits: digit }, now));
     }
   });
+
+  async function finishVoicemail() {
+    if (!callSid || pending?.kind !== 'record' || !recRef.current) return;
+    const { audio, transcript, seconds } = await recRef.current.stop();
+    recRef.current = null;
+    setRecording(false);
+    const text = words.trim() || transcript;
+    add([{ who: 'caller', text: `🎙 ${seconds}s recording — “${text || '(no words recognised)'}”` }]);
+    const fd = new FormData();
+    fd.set('action', pending.action);
+    fd.set('params', JSON.stringify(base(callSid)));
+    fd.set('words', text);
+    fd.set('seconds', String(seconds));
+    if (now) fd.set('now', now);
+    if (audio) fd.set('audio', new File([audio], 'voicemail', { type: audio.type }));
+    const next = apply(await simRecordAudio(fd));
+    setWords('');
+    if (next?.kind === 'ended') {
+      await simVoice('/api/voice/status', { ...base(callSid), CallStatus: 'completed' }, now);
+      setCallSid(null);
+    }
+  }
+
+  const stopRecording = () => run(finishVoicemail);
 
   const leaveMessage = () => run(async () => {
     if (!callSid || pending?.kind !== 'record') return;
@@ -131,7 +200,9 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
     if (accept) {
       const child = `CAsim_child_${crypto.randomUUID()}`;
       const screen = await simVoice(pending.screenUrl ?? '/api/voice/screen', { CallSid: child, ParentCallSid: callSid, To: pending.number }, now);
-      add(screen.steps.filter((s) => s.type === 'say').map((s) => ({ who: 'gary' as const, text: `hears: ${(s as { text: string }).text}` })));
+      const garyHears = screen.steps.filter((s) => s.type === 'say').map((s) => (s as { text: string }).text);
+      add(garyHears.map((text) => ({ who: 'gary' as const, text: `hears: ${text}` })));
+      if (voiceMode) await speak(garyHears);
       add([{ who: 'gary', text: 'presses 1' }]);
       await simVoice('/api/voice/screen-result', { CallSid: child, ParentCallSid: callSid, Digits: '1' }, now);
       add([{ who: 'note', text: 'Connected — live call with Gary. Hang up to finish.' }]);
@@ -140,6 +211,18 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
       add([{ who: 'gary', text: `doesn't answer` }]);
       apply(await simVoice(pending.action ?? '/api/voice/after-dial', { ...base(callSid), DialCallStatus: 'no-answer' }, now));
     }
+  });
+
+  // Number keys 1–5 work as the phone keypad while the menu is waiting.
+  useEffect(() => {
+    if (pending?.kind !== 'gather') return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (/^[1-3]$/.test(e.key)) { stopSpeaking(); press(e.key); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   });
 
   const sendSms = () => run(async () => {
@@ -158,12 +241,14 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800 md:col-span-2">{error}</p>}
       <section className="space-y-4">
         <div className="rounded-xl border p-4 space-y-3">
           <label className="block text-sm font-medium">Engineer
             <select className="mt-1 w-full rounded border p-2" value={engId} onChange={(e) => setEngId(e.target.value)}>
               {engineers.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.number})</option>)}
             </select>
+            {callStatusText && <span className="mt-1 block text-sm text-slate-600" data-testid="sim-call-status">{eng?.name.split(' ')[0]}’s calls: <b>{callStatusText}</b> <span className="text-slate-400">(set in his inbox → Hours)</span></span>}
           </label>
           <label className="block text-sm font-medium">Caller
             <select className="mt-1 w-full rounded border p-2" value={caller} onChange={(e) => setCaller(e.target.value)}>
@@ -177,6 +262,15 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
               <option value="custom">Custom…</option>
             </select>
             <input type="datetime-local" className="mt-1 w-full rounded border p-2" value={localTime} onChange={(e) => setLocalTime(e.target.value)} />
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={voiceMode} disabled={!support.speak} onChange={(e) => { setVoiceMode(e.target.checked); if (e.target.checked) testSpeech(); else stopSpeaking(); }} />
+            <span>
+              <b>🎙 Voice mode</b> – hear the call through your speakers and leave the voicemail with your microphone.
+              {!support.speak && <span className="block text-red-700">This browser can’t speak. Use Chrome, Edge or Safari.</span>}
+              {support.speak && !support.transcribe && <span className="block text-amber-700">This browser can record but not transcribe – you’ll type what you said.</span>}
+              {voiceMode && <button type="button" onClick={() => testSpeech()} className="mt-1 block text-sm underline">🔊 Test sound</button>}
+            </span>
           </label>
         </div>
 
@@ -194,13 +288,27 @@ export default function Simulator({ engineers }: { engineers: Eng[] }) {
           </ol>
           {callSid && pending?.kind === 'gather' && (
             <div className="space-y-2">
-              <div className="grid grid-cols-5 gap-2">
-                {['1', '2', '3', '4', '5'].map((d) => <button key={d} disabled={busy} onClick={() => press(d)} className="rounded border py-3 text-lg font-bold">{d}</button>)}
+              <div className="grid grid-cols-3 gap-2">
+                {['1', '2', '3'].map((d) => <button key={d} disabled={busy} onClick={() => press(d)} className="rounded border py-3 text-lg font-bold">{d}</button>)}
               </div>
               <button disabled={busy} onClick={() => press(null)} className="text-sm underline">Press nothing</button>
             </div>
           )}
-          {callSid && pending?.kind === 'record' && (
+          {callSid && pending?.kind === 'record' && voiceMode && support.record && (
+            <div className="space-y-2 rounded-lg bg-red-50 p-3">
+              {recording ? (
+                <>
+                  <p className="font-semibold text-red-700"><span className="animate-pulse">●</span> Recording – speak your message now</p>
+                  <textarea aria-label="What the browser heard" className="w-full rounded border p-2" rows={3} value={words} onChange={(e) => setWords(e.target.value)} placeholder="What you say appears here…" />
+                  <button disabled={busy} onClick={stopRecording} className="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white">Finish message</button>
+                </>
+              ) : (
+                <button disabled={busy} onClick={() => startMic()} className="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white">🎙 Start recording</button>
+              )}
+              {micError && <p className="text-sm text-red-700">{micError}</p>}
+            </div>
+          )}
+          {callSid && pending?.kind === 'record' && !(voiceMode && support.record && !micError) && (
             <div className="space-y-2">
               <textarea aria-label="What the caller says" className="w-full rounded border p-2" rows={3} placeholder="What the caller says, e.g. Hi it's Tom Reed, SE3 7AA, I'd like a new combi" value={words} onChange={(e) => setWords(e.target.value)} />
               <button disabled={busy || !words.trim()} onClick={leaveMessage} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-40">Leave message</button>
