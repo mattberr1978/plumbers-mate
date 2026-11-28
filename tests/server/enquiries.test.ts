@@ -3,7 +3,7 @@ import { createTestDb, withTenant, type Db } from '@/db/client';
 import { enquiries, optOuts, simOutbox, type Engineer } from '@/db/schema';
 import { createFakeProviders, type Providers } from '@/providers';
 import { fixedClock } from '@/domain/time';
-import { createOrAttachEnquiry, enrichEnquiry, acknowledge, markEventProcessed, findEngineerByNumber, sendCustomerSms } from '@/server/enquiries';
+import { type IntakeInput, createOrAttachEnquiry, enrichEnquiry, acknowledge, markEventProcessed, findEngineerByNumber, sendCustomerSms } from '@/server/enquiries';
 import { insertEngineer } from '../helpers';
 
 const WED_10 = '2026-12-02T10:00:00Z';
@@ -18,7 +18,7 @@ beforeEach(async () => {
 
 const sms = async () => (await db.select().from(simOutbox)).filter((r) => r.kind === 'sms').map((r) => r.payload as { to: string; body: string });
 
-async function intake(rawPhone: string, extra: Partial<Parameters<typeof createOrAttachEnquiry>[3]> = {}, at = WED_10) {
+async function intake(rawPhone: string, extra: Partial<Omit<IntakeInput, "rawPhone" | "source"> & { source?: IntakeInput["source"] }> = {}, at = WED_10) {
   const clock = fixedClock(at);
   const { enquiry, created } = await createOrAttachEnquiry(db, eng, { source: 'call', rawPhone, ...extra }, clock);
   const enriched = await enrichEnquiry(db, p, eng, enquiry.id);
