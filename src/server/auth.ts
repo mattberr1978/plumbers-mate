@@ -59,7 +59,11 @@ export async function verifyLoginCode(db: Db, mobile: string, code: string, cloc
     return null;
   }
   await db.update(loginCodes).set({ used: true }).where(eq(loginCodes.id, latest.id));
-  return new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(eng.id).setIssuedAt().setExpirationTime(`${SESSION_DAYS}d`).sign(secret());
+  return issueSession(eng.id);
+}
+
+export function issueSession(engineerId: string): Promise<string> {
+  return new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(engineerId).setIssuedAt().setExpirationTime(`${SESSION_DAYS}d`).sign(secret());
 }
 
 export async function verifySessionToken(token: string): Promise<string | null> {

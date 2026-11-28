@@ -6,7 +6,7 @@ import type { SimStep } from '@/lib/twiml-read';
 import { clearOutbox, listOutbox, runCron, simAnswerBridge, simRecord, simRecordAudio, simSms, simVoice, type OutboxRow, type SimResult } from './actions';
 import { beep, recordVoicemail, speak, stopSpeaking, testSpeech, voiceSupport, type VoicemailRecording } from './browser-voice';
 
-interface Eng { id: string; name: string; number: string; mobile: string }
+interface Eng { id: string; slug: string; name: string; number: string; mobile: string }
 
 const CALLERS = [
   { label: 'Mobile 07700 900555', value: '+447700900555' },
@@ -33,8 +33,8 @@ type Pending =
 
 interface LogLine { who: 'caller' | 'system' | 'gary' | 'note'; text: string }
 
-export default function Simulator({ engineers }: { engineers: Eng[] }) {
-  const [engId, setEngId] = useState(engineers[0]?.id ?? '');
+export default function Simulator({ engineers, initialEngineerId }: { engineers: Eng[]; initialEngineerId?: string }) {
+  const [engId, setEngId] = useState(initialEngineerId ?? engineers[0]?.id ?? '');
   const eng = engineers.find((e) => e.id === engId);
   const [caller, setCaller] = useState(CALLERS[0].value);
   const [customCaller, setCustomCaller] = useState('');

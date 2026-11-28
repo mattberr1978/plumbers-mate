@@ -1,5 +1,16 @@
 import { test, expect } from '@playwright/test';
 
+test('the call button on Gary\'s website opens the simulator ready to call Gary', async ({ browser }) => {
+  const ctx = await browser.newContext({ httpCredentials: { username: 'matt', password: 'admin' } });
+  const page = await ctx.newPage();
+  await page.goto('/site/gary-gas');
+  await page.getByRole('link', { name: /Call 07700 900100/ }).first().click();
+  await expect(page).toHaveURL(/\/admin\/sim\?engineer=gary-gas/);
+  await expect(page.getByText('You tapped Call on Gary Gas’s website')).toBeVisible();
+  await expect(page.getByLabel('Engineer')).toHaveValue(/.+/);
+  await expect(page.getByLabel('Engineer').locator('option:checked')).toHaveText('Gary Gas (+447700900100)');
+});
+
 test('a missed call becomes a boiler quote Gary can call back', async ({ browser, baseURL }) => {
   // 1. Matt plays the customer in the simulator.
   const admin = await browser.newContext({ httpCredentials: { username: 'matt', password: 'admin' } });
@@ -33,17 +44,11 @@ test('a missed call becomes a boiler quote Gary can call back', async ({ browser
   await customer.getByRole('button', { name: 'Send to Gary' }).click();
   await expect(customer.getByText('Thanks – Gary has your details.')).toBeVisible();
 
-  // 5. Gary logs in with the code texted to his mobile.
+  // 5. Gary opens his inbox (demo mode skips the texted code).
   const garyCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const gary = await garyCtx.newPage();
   await gary.goto('/login');
-  await gary.getByLabel('Mobile number').fill('07700 900200');
-  await gary.getByRole('button', { name: 'Text me a code' }).click();
-  await expect(gary.getByLabel(/6-digit code/)).toBeVisible();
-  await expect(outbox).toContainText('inbox code is');
-  const code = (await outbox.innerText()).match(/inbox code is (\d{6})/)![1];
-  await gary.getByLabel(/6-digit code/).fill(code);
-  await gary.getByRole('button', { name: 'Log in' }).click();
+  await gary.getByRole('button', { name: 'Open Gary Gas’s inbox' }).click();
 
   // 6. The enquiry is in the inbox with area and travel time.
   const row = gary.getByTestId('inbox-list').locator('a', { hasText: 'SE3 Blackheath' });

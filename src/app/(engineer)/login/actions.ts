@@ -6,6 +6,7 @@ import { getProviders } from '@/providers';
 import { systemClock } from '@/domain/time';
 import { requestLoginCode, verifyLoginCode } from '@/server/auth';
 import { clearSession, setSession } from '@/server/session';
+import { demoLogin } from '@/server/demo';
 
 export interface LoginState { step: 'mobile' | 'code'; mobile: string; error?: string }
 
@@ -26,4 +27,12 @@ export async function loginAction(prev: LoginState, form: FormData): Promise<Log
 export async function logoutAction() {
   await clearSession();
   redirect('/login');
+}
+
+/** Demo mode only: open an engineer's inbox without a texted code. */
+export async function demoLoginAction(engineerId: string) {
+  const token = await demoLogin(await getDb(), engineerId);
+  if (!token) redirect('/login');
+  await setSession(token);
+  redirect('/inbox');
 }

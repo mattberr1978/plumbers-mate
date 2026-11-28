@@ -1,37 +1,28 @@
-'use client';
+import { getDb } from '@/db/client';
+import { engineers } from '@/db/schema';
+import { isDemo } from '@/server/demo';
+import CodeLogin from './code-login';
+import { demoLoginAction } from './actions';
 
-import { useActionState } from 'react';
-import { loginAction, type LoginState } from './actions';
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Log in' };
 
-export default function LoginPage() {
-  const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, { step: 'mobile', mobile: '' });
+export default async function LoginPage() {
+  if (!isDemo()) return <CodeLogin />;
+  const engs = await (await getDb()).select({ id: engineers.id, name: engineers.businessName }).from(engineers).orderBy(engineers.createdAt);
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
       <div>
         <h1 className="text-2xl font-bold">Your enquiries</h1>
-        <p className="text-slate-600">Log in with the mobile number your business uses.</p>
+        <p className="text-slate-600">Demo – tap to open an inbox. (The live version logs in with a code texted to the engineer’s mobile.)</p>
       </div>
-      <form action={action} className="space-y-4">
-        {state.step === 'mobile' ? (
-          <label className="block">
-            <span className="text-sm font-medium">Mobile number</span>
-            <input name="mobile" type="tel" inputMode="tel" autoComplete="tel" required defaultValue={state.mobile} className="mt-1 w-full rounded-xl border px-4 py-3 text-lg" placeholder="07700 900200" />
-          </label>
-        ) : (
-          <>
-            <input type="hidden" name="mobile" value={state.mobile} />
-            <label className="block">
-              <span className="text-sm font-medium">6-digit code sent to {state.mobile}</span>
-              <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus className="mt-1 w-full rounded-xl border px-4 py-3 text-center text-2xl tracking-[0.5em]" />
-            </label>
-          </>
-        )}
-        {state.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
-        <button disabled={pending} className="min-h-12 w-full rounded-xl bg-slate-900 px-4 py-3 text-lg font-semibold text-white disabled:opacity-50">
-          {state.step === 'mobile' ? 'Text me a code' : 'Log in'}
-        </button>
-        {state.step === 'code' && <a href="/login" className="block text-center text-sm underline">Use a different number</a>}
-      </form>
+      <div className="space-y-3">
+        {engs.map((e) => (
+          <form key={e.id} action={demoLoginAction.bind(null, e.id)}>
+            <button className="min-h-14 w-full rounded-xl bg-slate-900 px-4 text-lg font-semibold text-white">Open {e.name}’s inbox</button>
+          </form>
+        ))}
+      </div>
     </main>
   );
 }

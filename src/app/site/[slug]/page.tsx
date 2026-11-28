@@ -6,6 +6,7 @@ import { formatHour } from '@/domain/time';
 import { buildLocalBusinessJsonLd, displayNumber } from '@/server/site';
 import { engineerForSite } from '@/server/site-data';
 import EnquiryForm from '@/components/site/enquiry-form';
+import { callHref } from '@/server/demo';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,9 +33,9 @@ const SERVICES = [
   { title: 'Plumbing', body: 'Leaks, taps, radiators, valves and general plumbing jobs.' },
 ];
 
-function CallButton({ number, className = '' }: { number: string; className?: string }) {
+function CallButton({ number, href, className = '' }: { number: string; href: string; className?: string }) {
   return (
-    <a href={`tel:${number}`} className={`inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 text-lg font-bold text-white hover:bg-orange-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 ${className}`}>
+    <a href={href} className={`inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 text-lg font-bold text-white hover:bg-orange-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 ${className}`}>
       <span aria-hidden="true">📞</span> Call {displayNumber(number)}
     </a>
   );
@@ -64,7 +65,7 @@ export default async function EngineerSite({ params }: Props) {
             Boiler installs, servicing, repairs and landlord gas safety certificates across {eng.branding.areas.slice(0, 3).join(', ')} and nearby.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <CallButton number={eng.businessNumber} className="w-full sm:w-auto" />
+            <CallButton number={eng.businessNumber} href={callHref(eng)} className="w-full sm:w-auto" />
             <a href="#enquiry" className="inline-flex min-h-14 items-center justify-center rounded-xl border border-slate-500 px-6 text-lg font-semibold text-white hover:bg-slate-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-300">
               Send an enquiry
             </a>
@@ -130,7 +131,7 @@ export default async function EngineerSite({ params }: Props) {
         <div className="mx-auto flex max-w-5xl flex-col gap-3 px-5 py-8 text-sm sm:flex-row sm:items-center sm:justify-between">
           <p>{eng.businessName} · Gas Safe registered No. {eng.gasSafeNumber}</p>
           <div className="flex gap-4">
-            <a href={`tel:${eng.businessNumber}`} className="underline">{displayNumber(eng.businessNumber)}</a>
+            <a href={callHref(eng)} className="underline">{displayNumber(eng.businessNumber)}</a>
             <Link href={`/site/${eng.slug}/privacy`} className="underline">Privacy</Link>
           </div>
         </div>

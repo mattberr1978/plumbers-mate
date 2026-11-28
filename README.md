@@ -41,9 +41,9 @@ npm run dev
 
 | URL | What it is |
 |---|---|
-| http://localhost:3000/site/gary-gas | Gary's public website |
+| http://localhost:3000/site/gary-gas | Gary's public website. In demo mode its **Call** buttons open the phone simulator with Gary selected. |
 | http://localhost:3000/admin/sim | **Phone simulator.** Play the customer and see every text/call in the outbox. Basic auth with any username and password `admin` (`ADMIN_PASSWORD`). |
-| http://localhost:3000/login | Gary's inbox. Log in with **07700 900200**; the code appears in the simulator's outbox. |
+| http://localhost:3000/login | Gary's inbox. In demo mode, tap **Open Gary Gas's inbox**: there's no texted code. The live version texts a code to the engineer's mobile. |
 | http://localhost:3000/admin/metrics | Pilot metrics for the last 7 days |
 
 **Show Gary on his phone:** put your computer and his phone on the same Wi-Fi, and start the app with `npm run dev -- -H 0.0.0.0`. Find your computer's address:
