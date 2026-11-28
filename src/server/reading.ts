@@ -16,6 +16,8 @@ export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryI
   const e = await getEnquiry(db, eng.id, enquiryId);
   if (!e?.transcript?.trim()) return e!;
   const r = await p.reader.read(e.transcript, { engineerFirstName: eng.branding.ownerFirstName });
+  // Phone option 3 is "new boiler or anything else": treat it as a boiler quote when they say so.
+  const wantsBoiler = e.jobType === 'other' && /\b(new|replace(?:ment)?|install(?:ation)?|quote)\b[\w\s]{0,20}\b(boiler|combi)\b|\b(boiler|combi)\b[\w\s]{0,15}\b(replace(?:ment)?|quote|install(?:ation)?)\b/i.test(e.transcript);
   const needsPostcode = !e.postcode || !isFullPostcode(e.postcode);
   // Only a valid full postcode is trusted, so the customer is still asked when it's partial or garbled.
   const pc = r.postcode ? extractPostcode(r.postcode) : null;
@@ -30,6 +32,7 @@ export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryI
         boilerMake: r.boilerMake ?? e.boilerMake,
         flags: FLAGS.filter((f) => e.flags.includes(f) || r.flags.includes(f)),
         ...(newPostcode ? { postcode: newPostcode } : {}),
+        ...(wantsBoiler ? { jobType: 'install' as const, urgency: 2 } : {}),
       })
       .where(eq(enquiries.id, e.id)),
   );

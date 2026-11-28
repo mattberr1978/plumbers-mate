@@ -13,7 +13,7 @@ let db: Db; let p: Providers; let eng: Engineer;
 beforeEach(async () => {
   db = await createTestDb();
   p = createFakeProviders(db);
-  eng = await insertEngineer(db, { businessNumber: '+447700900100', mobileNumber: '+447700900200' });
+  eng = await insertEngineer(db, { businessNumber: '+447700900100', mobileNumber: '+447700900200', settings: { urgentAlert: true } });
 });
 
 const sms = async () => (await db.select().from(simOutbox)).filter((r) => r.kind === 'sms').map((r) => r.payload as { to: string; body: string });
@@ -83,9 +83,9 @@ describe('enquiry service', () => {
     const { enquiry } = await intake('07700900123', { jobType: 'install', text: 'Tom, new combi please' });
     expect(enquiry.postcode).toBeNull();
     const bodies = (await sms()).filter((m) => m.to === '+447700900123').map((m) => m.body);
-    expect(bodies.some((b) => b.includes('reply with your postcode'))).toBe(true);
-    expect(bodies.some((b) => b.includes(`/i/${enquiry.installToken}`))).toBe(true);
-    expect(bodies).toHaveLength(3);
+    expect(bodies).toHaveLength(1); // one combined text, not three
+    expect(bodies[0]).toContain('reply with your postcode');
+    expect(bodies[0]).toContain(`/i/${enquiry.installToken}`);
   });
 
   it('opted-out numbers are never texted', async () => {

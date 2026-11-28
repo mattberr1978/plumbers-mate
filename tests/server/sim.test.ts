@@ -19,7 +19,7 @@ describe('simulator runs calls and texts in-process (no web address needed)', ()
 
   it('passes the query string through (menu attempt / job type)', async () => {
     const xml = await simulateVoice(db, p, '/api/voice/menu?attempt=1', { CallSid: 'CAs2', Digits: '3', From: '+447700900555', To: BIZ }, WED_10);
-    expect(xml).toContain('job=install');
+    expect(xml).toContain('job=other');
   });
 
   it('rejects paths that are not voice webhooks', async () => {

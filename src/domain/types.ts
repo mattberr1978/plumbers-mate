@@ -45,7 +45,7 @@ export const DEFAULT_SETTINGS: EngineerSettings = {
   answeringHours: [{ days: [1, 2, 3, 4, 5], from: '15:00', to: '19:00' }],
   digestTime: '15:00',
   lastDigestAt: null,
-  urgentAlert: true,
+  urgentAlert: false,
   travelBands: { green: 20, amber: 40, max: 60 },
   retentionDays: 365,
   templates: {},

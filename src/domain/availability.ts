@@ -158,3 +158,30 @@ export function statusLabel(now: Date, s: EngineerSettings): { text: string; ton
   const when = next.date === addDays(l.date, 1) ? 'tomorrow' : DAYS[dayOf(next.date)];
   return answerphone(`Answerphone on – calls ring you ${when} from ${hourLabel(next.window.from)}`);
 }
+
+/** One switch for the engineer: flip whether calls ring them right now (until midnight). */
+export function answerphoneToggle(now: Date, s: EngineerSettings): { answerphoneOn: boolean; nextMode: 'free' | 'busy' | 'normal' } {
+  const current = callStatus(now, s);
+  const answerphoneOn = !current.ringThrough;
+  const wantRing = answerphoneOn;
+  const withoutOverride = callStatus(now, { ...s, override: null });
+  if (activeOverride(now, s) && withoutOverride.ringThrough === wantRing) return { answerphoneOn, nextMode: 'normal' };
+  return { answerphoneOn, nextMode: wantRing ? 'free' : 'busy' };
+}
+
+export type PresetId = 'weekdays' | 'weekdays_sat';
+const WEEKDAYS = { days: [1, 2, 3, 4, 5], from: '15:00', to: '19:00' };
+export const PRESETS: { id: PresetId; label: string }[] = [
+  { id: 'weekdays', label: 'Weekdays, 3pm–7pm' },
+  { id: 'weekdays_sat', label: 'Weekdays 3pm–7pm, and Saturday 9am–1pm' },
+];
+
+export function presetHours(id: PresetId): EngineerSettings['answeringHours'] {
+  return id === 'weekdays' ? [{ ...WEEKDAYS, days: [...WEEKDAYS.days] }] : [{ ...WEEKDAYS, days: [...WEEKDAYS.days] }, { days: [6], from: '09:00', to: '13:00' }];
+}
+
+/** Which preset (if any) the current hours match. */
+export function currentPreset(s: EngineerSettings): PresetId | null {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  return (['weekdays', 'weekdays_sat'] as PresetId[]).find((id) => same(presetHours(id), s.answeringHours)) ?? null;
+}

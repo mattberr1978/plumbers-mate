@@ -11,7 +11,7 @@ const s = DEFAULT_SETTINGS;
 describe('jobs', () => {
   it('maps digits to job types', () => {
     expect(jobTypeFromDigit('1')).toBe('no_heat');
-    expect(jobTypeFromDigit('3')).toBe('install');
+    expect(jobTypeFromDigit('3')).toBe('other');
     expect(jobTypeFromDigit('9')).toBeNull();
     expect(JOB_LABELS.install).toBe('New boiler / boiler quote');
   });

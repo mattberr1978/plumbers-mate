@@ -240,17 +240,30 @@ export async function acknowledge(
 
   if (enquiry.phoneKind !== 'mobile' || !enquiry.customerPhone) return;
 
+  const askPostcode = variant === 'ack' && !enquiry.postcode && !(await hasMessage(db, eng.id, enquiry.id, 'postcode_request'));
+  const sendPhotoLink = enquiry.jobType === 'install' && !enquiry.installAnswers && !(await hasMessage(db, eng.id, enquiry.id, 'install_link'));
+
   if (!(await ackedRecently(db, eng.id, enquiry.customerPhone, now))) {
-    const body = render(eng, variant, { ackPhrase: ackPhrase(now, eng.settings) });
-    const sent = await sendCustomerSms(db, p, eng, enquiry, variant === 'ack' ? 'ack' : 'missed_call', body);
-    if (sent) await withTenant(db, eng.id, (tx) => tx.update(enquiries).set({ ackSentAt: now }).where(eq(enquiries.id, enquiry.id)));
+    // One text, not three: the thanks, plus the postcode request and photo link when needed.
+    const parts = [render(eng, variant, { ackPhrase: ackPhrase(now, eng.settings) })];
+    if (askPostcode) parts.push(render(eng, 'postcodeRequest'));
+    if (sendPhotoLink) parts.push(render(eng, 'installLink', { link: installLink(enquiry.installToken) }));
+    const sent = await sendCustomerSms(db, p, eng, enquiry, variant === 'ack' ? 'ack' : 'missed_call', parts.join(' '));
+    if (sent) {
+      await withTenant(db, eng.id, async (tx) => {
+        await tx.update(enquiries).set({ ackSentAt: now }).where(eq(enquiries.id, enquiry.id));
+        // Note what the combined text covered, so it isn't sent again on its own.
+        const included = [...(askPostcode ? ['postcode_request' as const] : []), ...(sendPhotoLink ? ['install_link' as const] : [])];
+        for (const kind of included) {
+          await tx.insert(messages).values({ engineerId: eng.id, enquiryId: enquiry.id, direction: 'out', kind, toNumber: enquiry.customerPhone!, fromNumber: eng.businessNumber, body: '(included in the first text)' });
+        }
+      });
+      return;
+    }
   }
 
-  if (variant === 'ack' && !enquiry.postcode && !(await hasMessage(db, eng.id, enquiry.id, 'postcode_request'))) {
-    await sendCustomerSms(db, p, eng, enquiry, 'postcode_request', render(eng, 'postcodeRequest'));
-  }
-
-  if (enquiry.jobType === 'install' && !enquiry.installAnswers && !(await hasMessage(db, eng.id, enquiry.id, 'install_link'))) {
+  // Already thanked recently: don't pester them again – only a newly needed photo link goes out.
+  if (sendPhotoLink) {
     await sendCustomerSms(db, p, eng, enquiry, 'install_link', render(eng, 'installLink', { link: installLink(enquiry.installToken) }));
   }
 }

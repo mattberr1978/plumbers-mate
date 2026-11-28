@@ -27,11 +27,10 @@ const NOT_IN_SERVICE = response(say('This number is not in service.'), HANGUP);
 function menuTwiml(eng: Engineer, attempt: number, now: Date): string {
   const first = eng.branding.ownerFirstName || 'The engineer';
   const text =
-    `Thanks for calling ${eng.businessName}, Gas Safe registered engineer. ` +
+    `Thanks for calling ${eng.businessName}. ` +
     `If you smell gas, hang up and call 0800 111 999 now. ` +
     (isAway(now, eng.settings) ? `${first} is away until ${awayLabel(eng.settings)}. ` : `${first} is on a job. `) +
-    `Press 1 for no heating or hot water, 2 for a boiler service or landlord gas safety certificate, ` +
-    `3 for a new boiler or boiler quote, 4 for other plumbing, or 5 for anything else.`;
+    `Press 1 for no heating or a leak, 2 for a service or landlord certificate, or 3 for a new boiler or anything else.`;
   return response(
     `<Gather numDigits="1" timeout="6" action="/api/voice/menu?attempt=${attempt}" method="POST">${say(text)}</Gather>`,
     `<Redirect method="POST">/api/voice/menu?attempt=${attempt}</Redirect>`,

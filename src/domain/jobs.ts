@@ -1,6 +1,7 @@
 import type { JobType } from './types';
 
-const DIGITS: Record<string, JobType> = { '1': 'no_heat', '2': 'service_cert', '3': 'install', '4': 'plumbing', '5': 'other' };
+/** Phone menu: kept to three options. Option 3 becomes 'install' later if the caller mentions a new boiler. */
+const DIGITS: Record<string, JobType> = { '1': 'no_heat', '2': 'service_cert', '3': 'other' };
 
 export const JOB_LABELS: Record<JobType, string> = {
   no_heat: 'No heating or hot water',
