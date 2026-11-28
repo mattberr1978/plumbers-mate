@@ -1,5 +1,14 @@
 import type { Engineer } from '@/db/schema';
 
+/** Who processes customers' details, for the privacy notice. */
+export function dataProcessors(claudeReaderOn: boolean): string[] {
+  return [
+    'our phone and text message provider (to take calls and send texts)',
+    'our website and database host',
+    ...(claudeReaderOn ? ['Anthropic (its Claude AI reads messages to summarise them for the engineer; it is not used to contact you)'] : []),
+  ];
+}
+
 export function buildLocalBusinessJsonLd(eng: Engineer, url: string) {
   return {
     '@context': 'https://schema.org',

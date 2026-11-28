@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { enquiries, messages, type Engineer, type Enquiry } from '@/db/schema';
-import { isFullPostcode } from '@/domain/postcode';
+import { extractPostcode, isFullPostcode } from '@/domain/postcode';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { FLAGS } from '@/providers/types';
@@ -15,9 +15,11 @@ import { enrichEnquiry, getEnquiry, inboxLink, sendEngineerSms } from './enquiri
 export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryId: string, clock: Clock): Promise<Enquiry> {
   const e = await getEnquiry(db, eng.id, enquiryId);
   if (!e?.transcript?.trim()) return e!;
-  const r = await p.reader.read(e.transcript);
+  const r = await p.reader.read(e.transcript, { engineerFirstName: eng.branding.ownerFirstName });
   const needsPostcode = !e.postcode || !isFullPostcode(e.postcode);
-  const newPostcode = needsPostcode && r.postcode ? r.postcode : null;
+  // Only a valid full postcode is trusted, so the customer is still asked when it's partial or garbled.
+  const pc = r.postcode ? extractPostcode(r.postcode) : null;
+  const newPostcode = needsPostcode && pc && isFullPostcode(pc) ? pc : null;
   await withTenant(db, eng.id, (tx) =>
     tx
       .update(enquiries)

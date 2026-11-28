@@ -6,6 +6,8 @@ const AREAS = new Set(
 const FULL = /\b([A-Z]{1,2})(\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/g;
 const OUT = /\b([A-Z]{1,2})(\d[A-Z\d]?)\b/g;
 
+const SHORT_WORDS = new Set(['i', 'it', 'is', 'at', 'in', 'on', 'to', 'my', 'me', 'am', 'an', 'no', 'so', 'ok', 'of', 'or', 'if', 'be', 'we', 'he', 'up', 'us', 'do', 'go', 'hi', 'ah', 'oh', 'um', 'er', 'uh', 'as', 'by']);
+
 /** Join runs of very short tokens, so spoken "S E 12 8 A B" becomes "SE128AB". */
 function collapseSpelled(text: string): string {
   const tokens = text.split(/\s+/);
@@ -17,8 +19,9 @@ function collapseSpelled(text: string): string {
     run = [];
   };
   for (const t of tokens) {
-    // Spoken postcodes come out as single letters and 1–2 digit numbers ("S E 12 8 A B").
-    if (/^(?:[A-Za-z]|\d{1,2})$/.test(t)) run.push(t);
+    // Spoken postcodes come out as 1–2 letters and 1–2 digit numbers ("S E 12 8 A B", "SE 3 7 AA"),
+    // but short everyday words must not be glued on.
+    if (/^(?:[A-Za-z]{1,2}|\d{1,2})$/.test(t) && !SHORT_WORDS.has(t.toLowerCase())) run.push(t);
     else {
       flush();
       out.push(t);

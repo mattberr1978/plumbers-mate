@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { FLAGS, type Flag, type Reader, type Reading } from '../types';
+import { FLAGS, type Flag, type ReadContext, type Reader, type Reading } from '../types';
+import { readWithRules } from './rules';
 
 /* Reads enquiries with Claude when ANTHROPIC_API_KEY is set. Any failure falls back to the rules reader. */
 
@@ -35,10 +36,11 @@ export function claudeReader(opts: { apiKey: string; model: string; fallback: Re
   const doFetch = opts.fetchImpl ?? fetch;
   return {
     name: 'claude',
-    async read(text: string): Promise<Reading> {
-      if (!text?.trim()) return opts.fallback.read(text);
+    async read(text: string, ctx?: ReadContext): Promise<Reading> {
+      if (!text?.trim()) return opts.fallback.read(text, ctx);
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 8000);
+      // Kept short: this runs inside the phone webhook, which Twilio gives 15 seconds.
+      const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 4000);
       try {
         const res = await doFetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
@@ -52,10 +54,12 @@ export function claudeReader(opts: { apiKey: string; model: string; fallback: Re
         const p = ReplySchema.parse(extractJson(reply));
         let summary = p.summary;
         if (summary && summary.length > 90) summary = `${summary.slice(0, 89).replace(/\s+\S*$/, '')}…`;
-        return { ...p, summary, flags: FLAGS.filter((f: Flag) => p.flags.includes(f)) };
+        // Safety flags are the union with the rules, so a missed or talked-away gas mention still alerts.
+        const ruleFlags = readWithRules(text, ctx).flags;
+        return { ...p, summary, flags: FLAGS.filter((f: Flag) => p.flags.includes(f) || ruleFlags.includes(f)) };
       } catch (e) {
         console.error('Claude reader failed, using rules:', (e as Error).message);
-        return opts.fallback.read(text);
+        return opts.fallback.read(text, ctx);
       } finally {
         clearTimeout(timer);
       }

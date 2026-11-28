@@ -1,5 +1,5 @@
 import { extractPostcode } from '@/domain/postcode';
-import { FLAGS, type Flag, type Reader, type Reading } from '../types';
+import { FLAGS, type Flag, type ReadContext, type Reader, type Reading } from '../types';
 
 /* A free, deterministic reader used in the demo and as the fallback for Claude. */
 
@@ -8,7 +8,7 @@ const TITLE = '(?:Mr|Mrs|Ms|Miss|Dr)\\.?';
 const INTRO = new RegExp(`\\b(?:[Ii]t'?s|[Tt]his is|[Mm]y name is)\\s+((?:${TITLE}\\s+${NAME_WORD})|(?:${NAME_WORD}(?:\\s+${NAME_WORD})?))`);
 const TITLED = new RegExp(`\\b(${TITLE}\\s+${NAME_WORD})`);
 const HERE = new RegExp(`\\b(${NAME_WORD}(?:\\s+${NAME_WORD})?) here\\b`);
-const NOT_NAMES = new Set(['Gary', 'Hi', 'Hello', 'Morning', 'Afternoon', 'Evening', 'Just', 'Calling', 'Urgent', 'Regarding', 'About']);
+const NOT_NAMES = new Set(['Hi', 'Hello', 'Morning', 'Afternoon', 'Evening', 'Just', 'Calling', 'Urgent', 'Regarding', 'About', 'Me', 'British', 'Your', 'The', 'Boiler', 'Again', 'Only', 'Still']);
 
 const STREET = /\b(\d{1,4}[A-Za-z]?\s+(?:[A-Z][a-z]+\s+){1,3}(?:Road|Rd|Street|St|Avenue|Ave|Close|Lane|Way|Drive|Gardens|Grove|Crescent|Place|Hill|Park|Terrace|Court|Rise|Mews|Walk|Row|Square))\b/;
 
@@ -31,7 +31,7 @@ const MAKES: [RegExp, string][] = [
 ];
 
 const FLAG_RULES: Record<Flag, RegExp> = {
-  gas_smell: /\b(smell(?:s|ing)?(?: of)? gas|gas smell|smell gas)\b/i,
+  gas_smell: /\b(smell(?:s|ing)?(?: of| like)? gas|gas smell|gas leak|whiff of gas|smell gas)\b/i,
   no_heat: /\b(no (?:heat|heating|hot water)|not (?:heating|firing)|isn'?t (?:heating|firing)|boiler (?:has )?(?:stopped|broken|died)|cold radiators)\b/i,
   leak: /\b(leak(?:s|ing)?|dripping|water (?:everywhere|all over))\b/i,
   vulnerable: /\b(elderly|baby|newborn|disabled|pensioner|vulnerable|pregnant|toddler|infant)\b/i,
@@ -39,11 +39,27 @@ const FLAG_RULES: Record<Flag, RegExp> = {
 
 const FILLER = /^(?:hi|hello|hiya|morning|afternoon|evening|um+|er+|uh+|yeah|ok(?:ay)?|thanks?(?: you)?|cheers|bye|please (?:call|ring) (?:me )?back|call me back|ring me back|gary)[\s,.!?]*$/i;
 
-function findName(text: string): string | null {
+const MAKE_WORDS = new Set(['Worcester', 'Bosch', 'Vaillant', 'Baxi', 'Ideal', 'Glow', 'Viessmann', 'Potterton', 'Vokera', 'Alpha', 'Ariston', 'Navien', 'Ferroli', 'Intergas', 'Keston', 'Remeha']);
+
+/** Keep leading words that look like a name; reject the engineer's own name, boiler makes and verbs. */
+function cleanName(raw: string, ctx: ReadContext): string | null {
+  const words: string[] = [];
+  for (const w of raw.trim().split(/\s+/)) {
+    if (w.includes("'") || NOT_NAMES.has(w) || MAKE_WORDS.has(w) || /ing$/.test(w)) break;
+    if (ctx.engineerFirstName && w.toLowerCase() === ctx.engineerFirstName.toLowerCase()) break;
+    words.push(w);
+  }
+  if (!words.length) return null;
+  if (/^(?:Mr|Mrs|Ms|Miss|Dr)\.?$/.test(words[0]) && words.length < 2) return null;
+  return words.join(' ');
+}
+
+function findName(text: string, ctx: ReadContext): string | null {
   for (const re of [INTRO, TITLED, HERE]) {
-    const m = text.match(re);
-    const name = m?.[1]?.trim();
-    if (name && !NOT_NAMES.has(name.split(/\s+/)[0])) return name;
+    for (const m of text.matchAll(new RegExp(re.source, 'g'))) {
+      const name = cleanName(m[1] ?? '', ctx);
+      if (name) return name;
+    }
   }
   return null;
 }
@@ -63,9 +79,9 @@ function summarise(text: string, name: string | null, address: string | null, po
   return out;
 }
 
-export function readWithRules(text: string): Reading {
+export function readWithRules(text: string, ctx: ReadContext = {}): Reading {
   const clean = (text ?? '').trim();
-  const customerName = findName(clean);
+  const customerName = findName(clean, ctx);
   const address = clean.match(STREET)?.[1] ?? null;
   const pc = extractPostcode(clean);
   const postcode = pc && pc.includes(' ') ? pc : null;
@@ -75,5 +91,5 @@ export function readWithRules(text: string): Reading {
 }
 
 export function rulesReader(): Reader {
-  return { name: 'rules', read: async (text) => readWithRules(text) };
+  return { name: 'rules', read: async (text, ctx) => readWithRules(text, ctx) };
 }

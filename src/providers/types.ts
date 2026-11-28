@@ -29,7 +29,8 @@ export interface Reading {
   flags: Flag[];
 }
 /** Pulls who/where/what out of an enquiry's free text, for the engineer only. */
-export interface Reader { name: 'rules' | 'claude'; read(text: string): Promise<Reading> }
+export interface ReadContext { engineerFirstName?: string }
+export interface Reader { name: 'rules' | 'claude'; read(text: string, ctx?: ReadContext): Promise<Reading> }
 
 export interface Providers {
   messenger: Messenger;

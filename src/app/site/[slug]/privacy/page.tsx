@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { engineerForSite } from '@/server/site-data';
+import { dataProcessors } from '@/server/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,9 @@ export default async function Privacy({ params }: { params: Promise<{ slug: stri
       <h2 className="text-xl font-bold text-slate-900">How long we keep it</h2>
       <p>Voicemail recordings and photos are deleted after {days} days. Basic enquiry records are kept as needed for our business records.</p>
       <h2 className="text-xl font-bold text-slate-900">Who we share it with</h2>
-      <p>We use service providers to run our phone line, texts and website, and they process data on our behalf. We don’t sell your data.</p>
+      <p>These service providers process your details on our behalf:</p>
+      <ul className="list-disc pl-6">{dataProcessors(!!process.env.ANTHROPIC_API_KEY).map((d) => <li key={d}>{d}</li>)}</ul>
+      <p>We don’t sell your data.</p>
       <h2 className="text-xl font-bold text-slate-900">Your rights</h2>
       <p>You can ask to see, correct or delete your details by calling or texting {eng.businessName}. You can also complain to the Information Commissioner’s Office (ico.org.uk).</p>
     </main>
