@@ -9,7 +9,7 @@ describe('seedDemo', () => {
     expect(await seedDemo(db)).toBe(true);
     expect(await seedDemo(db)).toBe(false);
     const engs = await db.select().from(engineers);
-    expect(engs.map((e) => e.slug).sort()).toEqual(['demo-heating', 'gary-gas']);
+    expect(engs.map((e) => e.slug)).toEqual(['gary-gas']);
     const gary = engs.find((e) => e.slug === 'gary-gas')!;
     const rows = await withTenant(db, gary.id, (tx) => tx.select().from(enquiries));
     expect(rows).toHaveLength(31);

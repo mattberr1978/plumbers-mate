@@ -22,7 +22,7 @@ export const GARY = {
   basePostcode: 'SE12 8AA',
 };
 
-/** Load the demo engineers and sample enquiries into an empty database. Returns false if already seeded. */
+/** Load the demo engineer (Gary Gas – one engineer, one inbox) and sample enquiries into an empty database. Returns false if already seeded. */
 export async function seedDemo(db: Db): Promise<boolean> {
   const existing = await db.select().from(engineers);
   if (existing.length) return false;
@@ -40,16 +40,6 @@ export async function seedDemo(db: Db): Promise<boolean> {
         ],
       },
     },
-    {
-      slug: 'demo-heating',
-      businessName: 'Demo Heating',
-      gasSafeNumber: '111111',
-      businessNumber: '+447700900300',
-      mobileNumber: '+447700900301',
-      basePostcode: 'SE12 9AA',
-      settings: DEFAULT_SETTINGS,
-      branding: { ownerFirstName: 'Dana', areas: ['Lee'], reviews: [] },
-    },
   ]);
   const [gary] = await db.select().from(engineers).orderBy(engineers.createdAt).limit(1);
   await seedSampleEnquiries(db, gary);
@@ -58,7 +48,7 @@ export async function seedDemo(db: Db): Promise<boolean> {
 
 export async function seed() {
   const seeded = await seedDemo(await getDb());
-  console.log(seeded ? 'Seeded Gary Gas (with 31 sample enquiries) and Demo Heating.' : 'Already seeded — run `npm run demo:reset` to start fresh.');
+  console.log(seeded ? 'Seeded Gary Gas with 31 sample enquiries.' : 'Already seeded — run `npm run demo:reset` to start fresh.');
 }
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000);
