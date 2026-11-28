@@ -75,5 +75,5 @@ export function readWithRules(text: string): Reading {
 }
 
 export function rulesReader(): Reader {
-  return { read: async (text) => readWithRules(text) };
+  return { name: 'rules', read: async (text) => readWithRules(text) };
 }

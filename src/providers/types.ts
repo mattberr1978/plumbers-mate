@@ -29,7 +29,7 @@ export interface Reading {
   flags: Flag[];
 }
 /** Pulls who/where/what out of an enquiry's free text, for the engineer only. */
-export interface Reader { read(text: string): Promise<Reading> }
+export interface Reader { name: 'rules' | 'claude'; read(text: string): Promise<Reading> }
 
 export interface Providers {
   messenger: Messenger;
