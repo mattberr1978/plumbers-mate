@@ -10,6 +10,14 @@ const schema = z.object({
 });
 
 export type Config = z.infer<typeof schema>;
+
+const DEFAULTS = { SESSION_SECRET: 'dev-only-session-secret-change-me', ADMIN_PASSWORD: 'admin', CRON_SECRET: 'dev-cron-secret' } as const;
+
 export function config(): Config {
-  return schema.parse(process.env);
+  const c = schema.parse(process.env);
+  if (process.env.NODE_ENV === 'production') {
+    const weak = (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).filter((k) => !process.env[k] || c[k] === DEFAULTS[k]);
+    if (weak.length) throw new Error(`Set real values for ${weak.join(', ')} before running in production`);
+  }
+  return c;
 }

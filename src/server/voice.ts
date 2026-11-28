@@ -6,7 +6,7 @@ import { jobTypeFromDigit, isJobType } from '@/domain/jobs';
 import { ackPhrase, isWithinAnsweringHours, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { recordingKeyFromUrl } from '@/providers/fake/transcriber';
-import { acknowledge, createOrAttachEnquiry, enrichEnquiry, findEngineerById, findEngineerByNumber, getEnquiry, markEventProcessed } from './enquiries';
+import { acknowledge, createOrAttachEnquiry, enrichEnquiry, findEngineerById, findEngineerByNumber, getEnquiry, onceEvent } from './enquiries';
 
 export type Query = Record<string, string | undefined>;
 export type VoiceHandler = (db: Db, p: Providers, form: URLSearchParams, clock: Clock, query?: Query) => Promise<string>;
@@ -110,14 +110,19 @@ export const handleAfterDial: VoiceHandler = async (db, p, form) => {
   return menuTwiml(eng, 1);
 };
 
+/** Once the caller is sent to voicemail, the Record action (not the status callback) owns creating the enquiry. */
+async function markRecordStarted(db: Db, engId: string, callSid: string) {
+  if (callSid) await withTenant(db, engId, (tx) => tx.update(callLogs).set({ recordStarted: true }).where(eq(callLogs.callSid, callSid)));
+}
+
 export const handleMenu: VoiceHandler = async (db, p, form, clock, query = {}) => {
   const eng = await engineerFor(db, form);
   if (!eng) return NOT_IN_SERVICE;
   const job = jobTypeFromDigit(form.get('Digits') ?? '');
-  if (job) return recordTwiml(job);
   const attempt = Number(query.attempt ?? '1');
-  if (attempt < 2) return menuTwiml(eng, attempt + 1);
-  return recordTwiml(null);
+  if (!job && attempt < 2) return menuTwiml(eng, attempt + 1);
+  await markRecordStarted(db, eng.id, form.get('CallSid') ?? '');
+  return recordTwiml(job);
 };
 
 export const handleRecording: VoiceHandler = async (db, p, form, clock, query = {}) => {
@@ -126,21 +131,33 @@ export const handleRecording: VoiceHandler = async (db, p, form, clock, query = 
   const first = eng.branding.ownerFirstName || 'We';
   const goodbye = response(say(`Thanks, ${first} will call you back ${ackPhrase(clock.now(), eng.settings)}. Goodbye.`), HANGUP);
   const recordingSid = form.get('RecordingSid') ?? '';
-  if (!recordingSid || !(await markEventProcessed(db, `rec:${recordingSid}`))) return goodbye;
-
-  const url = form.get('RecordingUrl') ?? '';
-  const transcript = await p.transcriber.transcribe(url);
-  const jobType = isJobType(query.job) ? query.job : null;
-  const { enquiry } = await createOrAttachEnquiry(
-    db,
-    eng,
-    { source: 'call', rawPhone: form.get('From') ?? '', jobType, text: transcript ?? undefined, recordingKey: recordingKeyFromUrl(url) ?? url },
-    clock,
-  );
   const callSid = form.get('CallSid') ?? '';
-  await withTenant(db, eng.id, (tx) => tx.update(callLogs).set({ enquiryId: enquiry.id }).where(eq(callLogs.callSid, callSid)));
-  const enriched = await enrichEnquiry(db, p, eng, enquiry.id);
-  await acknowledge(db, p, eng, enriched, clock);
+  const jobType = isJobType(query.job) ? query.job : null;
+  const linkCall = (enquiryId: string) =>
+    withTenant(db, eng.id, (tx) => tx.update(callLogs).set({ enquiryId }).where(eq(callLogs.callSid, callSid)));
+
+  if (!recordingSid) {
+    // Caller hung up before leaving a message: this is the missed call (status skips calls sent to voicemail).
+    await onceEvent(db, `rec-none:${callSid}`, async () => {
+      const { enquiry } = await createOrAttachEnquiry(db, eng, { source: 'missed_call', rawPhone: form.get('From') ?? '', jobType }, clock);
+      await linkCall(enquiry.id);
+      await acknowledge(db, p, eng, await enrichEnquiry(db, p, eng, enquiry.id), clock, { variant: 'missedCall' });
+    });
+    return goodbye;
+  }
+
+  await onceEvent(db, `rec:${recordingSid}`, async () => {
+    const url = form.get('RecordingUrl') ?? '';
+    const transcript = await p.transcriber.transcribe(url);
+    const { enquiry } = await createOrAttachEnquiry(
+      db,
+      eng,
+      { source: 'call', rawPhone: form.get('From') ?? '', jobType, text: transcript ?? undefined, recordingKey: recordingKeyFromUrl(url) ?? url },
+      clock,
+    );
+    await linkCall(enquiry.id);
+    await acknowledge(db, p, eng, await enrichEnquiry(db, p, eng, enquiry.id), clock);
+  });
   return goodbye;
 };
 
@@ -151,14 +168,13 @@ export const handleStatus: VoiceHandler = async (db, p, form, clock) => {
   if ((form.get('CallStatus') ?? 'completed') !== 'completed' && form.get('CallStatus') !== 'no-answer' && form.get('CallStatus') !== 'busy') {
     return response();
   }
-  if (!(await markEventProcessed(db, `status:${callSid}`))) return response();
-  const log = await getCallLog(db, eng.id, callSid);
-  if (log?.answeredLive || log?.enquiryId || log?.kind === 'bridge') return response();
-
-  const { enquiry } = await createOrAttachEnquiry(db, eng, { source: 'missed_call', rawPhone: form.get('From') ?? '' }, clock);
-  if (log) await withTenant(db, eng.id, (tx) => tx.update(callLogs).set({ enquiryId: enquiry.id }).where(eq(callLogs.callSid, callSid)));
-  const enriched = await enrichEnquiry(db, p, eng, enquiry.id);
-  await acknowledge(db, p, eng, enriched, clock, { variant: 'missedCall' });
+  await onceEvent(db, `status:${callSid}`, async () => {
+    const log = await getCallLog(db, eng.id, callSid);
+    if (log?.answeredLive || log?.enquiryId || log?.recordStarted || log?.kind === 'bridge') return;
+    const { enquiry } = await createOrAttachEnquiry(db, eng, { source: 'missed_call', rawPhone: form.get('From') ?? '' }, clock);
+    if (log) await withTenant(db, eng.id, (tx) => tx.update(callLogs).set({ enquiryId: enquiry.id }).where(eq(callLogs.callSid, callSid)));
+    await acknowledge(db, p, eng, await enrichEnquiry(db, p, eng, enquiry.id), clock, { variant: 'missedCall' });
+  });
   return response();
 };
 

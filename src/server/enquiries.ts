@@ -37,6 +37,21 @@ export async function markEventProcessed(db: Db, sid: string): Promise<boolean> 
   return rows.length > 0;
 }
 
+/**
+ * Run fn at most once per provider event. If fn throws, the event is un-marked so the
+ * provider's retry gets processed instead of silently dropped. Returns false if already done.
+ */
+export async function onceEvent(db: Db, sid: string, fn: () => Promise<void>): Promise<boolean> {
+  if (!(await markEventProcessed(db, sid))) return false;
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    await db.delete(processedEvents).where(eq(processedEvents.sid, sid));
+    throw e;
+  }
+}
+
 export interface IntakeInput {
   source: EnquirySource;
   rawPhone: string;
@@ -152,15 +167,29 @@ async function recordOutbound(db: Db, eng: Engineer, enquiryId: string | null, k
 export async function sendCustomerSms(db: Db, p: Providers, eng: Engineer, enquiry: Enquiry, kind: MessageKind, body: string): Promise<boolean> {
   if (enquiry.phoneKind !== 'mobile' || !enquiry.customerPhone) return false;
   if (await isOptedOut(db, eng.id, enquiry.customerPhone)) return false;
-  const { sid } = await p.messenger.send({ from: eng.businessNumber, to: enquiry.customerPhone, body });
+  let sid: string;
+  try {
+    ({ sid } = await p.messenger.send({ from: eng.businessNumber, to: enquiry.customerPhone, body }));
+  } catch (e) {
+    // A rejected text (bad number, carrier opt-out) must not lose the enquiry or fail the webhook.
+    console.error(`SMS to customer failed (${kind}):`, (e as Error).message);
+    return false;
+  }
   await recordOutbound(db, eng, enquiry.id, kind, enquiry.customerPhone, body, sid);
   return true;
 }
 
 /** Text the engineer themselves (alerts, digests, login codes). */
-export async function sendEngineerSms(db: Db, p: Providers, eng: Engineer, kind: MessageKind, body: string, enquiryId: string | null = null) {
-  const { sid } = await p.messenger.send({ from: eng.businessNumber, to: eng.mobileNumber, body });
+export async function sendEngineerSms(db: Db, p: Providers, eng: Engineer, kind: MessageKind, body: string, enquiryId: string | null = null): Promise<boolean> {
+  let sid: string;
+  try {
+    ({ sid } = await p.messenger.send({ from: eng.businessNumber, to: eng.mobileNumber, body }));
+  } catch (e) {
+    console.error(`SMS to engineer failed (${kind}):`, (e as Error).message);
+    return false;
+  }
   await recordOutbound(db, eng, enquiryId, kind, eng.mobileNumber, body, sid);
+  return true;
 }
 
 async function hasMessage(db: Db, engId: string, enquiryId: string, kind: MessageKind): Promise<boolean> {

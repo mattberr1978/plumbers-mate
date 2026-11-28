@@ -65,6 +65,7 @@ export const callLogs = pgTable('call_logs', {
   callSid: text('call_sid').notNull().unique(),
   kind: text('kind').$type<'inbound' | 'bridge'>().notNull(),
   answeredLive: boolean('answered_live').notNull().default(false),
+  recordStarted: boolean('record_started').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
