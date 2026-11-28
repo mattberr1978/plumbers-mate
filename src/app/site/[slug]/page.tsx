@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { BadgeCheck, CalendarClock, CheckCircle2, ClipboardCheck, Flame, House, MapPin, MessageSquareText, PhoneCall, Star, Wrench, Camera, ShieldAlert } from 'lucide-react';
 import { config } from '@/config';
 import { formatHour } from '@/domain/time';
+import { usualStart } from '@/domain/availability';
 import { buildLocalBusinessJsonLd, displayNumber } from '@/server/site';
 import { engineerForSite } from '@/server/site-data';
 import { callHref, isDemo } from '@/server/demo';
@@ -43,7 +44,7 @@ export default async function EngineerSite({ params }: Props) {
   const eng = await engineerForSite(slug);
   if (!eng) notFound();
   const first = eng.branding.ownerFirstName || eng.businessName;
-  const after = formatHour(eng.settings.callbackFrom);
+  const after = formatHour(usualStart(eng.settings) ?? eng.settings.callbackFrom);
   const call = callHref(eng);
   const areas = eng.branding.areas;
   const demo = isDemo();
