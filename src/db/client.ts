@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import * as schema from './schema';
-import { config } from '@/config';
+import { dataPath } from '@/config';
 
 export type Db = PgliteDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -39,7 +39,7 @@ export async function createTestDb(): Promise<Db> {
 const g = globalThis as unknown as { __pmDb?: Promise<Db> };
 export function getDb(): Promise<Db> {
   if (!g.__pmDb) {
-    const dir = path.join(process.cwd(), config().DATA_DIR, 'pg');
+    const dir = dataPath('pg');
     mkdirSync(dir, { recursive: true });
     g.__pmDb = open(dir);
   }

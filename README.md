@@ -63,6 +63,18 @@ Stop the app with **Ctrl+C**. Stop it before running `npm run demo:reset`.
 4. Text **SE3 7AA** from a number whose enquiry is missing a postcode, or text **STOP**.
 5. Log in as Gary and press **Call back**. The outbox shows the bridged call. Press **Answer as Gary**.
 
+## Put the demo online (Render)
+
+This lets people try the demo from anywhere, e.g. Gary on his phone in London. `render.yaml` sets everything up: one always-on web service plus a 1GB disk, so the demo data survives restarts.
+
+1. Sign up at https://render.com (log in with GitHub) and add a payment card. The Starter plan and disk are paid; check current prices.
+2. **New → Blueprint**, pick the `plumbers-mate` repo and branch, then **Apply**.
+3. When asked, set **ADMIN_PASSWORD** to a password for the phone simulator. Leave **APP_URL** blank for now.
+4. Once it's live, copy its address (e.g. `https://plumbers-mate.onrender.com`). Under **Environment**, set **APP_URL** to that address and save. Render restarts the app.
+5. Open `<address>/admin/sim` and `<address>/login`. The links in simulated texts now work on any phone.
+
+Every push to the branch redeploys automatically. Demo data is kept across deploys. To start fresh, open the service's **Shell** and run `npm run demo:reset`.
+
 ## What's fake (demo mode, `PROVIDERS=fake`)
 
 | Real thing (later) | Demo stand-in |

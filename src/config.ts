@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -20,4 +21,9 @@ export function config(): Config {
     if (weak.length) throw new Error(`Set real values for ${weak.join(', ')} before running in production`);
   }
   return c;
+}
+
+/** Where demo data lives. An absolute DATA_DIR (e.g. a mounted disk) is used as-is; a relative one sits in the app folder. */
+export function dataPath(sub: string, dataDir: string = config().DATA_DIR): string {
+  return path.resolve(process.cwd(), dataDir, sub);
 }

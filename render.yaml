@@ -1,0 +1,33 @@
+# Render Blueprint: Dashboard → New → Blueprint → pick this repo.
+# Runs the full demo (fake phone/SMS providers) as one always-on web service with a small disk
+# so the demo database survives restarts.
+services:
+  - type: web
+    name: plumbers-mate
+    runtime: node
+    plan: starter            # needed for a persistent disk (free instances lose their files)
+    region: frankfurt        # closest Render region to the UK
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:render
+    healthCheckPath: /
+    disk:
+      name: demo-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: PROVIDERS
+        value: fake
+      - key: DATA_DIR
+        value: /var/data
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false          # Render asks you to type one when you create the service
+      - key: APP_URL
+        sync: false          # your service address, e.g. https://plumbers-mate.onrender.com
