@@ -28,6 +28,8 @@ export interface Branding {
   reviews: { author: string; text: string }[];
   logoUrl?: string;
   primaryColor?: string;
+  /** A few plain sentences about the engineer, in their words. Shown in "Meet …" when present. */
+  about?: string;
 }
 
 export const DEFAULT_SETTINGS: EngineerSettings = {

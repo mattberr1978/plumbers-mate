@@ -25,6 +25,7 @@ export async function seedDemo(db: Db): Promise<boolean> {
       settings: DEFAULT_SETTINGS,
       branding: {
         ownerFirstName: 'Gary',
+        about: 'Gary is a Gas Safe registered engineer based in Lee. Day to day he services boilers across South-East London, so he has seen most makes and most faults. He works for himself, so the person you speak to is the person who turns up.',
         areas: ['Lee', 'Lewisham', 'Hither Green', 'Blackheath', 'Eltham', 'Grove Park', 'Catford', 'Bromley'],
         reviews: [
           { author: 'Placeholder', text: '[Add a real review from one of Gary’s customers here]' },
