@@ -1,0 +1,16 @@
+import { config } from '@/config';
+import { requestContext } from '@/server/http';
+import { runDigest, runRetention } from '@/server/digest';
+
+export const dynamic = 'force-dynamic';
+
+async function handle(req: Request, { params }: { params: Promise<{ job: string }> }) {
+  if (req.headers.get('authorization') !== `Bearer ${config().CRON_SECRET}`) return new Response('Unauthorized', { status: 401 });
+  const { job } = await params;
+  const { db, p, clock } = await requestContext(req);
+  if (job === 'digest') return new Response(`Digest: ${await runDigest(db, p, clock)} sent`);
+  if (job === 'retention') return new Response(`Retention: ${await runRetention(db, p, clock)} files deleted`);
+  return new Response('Not found', { status: 404 });
+}
+
+export { handle as GET, handle as POST };
