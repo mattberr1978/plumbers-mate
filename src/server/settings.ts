@@ -20,6 +20,13 @@ export const HoursFormSchema = z.object({
   urgentAlert: z.coerce.boolean(),
   /** Only sent by the form while the bigJobAlert feature is on; missing means leave the saved choice alone. */
   bigJobAlert: z.coerce.boolean().optional(),
+  /** Only sent while the reviewRequest feature is on; missing means leave the saved link alone. Blank clears it. */
+  reviewLink: z
+    .string()
+    .trim()
+    .max(300, 'That link is too long')
+    .refine((v) => v === '' || /^https:\/\/[^\s]+$/.test(v), 'The link should start with https://')
+    .optional(),
 });
 export type HoursForm = z.infer<typeof HoursFormSchema>;
 
@@ -71,6 +78,7 @@ export async function saveHours(db: Db, engId: string, input: unknown): Promise<
       digestTime: f.digestTime,
       urgentAlert: f.urgentAlert,
       ...(f.bigJobAlert === undefined ? {} : { bigJobAlert: f.bigJobAlert }),
+      ...(f.reviewLink === undefined ? {} : { reviewLink: f.reviewLink }),
     };
   });
   return { ok: true };
@@ -87,6 +95,7 @@ export function hoursFormFrom(s: EngineerSettings): HoursForm {
     digestTime: s.digestTime,
     urgentAlert: s.urgentAlert,
     bigJobAlert: s.bigJobAlert !== false,
+    reviewLink: s.reviewLink ?? '',
   };
 }
 

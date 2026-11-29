@@ -333,6 +333,7 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
           <div className="flex gap-2">
             <button disabled={busy} onClick={() => run(async () => setCronResult(await runCron('digest', now)))} className="rounded-lg border px-3 py-2">Run 3pm digest now</button>
             <button disabled={busy} onClick={() => run(async () => setCronResult(await runCron('retention', now)))} className="rounded-lg border px-3 py-2">Run retention</button>
+            <button disabled={busy} onClick={() => run(async () => setCronResult(await runCron('reviews', now)))} className="rounded-lg border px-3 py-2">Send review texts</button>
           </div>
           {cronResult && <p className="text-sm text-slate-600">{cronResult}</p>}
         </div>

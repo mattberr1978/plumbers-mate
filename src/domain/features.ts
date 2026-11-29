@@ -33,6 +33,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  reviewRequest: {
+    label: 'Ask for a Google review',
+    description: 'When Gary taps Done on a job, the customer gets one friendly text the next morning at 10am asking for a Google review (only if he has added his review link in Hours).',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

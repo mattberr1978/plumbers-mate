@@ -21,7 +21,7 @@ function TimeSelect({ name, value, disabled }: { name: string; value: string; di
   );
 }
 
-export function HoursFormView({ initial, showBigJob = false }: { initial: HoursForm; showBigJob?: boolean }) {
+export function HoursFormView({ initial, showBigJob = false, showReview = false }: { initial: HoursForm; showBigJob?: boolean; showReview?: boolean }) {
   const [state, action, pending] = useActionState<HoursState, FormData>(saveHoursAction, { ok: true, errors: {} });
   return (
     <form action={action} className="space-y-6">
@@ -79,6 +79,17 @@ export function HoursFormView({ initial, showBigJob = false }: { initial: HoursF
           </label>
         )}
       </fieldset>
+
+      {showReview && (
+        <fieldset className="space-y-2 rounded-xl bg-white p-4">
+          <legend className="sr-only">Google reviews</legend>
+          <input type="hidden" name="reviewShown" value="1" />
+          <label className="block font-semibold" htmlFor="reviewLink">Google review link</label>
+          <p className="text-sm text-slate-600">When you tap Done, the customer gets one text the next morning asking for a review. Leave this blank and nothing is sent.</p>
+          <input id="reviewLink" name="reviewLink" type="url" inputMode="url" placeholder="https://g.page/r/…" defaultValue={initial.reviewLink ?? ''} className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base" />
+          {state.errors.reviewLink && <p className="text-sm font-semibold text-red-700">{state.errors.reviewLink}</p>}
+        </fieldset>
+      )}
 
       {state.saved && <p role="status" className="rounded-lg bg-green-50 p-3 font-semibold text-green-800">Saved.</p>}
       {!state.ok && <p role="alert" className="rounded-lg bg-red-50 p-3 font-semibold text-red-800">Please fix the highlighted times.</p>}
