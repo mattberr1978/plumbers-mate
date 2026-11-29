@@ -231,6 +231,13 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const ranks = rowsText.map(rank);
   check('R2', 'Reader: gas smell → GAS SMELL text + badge; big job → BIG JOB text, badge, listed just below the gas smell', garyTexts.some((x) => x.includes('GAS SMELL')) && inboxText.includes('Gas smell') && bigTexts.some((x) => /BIG JOB: new combi quote, SE3 Blackheath/.test(x)) && rowsText.some((t) => /Hart/.test(t) && /Big job/.test(t)) && ranks.every((r, i) => i === 0 || r >= ranks[i - 1]), JSON.stringify({ ranks, texts: bigTexts.length }));
 
+  // ---------- EXTRA JOURNEYS (one file per feature in scripts/uat-journeys/, so parallel builders don't clash) ----------
+  const extraDir = require('node:path').join(__dirname, 'uat-journeys');
+  const extras = require('node:fs').existsSync(extraDir) ? require('node:fs').readdirSync(extraDir).filter((f) => f.endsWith('.cjs')).sort() : [];
+  for (const f of extras) {
+    await require(require('node:path').join(extraDir, f))({ BASE, b, sim, g, check, outbox, textsTo, setCaller, setTime, call, press, say, hang, text });
+  }
+
   check('X', 'No browser errors on the simulator page', errors.length === 0, errors.join(' | '));
   console.log(results.map(r => `${r.ok ? 'PASS' : 'FAIL'}  ${r.id.padEnd(4)} ${r.name}${r.ok || !r.detail ? '' : `  [${r.detail}]`}`).join('\n'));
   console.log(`\n${results.filter(r => r.ok).length}/${results.length} passed`);

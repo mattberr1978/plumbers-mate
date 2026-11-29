@@ -37,7 +37,7 @@ jobs:
       - name: End-to-end tests
         run: npm run e2e
 
-      - name: Demo journeys (41) against a production build
+      - name: Demo journeys (41+) against a production build
         env:
           NODE_ENV: production
           DATA_DIR: /tmp/uat-data
@@ -53,7 +53,11 @@ jobs:
           (sh scripts/start-demo.sh > /tmp/server.log 2>&1 &)
           for i in $(seq 1 30); do curl -sf localhost:10000/api/health && break; sleep 2; done
           node scripts/uat.cjs | tee /tmp/uat.log
-          grep -q "41/41 passed" /tmp/uat.log
+          # Every journey must pass, and there must be at least the original 41 (new features add more).
+          last=$(grep -E '^[0-9]+/[0-9]+ passed$' /tmp/uat.log | tail -1)
+          passed=${last%%/*}; total=${last#*/}; total=${total%% *}
+          echo "Demo journeys: $passed of $total passed"
+          [ -n "$last" ] && [ "$passed" = "$total" ] && [ "$total" -ge 41 ]
 
       - name: Keep logs and screenshots if something failed
         if: failure()
