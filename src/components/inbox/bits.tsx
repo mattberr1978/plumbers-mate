@@ -1,3 +1,4 @@
+import { PoundSterling } from 'lucide-react';
 import type { TravelBand } from '@/domain/travel';
 
 const BAND_STYLE: Record<TravelBand, string> = {
@@ -30,9 +31,9 @@ export function whenLabel(d: Date, now = new Date()): string {
   return `${fmt({ weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
 }
 
-const FLAG_META: Record<string, { label: string; cls: string }> = {
+const FLAG_META: Record<string, { label: string; cls: string; icon?: typeof PoundSterling }> = {
   gas_smell: { label: '⚠ Gas smell', cls: 'bg-red-600 text-white' },
-  big_job: { label: '💰 Big job', cls: 'bg-orange-500 text-white' },
+  big_job: { label: 'Big job', icon: PoundSterling, cls: 'bg-orange-500 text-white' },
   no_heat: { label: 'No heat', cls: 'bg-red-100 text-red-900' },
   leak: { label: 'Leak', cls: 'bg-sky-100 text-sky-900' },
   vulnerable: { label: 'Vulnerable', cls: 'bg-purple-100 text-purple-900' },
@@ -42,7 +43,7 @@ export function FlagBadges({ flags }: { flags: string[] }) {
   if (!flags.length) return null;
   return (
     <span className="flex flex-wrap gap-1">
-      {flags.map((f) => <span key={f} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold ${FLAG_META[f]?.cls ?? 'bg-slate-100'}`}>{FLAG_META[f]?.label ?? f}</span>)}
+      {flags.map((f) => <span key={f} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold ${FLAG_META[f]?.cls ?? 'bg-slate-100'}`}>{(() => { const Icon = FLAG_META[f]?.icon; return Icon ? <Icon aria-hidden className="mr-0.5 inline h-3.5 w-3.5 align-[-2px]" /> : null; })()}{FLAG_META[f]?.label ?? f}</span>)}
     </span>
   );
 }

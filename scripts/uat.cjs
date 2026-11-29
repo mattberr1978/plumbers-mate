@@ -227,9 +227,11 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const bigTexts = await textsTo('+447700900200');
   await g.goto(`${BASE}/inbox`);
   const rowsText = await g.getByTestId('inbox-list').locator('li').allInnerTexts();
-  const rank = (t) => (/Gas smell/.test(t) ? 0 : /Big job/.test(t) ? 1 : 2);
+  const rank = (t) => (/Gas smell/.test(t) ? 0 : /Big job/.test(t) ? 2 : 1); // 1 = everything else; vulnerable/no-heat must sit above big jobs
+  const lastVuln = rowsText.map((t) => /Vulnerable/.test(t)).lastIndexOf(true);
+  const firstBig = rowsText.findIndex((t) => /Big job/.test(t));
   const ranks = rowsText.map(rank);
-  check('R2', 'Reader: gas smell → GAS SMELL text + badge; big job → BIG JOB text, badge, listed just below the gas smell', garyTexts.some((x) => x.includes('GAS SMELL')) && inboxText.includes('Gas smell') && bigTexts.some((x) => /BIG JOB: new combi quote, SE3 Blackheath/.test(x)) && rowsText.some((t) => /Hart/.test(t) && /Big job/.test(t)) && ranks.every((r, i) => i === 0 || r >= ranks[i - 1]), JSON.stringify({ ranks, texts: bigTexts.length }));
+  check('R2', 'Reader: gas smell → GAS SMELL text + badge; big job → BIG JOB text, badge, listed below gas smell and vulnerable/no-heat', garyTexts.some((x) => x.includes('GAS SMELL')) && inboxText.includes('Gas smell') && bigTexts.some((x) => /BIG JOB: new combi quote, SE3 Blackheath/.test(x)) && rowsText.some((t) => /Hart/.test(t) && /Big job/.test(t)) && lastVuln >= 0 && lastVuln < firstBig && rowsText.slice(0, ranks.lastIndexOf(0) + 1).every((t) => /Gas smell/.test(t)), JSON.stringify({ ranks, texts: bigTexts.length }));
 
   // ---------- EXTRA JOURNEYS (one file per feature in scripts/uat-journeys/, so parallel builders don't clash) ----------
   const extraDir = require('node:path').join(__dirname, 'uat-journeys');
