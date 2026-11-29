@@ -31,6 +31,7 @@ The builder, reviewer and planner run as GitHub workflows (`.github/workflows/cl
 - New demo journeys go in their own file in `scripts/uat-journeys/` (see the README there), never in the middle of `scripts/uat.cjs`.
 - Never edit `.github/workflows/` (agents aren't allowed to); say in the PR if a workflow change is needed.
 - Migrations: next number + descriptive name; never edit a merged migration.
+- Gary's answers and ideas come from the app's "Questions & ideas" page (`data/gary-questions.json` holds the questions). The planner folds them into the backlog weekly; `docs/feedback-log.md` records what's been processed. If you build on an "Assumed" default, add a matching question there.
 - If an issue is unclear or needs a product/money/security decision, don't guess: comment on the issue, add the `needs-decision` label and stop.
 
 ## Map
