@@ -48,7 +48,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),

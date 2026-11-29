@@ -1,3 +1,4 @@
+import { isBigJob } from '@/domain/bigjob';
 import { extractPostcode } from '@/domain/postcode';
 import { FLAGS, type Flag, type ReadContext, type Reader, type Reading } from '../types';
 
@@ -32,12 +33,13 @@ const MAKES: [RegExp, string][] = [
   [/\bremeha\b/i, 'Remeha'],
 ];
 
-const FLAG_RULES: Record<Flag, RegExp> = {
+const FLAG_RULES: Record<Flag, { test(text: string): boolean }> = {
   gas_smell: /\b(smell(?:s|ing)?(?: of| like)? gas|gas smell|gas leak|whiff of gas|smell gas)\b/i,
   no_heat: /\b(no (?:heat|heating|hot water)|not (?:heating|firing|coming on)|isn'?t (?:heating|firing|coming on)|won'?t (?:come on|fire)|boiler'?s? (?:has )?(?:stopped|broken|died|packed in)|cold radiators|radiators (?:are |r )?(?:stone |freezing )?cold|freezing)\b/i,
   // "gas leak" is a gas smell, not a water leak.
   leak: /\b((?<!gas )leak(?:s|ing)?|dripping|drips?|water (?:everywhere|all over))\b/i,
   vulnerable: /\b(elderly|baby|newborn|disabled|pensioner|vulnerable|pregnant|toddler|infant|month old)\b|\b(?:i'?m|i am|aged|mum'?s|mum is|dad'?s|dad is|nan'?s|gran'?s) (?:[789]\d|1[01]\d)\b|\b[789]\d (?:years? old|yr old)/i,
+  big_job: { test: isBigJob },
 };
 
 const FILLER = /^(?:hi|hello|hiya|morning|afternoon|evening|um+|er+|uh+|yeah|ok(?:ay)?|thanks?(?: you)?|cheers|bye|please (?:call|ring) (?:me )?back|call me back|ring me back|gary)[\s,.!?]*$/i;

@@ -46,7 +46,9 @@
    "address": "3 Hill Road",
    "postcode": "SE3 7AA",
    "boilerMake": null,
-   "flags": [],
+   "flags": [
+    "big_job"
+   ],
    "jobType": "install"
   }
  },
@@ -317,7 +319,9 @@
    "address": null,
    "postcode": null,
    "boilerMake": null,
-   "flags": []
+   "flags": [
+    "big_job"
+   ]
   }
  },
  {
@@ -397,7 +401,9 @@
    "address": null,
    "postcode": "SE3 9RW",
    "boilerMake": "Baxi",
-   "flags": []
+   "flags": [
+    "big_job"
+   ]
   }
  },
  {

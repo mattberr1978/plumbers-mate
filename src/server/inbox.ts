@@ -2,11 +2,13 @@ import { and, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { engineers, enquiries, type Engineer, type Enquiry } from '@/db/schema';
+import { conversionNote } from '@/domain/bigjob';
 import { nextWorkdayAt, type Clock } from '@/domain/time';
 import { travelBand, type TravelBand } from '@/domain/travel';
 import type { EnquirySource, JobType, Outcome, PhoneKind } from '@/domain/types';
 import type { Providers } from '@/providers';
 import type { Flag } from '@/providers/types';
+import { isFeatureOn } from './features';
 import { findEngineerById, getEnquiry, sendCustomerSms } from './enquiries';
 import { render } from './templates';
 
@@ -29,6 +31,10 @@ export interface InboxRow {
   postcodeMissing: boolean;
   summary: string | null;
   flags: Flag[];
+  /** A big job (new boiler etc.). Always false while the bigJobAlert feature is off. */
+  bigJob: boolean;
+  /** Shown on the job card when an old tank or back boiler is mentioned. */
+  conversionNote: string | null;
 }
 
 const SOURCE_LABELS: Record<EnquirySource, string> = { missed_call: 'Missed call', call: 'Voicemail', sms: 'Text message', web_form: 'Website enquiry' };
@@ -51,6 +57,7 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
       .from(enquiries)
       .where(or(eq(enquiries.status, 'open'), and(eq(enquiries.status, 'snoozed'), sql`${enquiries.snoozedUntil} <= ${now}`))),
   );
+  const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
   const seen = eng.lastSeenAt;
   const mapped = rows.map<InboxRow>((e) => ({
     id: e.id,
@@ -70,13 +77,16 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
     photoCount: e.photoKeys.length,
     postcodeMissing: !e.postcode,
     summary: e.summary,
-    flags: e.flags,
+    flags: bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job'),
+    bigJob: bigJobsOn && e.flags.includes('big_job'),
+    conversionNote: bigJobsOn && e.transcript ? conversionNote(e.transcript) : null,
   }));
-  // A mentioned gas smell always goes to the top, whatever option they pressed.
+  // A mentioned gas smell always goes to the top, whatever option they pressed; big jobs come next.
   const gas = (r: InboxRow) => Number(r.flags.includes('gas_smell'));
   return mapped.sort(
     (a, b) =>
       gas(b) - gas(a) ||
+      Number(b.bigJob) - Number(a.bigJob) ||
       Number(b.isNew) - Number(a.isNew) ||
       a.urgency - b.urgency ||
       (a.travelMinutes ?? Infinity) - (b.travelMinutes ?? Infinity) ||

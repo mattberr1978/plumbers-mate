@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { toZonedTime } from 'date-fns-tz';
 import { PRESETS, currentPreset } from '@/domain/availability';
 import { hoursFormFrom } from '@/server/settings';
+import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AwayFormView, HoursFormView } from './form';
 import { presetAction } from './actions';
@@ -44,7 +45,7 @@ export default async function SettingsPage() {
           ))}
           <details className="rounded-xl bg-white" open={!preset}>
             <summary className="flex min-h-14 cursor-pointer items-center px-4 font-semibold">{preset ? 'Custom…' : 'Custom ✓'}</summary>
-            <div className="border-t p-3"><HoursFormView initial={hoursFormFrom(eng.settings)} /></div>
+            <div className="border-t p-3"><HoursFormView initial={hoursFormFrom(eng.settings)} showBigJob={isFeatureOn(eng, 'bigJobAlert')} /></div>
           </details>
         </section>
         <AwayFormView current={eng.settings.away?.until ?? null} options={backOnOptions()} />

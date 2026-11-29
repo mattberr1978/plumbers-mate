@@ -20,7 +20,14 @@ export interface FeatureDef {
   live: boolean;
 }
 
-export const FEATURES = {} satisfies Record<string, FeatureDef>;
+export const FEATURES = {
+  bigJobAlert: {
+    label: 'Big job alert',
+    description: 'Gary gets a text straight away about new boilers, replacements, conversions, boiler quotes and landlords with several properties, and they sit near the top of his inbox.',
+    demo: true,
+    live: false,
+  },
+} satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;
 

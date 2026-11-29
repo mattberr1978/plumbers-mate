@@ -220,8 +220,16 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   await g.goto(`${BASE}/inbox`);
   const inboxText = await g.getByTestId('inbox-list').innerText();
   check('R1', 'Reader: name, summary and flags show in the inbox', inboxText.includes('Mrs Okoro') && /Vaillant boiler has stopped/i.test(inboxText) && inboxText.includes('Vulnerable'));
-  check('R2', 'Reader: gas smell → GAS SMELL text to Gary + badge', garyTexts.some((x) => x.includes('GAS SMELL')) && inboxText.includes('Gas smell'));
   check('R3', 'Inbox rows hide unknowns (no "Postcode ?" / "Not sure yet")', !inboxText.includes('Postcode ?') && !inboxText.includes('Not sure yet'));
+
+  // ---------- BIG JOB ALERT ----------
+  await setCaller('07700 900813'); await call(); await press('3'); await say("Hi it's Dave Hart, I'd like a quote for a new combi boiler, 5 Hill Road SE3 7AA, the old one is a back boiler");
+  const bigTexts = await textsTo('+447700900200');
+  await g.goto(`${BASE}/inbox`);
+  const rowsText = await g.getByTestId('inbox-list').locator('li').allInnerTexts();
+  const rank = (t) => (/Gas smell/.test(t) ? 0 : /Big job/.test(t) ? 1 : 2);
+  const ranks = rowsText.map(rank);
+  check('R2', 'Reader: gas smell → GAS SMELL text + badge; big job → BIG JOB text, badge, listed just below the gas smell', garyTexts.some((x) => x.includes('GAS SMELL')) && inboxText.includes('Gas smell') && bigTexts.some((x) => /BIG JOB: new combi quote, SE3 Blackheath/.test(x)) && rowsText.some((t) => /Hart/.test(t) && /Big job/.test(t)) && ranks.every((r, i) => i === 0 || r >= ranks[i - 1]), JSON.stringify({ ranks, texts: bigTexts.length }));
 
   check('X', 'No browser errors on the simulator page', errors.length === 0, errors.join(' | '));
   console.log(results.map(r => `${r.ok ? 'PASS' : 'FAIL'}  ${r.id.padEnd(4)} ${r.name}${r.ok || !r.detail ? '' : `  [${r.detail}]`}`).join('\n'));

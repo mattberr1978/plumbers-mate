@@ -18,6 +18,8 @@ export const HoursFormSchema = z.object({
   ringSeconds: z.coerce.number().int().min(10, 'Between 10 and 40 seconds').max(40, 'Between 10 and 40 seconds'),
   digestTime: time,
   urgentAlert: z.coerce.boolean(),
+  /** Only sent by the form while the bigJobAlert feature is on; missing means leave the saved choice alone. */
+  bigJobAlert: z.coerce.boolean().optional(),
 });
 export type HoursForm = z.infer<typeof HoursFormSchema>;
 
@@ -68,6 +70,7 @@ export async function saveHours(db: Db, engId: string, input: unknown): Promise<
       ringSeconds: f.ringSeconds,
       digestTime: f.digestTime,
       urgentAlert: f.urgentAlert,
+      ...(f.bigJobAlert === undefined ? {} : { bigJobAlert: f.bigJobAlert }),
     };
   });
   return { ok: true };
@@ -83,6 +86,7 @@ export function hoursFormFrom(s: EngineerSettings): HoursForm {
     ringSeconds: s.ringSeconds,
     digestTime: s.digestTime,
     urgentAlert: s.urgentAlert,
+    bigJobAlert: s.bigJobAlert !== false,
   };
 }
 
