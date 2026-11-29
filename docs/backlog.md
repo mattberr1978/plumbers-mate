@@ -9,7 +9,7 @@
 - **Touches** = the main areas a job changes, so parallel builders can pick jobs that don't overlap.
 - Database changes: use the next migration number with a descriptive name (`0007_bookings.sql`). Two PRs using the same number is fine as long as the names differ (they're applied by name, in order). Never edit a migration that's already merged.
 
-Theme: **never miss a big job, and get paid without the paperwork.** Gary hates complexity: fewest taps, big buttons, plain words.
+Theme: **never miss a big job – win the work; the paperwork stays in the engineer's own app.** Gary does certificates, quotes and invoices in **GasApp UK** (certificate → "Turn into invoice" → email), so Plumbers Mate doesn't rebuild those; it hands jobs over cleanly. Gary hates complexity: fewest taps, big buttons, plain words.
 
 ---
 
@@ -47,16 +47,15 @@ Theme: **never miss a big job, and get paid without the paperwork.** Gary hates 
 - `TWILIO_AUTH_TOKEN` listed in `.env.example` (no real value anywhere).
 **Touches:** `src/app/api/voice`, `src/app/api/sms`, new `src/lib/twilio-signature.ts`, `src/config.ts`
 
-### D1 · Price it: a simple quote
-**Flag:** `quotes`
-**What Gary gets:** on an enquiry, **Price it** → add a few lines (description + amount, e.g. "New Worcester 4000 combi fitted – £2,450") → total → **Send quote** texts the customer a link.
+### G1 · "Copy to GasApp"
+**Flag:** `copyToGasApp`
+**What Gary gets:** on an enquiry or booked job, a **Copy to GasApp** button that puts the customer's details on his phone's clipboard, laid out in the order GasApp asks for them, so he never retypes a customer.
 **Done when:**
-- New `quotes` + `quote_lines` tables (next free migration number); amounts stored in pence; VAT switch per engineer in settings, **off by default** (assumed – most one-man bands aren't VAT registered). When on, show net, VAT 20% and total.
-- Customer link page (`/q/<token>`, unguessable token like the install link): Gary's branding, the lines, total, valid for 30 days (assumed), and a big **Accept quote** button.
-- Accepting texts Gary: `QUOTE ACCEPTED: {name}, {total}. {link}` and marks the quote accepted. One acceptance only.
-- Gary sees the quote status on the enquiry (Sent / Accepted / Expired).
-- Tests: money maths in pence, VAT on/off, token can't be guessed or reused across engineers, flag off.
-**Touches:** enquiry detail page, new `src/server/quotes.ts`, new `/q/[token]` page, schema + migration.
+- Copies: customer name, address lines, postcode, phone, job type, boiler make, and a one-line note (summary + booked date if any) – each on its own line, labelled, in GasApp's order (Name / Address / Postcode / Contact number / Notes). Empty fields are left out.
+- Shows "Copied – paste into GasApp" for 3 seconds; works on iPhone Safari and Android Chrome (uses the Clipboard API with a fallback text box to long-press-copy).
+- No customer data is sent anywhere else.
+- Tests: the copied text for a full and a sparse enquiry; flag off = no button.
+**Touches:** enquiry detail page, a small client component, `src/server/` formatter.
 
 ### B3 · "How did you hear about Gary?"
 **Flag:** `heardAbout`
@@ -71,6 +70,11 @@ Theme: **never miss a big job, and get paid without the paperwork.** Gary hates 
 ---
 
 ## Ready once its "Needs" are merged
+
+### C7 · Several properties, one visit (landlords)
+**Flag:** `bookIt` · **Needs:** C1
+**What Gary gets:** when booking a landlord, **Add another property** lets him book several addresses for the same landlord on the same visit (e.g. four flats on one street), with one confirmation text to the landlord listing them all.
+**Done when:** a booking can hold 1–10 addresses (each with its own postcode); the job list shows "4 properties"; total length = per-property length × count (Assumed: 45 min each for certificates); cancel/change applies to the whole visit; tests for one and several properties.
 
 ### C2 · This week's jobs
 **Flag:** `bookIt` · **Needs:** C1
@@ -93,29 +97,6 @@ Theme: **never miss a big job, and get paid without the paperwork.** Gary hates 
 ### C6 · Today's jobs in a sensible order
 **Flag:** `dayPlan` · **Needs:** C2
 **Done when:** on the Jobs tab, today's slot-based bookings are suggested in an order that cuts driving (nearest-next from his base using the travel provider; exact-time bookings stay fixed); shows total driving minutes. A map comes later.
-
-### D2 · Invoice from a job
-**Flag:** `invoices` · **Needs:** D1
-**Done when:** **Invoice** on an enquiry (pre-filled from an accepted quote, editable) → invoice number (per-engineer sequence, e.g. `GG-0001`), date, lines, VAT if on, payment details from settings (bank name, sort code, account – shown only on the invoice page) → customer link page `/inv/<token>` with a **Download PDF** → text the link. Status: Sent / Paid; **Mark paid** button.
-
-### D3 · Pay by card link
-**Flag:** `payLink` · **Needs:** D2
-**Done when:** the invoice page has **Pay by card** via a new `payments` provider with a fake implementation shaped like Stripe Checkout (demo only: a fake card page that marks it paid). Paying texts Gary `PAID: {name}, {total}`. No real payments.
-
-### D4 · Friendly chasers for unpaid invoices
-**Flag:** `invoiceChasers` · **Needs:** D2
-**Done when:** unpaid invoices get one polite text at 7 days and one at 14 days (`Just a reminder about invoice {number} for {total}: {link}. Ignore if you've already paid – thanks!`), stopped by payment, STOP, or Gary tapping **Stop reminders**; runs from cron; never more than two.
-
-### D5 · Export for the accountant
-**Flag:** `invoices` · **Needs:** D2
-**Done when:** settings → **Download invoices (CSV)** for a date range: number, date, customer, net, VAT, total, paid date. Opens cleanly in Excel/Numbers.
-
-### B4 · Service and certificate reminders (repeat work)
-**Flag:** `serviceReminders` · **Needs:** C1
-**What Gary gets:** customers whose service or landlord certificate job was marked Done get a text 11 months later: `Hi, it's {business}. Your boiler service is due next month – reply YES and Gary will be in touch to book.` A YES creates a new enquiry marked "Repeat – service due".
-**Done when:** once per job; not to STOP or withheld numbers; settings switch to turn off; cron-driven; tests across month ends and leap years.
-
----
 
 ## Later – low priority (builders: don't pick these yet)
 Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must be done **before any real customer data**; admin (K) is for when more engineers sign up.
@@ -142,13 +123,18 @@ Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must
 - **K7 · Billing status** – plan, founding/standard price, paid/overdue from Stripe; overdue flagged, never cut off automatically. *Needs:* Stripe decision.
 
 ## Needs a decision from Matt (or Gary)
+- **Ballpark price by text** (was D1 "quote") – GasApp does formal quotes. Only worth building if Gary wants a fast "roughly £X, I'll confirm after a look" text for big jobs. Waiting on Gary ("Do you quote in GasApp?").
+- **Service and certificate reminders** (was B4) – every certificate shows "Next inspection due before…". Build only if GasApp doesn't already remind customers (waiting on Gary). The due dates live in GasApp, so we'd need a way to get them (CSV, or Gary taps "Done – certificate" with the date).
 - **Trade packs** – move gas-specific job types, flags and badges into per-trade settings. Waits until the name and second trade are decided.
 - **Real phone provider go-live** – Twilio number + call divert vs WhatsApp; needs Gary's answers (mobile network, happy to divert?). H1 can be built now.
-- **Scrap log** (`scrapLog`) – record scrap weight and amount paid against a job. Low priority until invoices exist.
-- **Stock (Phase 3)** – van stock list, parts used on jobs, reorder suggestions. After invoices.
+- **Scrap log** (`scrapLog`) – record scrap weight and amount paid against a job (for Gary's records; GasApp holds the invoice). Low priority.
+- **Stock (Phase 3)** – van stock list, parts used on jobs, reorder suggestions. Later – check first what GasApp covers.
 
 ## In review
 (Open pull requests are the source of truth: see GitHub → Pull requests.)
+
+## Not building (and why)
+- **Invoices, pay-by-card links, payment chasers, accountant export** (were D2–D5) – Gary does these in GasApp UK, linked to his certificates; he's not VAT registered and invoices through his limited company (CIS). Revisit only if engineers without a paperwork app sign up.
 
 ## Done
 - Phase 1 enquiry capture, working hours, voicemail reader, simplification quick wins, demo week of 30 example enquiries, one-engineer demo, CI checks, feature flags, agents in GitHub.

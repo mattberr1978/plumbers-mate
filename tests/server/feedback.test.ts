@@ -21,18 +21,18 @@ describe('Gary\'s questions and ideas', () => {
   });
 
   it('saves answers and ideas, newest first, and keeps the latest answer per question', async () => {
-    await addFeedback(gary, { kind: 'answer', questionId: 'vat', text: 'No' }, file, new Date('2026-12-01T10:00:00Z'));
+    await addFeedback(gary, { kind: 'answer', questionId: 'payment', text: 'Bank transfer' }, file, new Date('2026-12-01T10:00:00Z'));
     await addFeedback(gary, { kind: 'idea', text: 'Can it remind me to buy filters?' }, file, new Date('2026-12-01T11:00:00Z'));
-    await addFeedback(gary, { kind: 'answer', questionId: 'vat', text: 'Not yet, but soon' }, file, new Date('2026-12-02T09:00:00Z'));
+    await addFeedback(gary, { kind: 'answer', questionId: 'payment', text: 'A mix' }, file, new Date('2026-12-02T09:00:00Z'));
     const all = await listFeedback(file);
-    expect(all.map((f) => f.text)).toEqual(['Not yet, but soon', 'Can it remind me to buy filters?', 'No']);
-    expect(all[0]).toMatchObject({ engineerId: gary.id, engineerName: 'Gary Gas', kind: 'answer', questionId: 'vat' });
+    expect(all.map((f) => f.text)).toEqual(['A mix', 'Can it remind me to buy filters?', 'Bank transfer']);
+    expect(all[0]).toMatchObject({ engineerId: gary.id, engineerName: 'Gary Gas', kind: 'answer', questionId: 'payment' });
     expect(all[0].id).toMatch(/^fb_/);
-    expect((await latestAnswers(gary.id, file)).get('vat')?.text).toBe('Not yet, but soon');
+    expect((await latestAnswers(gary.id, file)).get('payment')?.text).toBe('A mix');
   });
 
   it('only keeps answers for one engineer to that engineer', async () => {
-    await addFeedback(gary, { kind: 'answer', questionId: 'vat', text: 'No' }, file);
+    await addFeedback(gary, { kind: 'answer', questionId: 'payment', text: 'Bank transfer' }, file);
     expect((await latestAnswers('22222222-2222-2222-2222-222222222222', file)).size).toBe(0);
   });
 
@@ -43,10 +43,10 @@ describe('Gary\'s questions and ideas', () => {
   it('rejects empty text, unknown questions, answers outside the choices and very long text', () => {
     expect(FeedbackInputSchema.safeParse({ kind: 'idea', text: '   ' }).success).toBe(false);
     expect(FeedbackInputSchema.safeParse({ kind: 'answer', questionId: 'nope', text: 'x' }).success).toBe(false);
-    expect(FeedbackInputSchema.safeParse({ kind: 'answer', questionId: 'vat', text: 'Maybe' }).success).toBe(false);
+    expect(FeedbackInputSchema.safeParse({ kind: 'answer', questionId: 'payment', text: 'Maybe' }).success).toBe(false);
     expect(FeedbackInputSchema.safeParse({ kind: 'idea', text: 'x'.repeat(2001) }).success).toBe(false);
     expect(FeedbackInputSchema.safeParse({ kind: 'answer', questionId: 'job-lengths', text: 'service 1 hour' }).success).toBe(true);
-    expect(FeedbackInputSchema.safeParse({ kind: 'answer', questionId: 'vat', text: 'No' }).success).toBe(true);
+    expect(FeedbackInputSchema.safeParse({ kind: 'answer', questionId: 'payment', text: 'Bank transfer' }).success).toBe(true);
   });
 
   it('only lets the agents export feedback with the right token, and never when no token is set', () => {

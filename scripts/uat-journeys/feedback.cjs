@@ -6,16 +6,16 @@ module.exports = async ({ BASE, b, check }) => {
   await g.getByTestId('inbox-list').waitFor({ timeout: 10000 }).catch(() => {});
   await g.getByRole('link', { name: 'Ideas' }).click();
   await g.getByRole('heading', { name: 'Questions & ideas' }).waitFor({ timeout: 10000 });
-  await g.locator('#q-vat').getByRole('button', { name: 'Not yet, but soon' }).click();
+  await g.locator('#q-payment').getByRole('button', { name: 'A mix' }).click();
   await g.getByText('Thanks – saved.').waitFor({ timeout: 10000 });
   const answered = await g.getByTestId('answered-questions').innerText();
   await g.getByLabel('Your idea').fill('UAT idea: remind me when filters run low');
   await g.getByRole('button', { name: 'Send to Matt' }).click();
   await g.getByText('Thanks – Matt will see it.').waitFor({ timeout: 10000 });
-  check('FB1', 'Gary answers a question and sends an idea on Questions & ideas', /Are you VAT registered/.test(answered));
+  check('FB1', 'Gary answers a question and sends an idea on Questions & ideas', /How do customers pay you now/.test(answered));
 
   const admin = await (await b.newContext({ httpCredentials: { username: 'matt', password: process.env.ADMIN_PASSWORD || 'admin' } })).newPage();
   await admin.goto(`${BASE}/admin/feedback`);
   const list = await admin.getByTestId('feedback-list').innerText();
-  check('FB2', 'Matt sees Gary\'s answers and ideas at /admin/feedback', list.includes('UAT idea: remind me when filters run low') && list.includes('Not yet, but soon'));
+  check('FB2', 'Matt sees Gary\'s answers and ideas at /admin/feedback', list.includes('UAT idea: remind me when filters run low') && list.includes('A mix'));
 };
