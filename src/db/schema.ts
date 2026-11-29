@@ -1,6 +1,7 @@
 import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey } from 'drizzle-orm/pg-core';
+import type { BookingSlot } from '@/domain/booking';
 import type { Flag } from '@/providers/types';
-import type { Branding, EngineerSettings, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
+import type { Branding, EngineerSettings, BookingStatus, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
 
 export const engineers = pgTable('engineers', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -48,7 +49,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'booking_confirm' | 'booking_cancel';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -61,6 +62,21 @@ export const messages = pgTable('messages', {
   body: text('body').notNull(),
   providerSid: text('provider_sid').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const bookings = pgTable('bookings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  enquiryId: uuid('enquiry_id').notNull().references(() => enquiries.id),
+  /** London calendar day, YYYY-MM-DD. */
+  bookedDate: text('booked_date').notNull(),
+  slot: text('slot').$type<BookingSlot>().notNull(),
+  exactTime: text('exact_time'),
+  startAt: timestamp('start_at', { withTimezone: true }).notNull(),
+  endAt: timestamp('end_at', { withTimezone: true }).notNull(),
+  status: text('status').$type<BookingStatus>().notNull().default('booked'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const callLogs = pgTable('call_logs', {
@@ -102,4 +118,5 @@ export const simOutbox = pgTable('sim_outbox', {
 });
 
 export type Engineer = typeof engineers.$inferSelect;
+export type Booking = typeof bookings.$inferSelect;
 export type Enquiry = typeof enquiries.$inferSelect;

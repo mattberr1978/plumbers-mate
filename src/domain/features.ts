@@ -33,6 +33,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  bookIt: {
+    label: 'Book it',
+    description: 'A big Book it button on each enquiry: pick a day and a time, and the customer gets a confirmation text. Booked jobs leave the inbox list.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

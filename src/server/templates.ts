@@ -9,6 +9,8 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, string> = {
   decline: "Sorry, {first} isn't able to help with this one. Thanks for getting in touch.",
   urgentAlert: 'URGENT no heat: {who}, {where}. {link}',
   digest: '{business}: {summary}. {link}',
+  bookingConfirm: "{business}: you're booked for {day} {slot}. {first} will text when they're on their way. Reply here if you need to change it.",
+  bookingCancel: '{business}: sorry, we have had to cancel your booking for {day} {slot}. {first} will be in touch to sort a new time.',
 };
 
 export function render(eng: Engineer, key: TemplateKey, vars: Record<string, string> = {}): string {

@@ -2,10 +2,11 @@ export const JOB_TYPES = ['no_heat', 'service_cert', 'install', 'plumbing', 'oth
 export type JobType = (typeof JOB_TYPES)[number];
 export const ENQUIRY_SOURCES = ['call', 'missed_call', 'web_form', 'sms'] as const;
 export type EnquirySource = (typeof ENQUIRY_SOURCES)[number];
-export type EnquiryStatus = 'open' | 'snoozed' | 'done' | 'declined';
+export type EnquiryStatus = 'open' | 'snoozed' | 'done' | 'declined' | 'booked';
+export type BookingStatus = 'booked' | 'cancelled' | 'done';
 export type Outcome = 'won' | 'lost' | 'not_suitable';
 export type PhoneKind = 'mobile' | 'landline' | 'withheld';
-export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest';
+export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel';
 
 export interface AnsweringWindow { days: number[]; from: string; to: string }
 
