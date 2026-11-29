@@ -27,7 +27,10 @@ The builder, reviewer and planner run as GitHub workflows (`.github/workflows/cl
   - The 41-journey UAT against a production build (see `.github/workflows/ci.yml` for the exact commands).
 - Don't tune the reader rules on `data/reader-holdout.json`; it's the honest check.
 - PR description in plain English for Matt: what changed, why, how to check it on the preview, screenshots for anything visual, risks.
-- The to-do list is `docs/backlog.md` until GitHub issues are enabled for agents.
+- The to-do list is `docs/backlog.md`. Jobs have IDs (e.g. `B1`); branch names start `agent/<ID>-`. Builders don't edit the backlog – open PRs show what's in progress.
+- New demo journeys go in their own file in `scripts/uat-journeys/` (see the README there), never in the middle of `scripts/uat.cjs`.
+- Never edit `.github/workflows/` (agents aren't allowed to); say in the PR if a workflow change is needed.
+- Migrations: next number + descriptive name; never edit a merged migration.
 - If an issue is unclear or needs a product/money/security decision, don't guess: comment on the issue, add the `needs-decision` label and stop.
 
 ## Map

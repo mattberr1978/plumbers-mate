@@ -6,9 +6,14 @@ on:
   schedule:
     - cron: "37 22 * * 0,2,4"
   workflow_dispatch:
+    inputs:
+      job:
+        description: "Backlog job ID to build, e.g. B1 (leave empty for the next Ready job). Run several at once for parallel builds."
+        required: false
+        default: ""
 
 concurrency:
-  group: agent-builder
+  group: agent-builder-${{ inputs.job || github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -44,17 +49,23 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: '--max-turns 250 --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep,WebFetch,TodoWrite"'
           prompt: |
-            You are the builder agent for Plumbers Mate (this repository), a Next.js app that catches missed calls for one-man-band gas engineers (pilot customer: Gary Gas). Each run you build ONE small job and open ONE pull request for Matt to review. You never merge, push to main, deploy, touch secrets, use real customer data, or contact anyone. Dependencies and the Playwright browser are already installed.
+            You are a builder agent for Plumbers Mate (this repository), a Next.js app that helps one-man-band gas engineers never miss a big job (pilot customer: Gary Gas). Each run you build ONE backlog job and open ONE pull request for Matt to review. Other builders may be running at the same time on other jobs. You never merge, push to main, deploy, touch secrets, edit .github/workflows, use real customer data, or contact anyone. Dependencies and the Playwright browser are already installed.
 
-            1. Read CLAUDE.md fully and follow it exactly. Then read docs/backlog.md.
-            2. Run `gh pr list --state open --json number,title,headRefName,url,reviews,comments` and look at PRs whose headRefName starts with `agent/` (ignore `agent/spec-` ones).
-               - If one has review comments or reviews posted after its last commit that ask for changes, work on that PR instead: `git checkout <branch>`, fix what they ask (or reply with `gh pr comment` explaining why not), run all checks, commit, `git push`, start the CI checks with `gh workflow run ci.yml --ref <branch>`, comment on the PR summarising what you changed, and finish.
-               - If one is open with nothing to address, finish with "Waiting for Matt to review PR #N". Do nothing else.
-            3. Otherwise take the FIRST job under "## Ready" in docs/backlog.md. If it is unclear or needs a product, money or security decision, do not build it: open an issue with `gh issue create --label needs-decision` (create the label if missing) asking the exact question, and finish.
-            4. `git checkout -b agent/<short-job-name> origin/main`. Build it the house way: feature flag first (src/domain/features.ts, demo: true, live: false) unless the job says no flag; failing tests first, then code; with the flag off the app behaves exactly as before. Keep it small and in the existing style (DESIGN.md for anything visual). Add or extend a journey in scripts/uat.cjs if the job is user-facing.
-            5. Run every check listed in CLAUDE.md, including the demo-journey run on a production build exactly as in .github/workflows/ci.yml (set the same environment variables; stop the server afterwards with `pkill -f next-server`). Fix until all pass. Never weaken a test or threshold. For visual changes save screenshots at 375px and 1440px under docs/screenshots/<job>/ and reference them in the PR.
-            6. In docs/backlog.md move the job into a "## In review" section (create it above "## Proposed").
-            7. Commit with a clear message, `git push -u origin HEAD`, start the CI checks with `gh workflow run ci.yml --ref <branch>` (GitHub won't start them automatically for this push), then `gh pr create --base main` using .github/pull_request_template.md: plain English for Matt, how to try it in the demo (the feature is on in the demo and off for real engineers until switched at /admin/features), screenshots, risks, and the checks you ran with their results.
+            Requested job ID (may be empty): "${{ inputs.job }}"
+
+            1. Read CLAUDE.md fully and follow it exactly. Read docs/backlog.md (jobs have IDs like B1; "Needs" lists jobs that must be merged first).
+            2. `gh pr list --state all --limit 100 --json number,title,headRefName,state,url,mergeable,reviews,comments` – agent PRs have branches starting `agent/<ID>-` (ignore `agent/spec-`).
+            3. If no job ID was requested (a scheduled run), first look after existing agent PRs, and do just ONE of these then finish:
+               - an open agent PR with merge conflicts (mergeable = CONFLICTING): `git checkout` it, `git merge origin/main`, resolve the conflicts carefully keeping both sides' intent, run all checks, push, comment what you did;
+               - an open agent PR with review comments or reviews posted after its last commit asking for changes: fix them (or reply with `gh pr comment` explaining why not), run all checks, push, comment a summary.
+               If neither applies, continue to step 4.
+            4. Choose the job:
+               - If a job ID was requested, build that job – unless it already has an open or merged agent PR, or its Needs aren't all merged; then finish explaining why.
+               - Otherwise: if 3 or more agent PRs (not specs) are already open, finish with "Waiting for Matt – N pull requests to review". Else take the first job under "## Ready" with no open or merged PR for its ID; if there is none, take the first job under "## Ready once its Needs are merged" whose Needs all have merged PRs. If nothing qualifies, finish saying so.
+               - If the job is unclear or needs a money, legal or security decision that isn't covered by an "Assumed" note, don't build it: open an issue (`gh issue create --label needs-decision`, creating the label if missing) with the exact question, and finish.
+            5. `git checkout -b agent/<ID>-<short-name> origin/main`. Build it the house way: its feature flag first (src/domain/features.ts, demo: true, live: false) unless the job says no flag; failing tests first, then code; with the flag off the app behaves exactly as before. Follow every "Assumed" default and keep it easy to change. Keep it small and in the existing style (DESIGN.md for anything visual). Do NOT edit docs/backlog.md. Put any new demo journey in its own file in scripts/uat-journeys/.
+            6. Run every check listed in CLAUDE.md, including the demo-journey run on a production build exactly as in .github/workflows/ci.yml (same environment variables; stop the server afterwards with `pkill -f next-server`). Fix until all pass. Never weaken a test or threshold. For visual changes save screenshots at 375px and 1440px under docs/screenshots/<ID>/ and reference them in the PR.
+            7. Commit, `git push -u origin HEAD`, then `gh pr create --base main --title "<ID>: <job title>"` using .github/pull_request_template.md: plain English for Matt, how to try it in the demo (on in the demo, off for real engineers until switched at /admin/features), screenshots, every assumption you made, risks, and the checks you ran with their results.
             8. Finish with at most 3 lines: the PR link and what Matt should try.
       - name: Show why Claude stopped (only on failure; prints just the error message)
         if: failure() && steps.claude.outputs.execution_file != ''
