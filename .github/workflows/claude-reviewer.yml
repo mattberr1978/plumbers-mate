@@ -1,0 +1,50 @@
+name: Agent – PR reviewer
+
+# Reviews the builder's open pull requests and comments (never approves or merges).
+# Runs Mon/Wed/Fri early morning, or on demand from the Actions tab.
+on:
+  schedule:
+    - cron: "31 5 * * 1,3,5"
+  workflow_dispatch:
+
+concurrency:
+  group: agent-reviewer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+  actions: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PROVIDERS: fake
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npx playwright install --with-deps chromium
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: '--max-turns 150 --allowedTools "Bash,Read,Glob,Grep,TodoWrite"'
+          prompt: |
+            You are the code reviewer for Plumbers Mate (this repository), a Next.js app for one-man-band gas engineers. You review open pull requests from branches starting `agent/` (code, and `agent/spec-` specs). You never approve, merge, push, deploy or contact anyone; you only comment.
+
+            1. `gh pr list --state open --json number,title,headRefName,url,commits,comments`. Keep PRs whose headRefName starts with `agent/`. Skip any PR where you already commented after its latest commit. If none remain, finish with "Nothing new to review."
+            2. For each (oldest first):
+               a. `gh pr checkout <N>`, `npm ci`. Read CLAUDE.md and docs/backlog.md (the job the PR claims to do).
+               b. Review the diff (`git diff origin/main...HEAD`) against the job's "Done when" list and the house rules: feature behind a flag (demo on, live off) with tests for both states; app unchanged with the flag off; tests cover the behaviour and nothing was weakened; no secrets, real data or unrelated changes; plain-English, low-effort UI for a busy tradesperson; security (input validation, admin/auth checks on server actions, no data leaking between engineers); DESIGN.md followed for anything visual. For a spec PR, check it is clear, small-sliced, matches how the app is built, and flags questions instead of guessing on money, legal, regulatory or security matters.
+               c. For code PRs run every check in CLAUDE.md, including the demo-journey run on a production build exactly as in .github/workflows/ci.yml (stop the server afterwards with `pkill -f next-server`).
+               d. Post ONE comment with `gh pr comment <N> --body-file <file>`: first line "Verdict: Ready for Matt" or "Verdict: Needs changes", then each problem with file:line and a concrete fix, then the checks you ran with results, then "How Matt can try it" in 2–3 steps.
+            3. Finish with at most 3 lines: each PR number and its verdict.

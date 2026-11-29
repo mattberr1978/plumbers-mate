@@ -4,6 +4,9 @@ Plumbers Mate catches missed calls for one-man-band gas engineers and turns them
 Pilot customer: Gary Gas (Lee, SE12). Owners: Matt (product/tech) and Gary (trade), 50/50.
 The people using it are busy tradespeople: plain words, big buttons, nothing clever.
 
+## Agents
+The builder, reviewer and planner run as GitHub workflows (`.github/workflows/claude-*.yml`, needs the `CLAUDE_CODE_OAUTH_TOKEN` repo secret). Matt can also type `@claude …` on any PR or issue.
+
 ## Never
 - Never push to `main`, merge a pull request, or deploy. Every change goes through a PR that Matt approves.
 - Never read, write, print or commit secrets (`.env*`, API keys, tokens, Render settings).

@@ -1,10 +1,13 @@
 name: CI
 
 # Runs on every pull request and on main. A PR should only be merged when this is green.
+# The agents start it with "workflow_dispatch" after pushing (GitHub doesn't trigger workflows
+# from pushes made with a workflow's own token).
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   checks:
