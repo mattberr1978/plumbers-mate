@@ -15,39 +15,6 @@ Theme: **never miss a big job, and get paid without the paperwork.** Gary hates 
 
 ## Ready
 
-### A1 · Safety first in the inbox order
-**Flag:** none (fixes the `bigJobAlert` ordering)
-**Why:** big jobs currently sit above vulnerable customers with no heat. A boiler quote must never push an elderly person with no heating down the list.
-**Done when:**
-- Inbox order: gas smell → vulnerable or no-heat → big job → everything else (then the existing tie-breaks).
-- With `bigJobAlert` off, the order is exactly as it was before big jobs existed.
-- The "Big job" badge uses a Lucide icon (e.g. `PoundSterling` or `Flame`), not an emoji, per DESIGN.md.
-- Tests cover the order with the flag on and off.
-**Touches:** `src/server/inbox.ts`, `src/components/inbox/bits.tsx`
-
-### B1 · Ask for a Google review after a job
-**Flag:** `reviewRequest`
-**What Gary gets:** when he taps **Done** on a job (not "Not for me"), the customer gets one friendly text asking for a Google review.
-**Done when:**
-- New setting in Hours → Custom: "Google review link" (blank by default; nothing is sent while it's blank).
-- Text, sent the next morning at 10:00 London time (assumed – not straight away, so it doesn't land while Gary's still on the drive): `Thanks for choosing {business}. If you've a minute, a quick Google review really helps a local engineer: {link}`
-- One per customer phone number, ever. Never to anyone who texted STOP. Never for declined jobs. Never for withheld numbers.
-- Sent by the existing cron (`/api/cron/[job]`) as a new job, idempotent.
-- Simulator shows it; a journey in `scripts/uat-journeys/review-request.cjs`.
-**Touches:** inbox Done action, `src/server/` (new reviews module), settings form, cron route, migration `0007` if a table is needed.
-
-### C1 · Book it: turn an enquiry into a booked job
-**Flag:** `bookIt`
-**What Gary gets:** on an enquiry, a big **Book it** button → pick a day (next 14 days, UK format) and a slot → the customer gets a confirmation text.
-**Done when:**
-- Slots (assumed): **Morning 8–12**, **Afternoon 12–5**, **Evening 5–8**, or **Exact time** (15-minute steps). Default length by job type (assumed): service or certificate 1 hour, breakdown 1½ hours, plumbing 1 hour, install a full day.
-- New `bookings` table (migration `0007_bookings.sql` or the next free number): engineer, enquiry, date, slot, start/end (Europe/London), status (`booked`/`cancelled`/`done`), created/updated. Row-level security like `enquiries`.
-- Customer text: `{business}: you're booked for {day} {slot}. Gary will text when he's on his way. Reply here if you need to change it.` (no text for withheld numbers or STOP).
-- Booking shows on the enquiry ("Booked: Tue 3 Dec, morning") with **Change** and **Cancel** (cancel texts the customer a short apology).
-- The enquiry leaves the open inbox list once booked (it's no longer waiting for a call back) and appears in C2's list.
-- Tests: times across the clock change, cancelled bookings, flag off = no button and no table use.
-**Touches:** enquiry detail page, new `src/server/bookings.ts`, schema + migration.
-
 ### B2 · Website quick fixes
 **Flag:** none (visual fixes to the existing site)
 **Done when:**
@@ -150,6 +117,30 @@ Theme: **never miss a big job, and get paid without the paperwork.** Gary hates 
 
 ---
 
+## Later – low priority (builders: don't pick these yet)
+Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must be done **before any real customer data**; admin (K) is for when more engineers sign up.
+
+### S · Go-live hardening
+- **S1 · Managed database** – move from PGlite on the Render disk to managed Postgres (Supabase, Render Postgres or Neon), keeping row-level security and migrations; one-off copy of existing data; app can then run more than one copy. *Touches:* `src/db/`, config, render.yaml.
+- **S2 · File storage** – recordings and photos move from the disk to object storage (S3-compatible: Supabase Storage / R2), behind the existing files provider. *Touches:* `src/providers/` (files).
+- **S3 · Backups** – daily database backups, kept 30 days, plus a written and tested restore (`docs/runbook.md`). *Needs:* S1.
+- **S4 · Rate limits and spend caps** – limits on the website form, inbound texts and outgoing texts per number and per engineer (e.g. max 5 enquiries per phone/IP per hour, daily outgoing text cap per engineer, alert Matt when hit); honeypot field on the form. *Touches:* `src/server/webform.ts`, `src/server/sms.ts`, `src/server/enquiries.ts`.
+- **S5 · Security headers** – Content-Security-Policy, HSTS, X-Frame-Options/frame-ancestors, Referrer-Policy, Permissions-Policy on every page; tests that check them. *Touches:* `next.config.ts` / middleware.
+- **S6 · Error tracking and uptime** – Sentry (or similar) for server and browser errors with personal data scrubbed; uptime monitor on `/api/health`; alerts to Matt. *Touches:* app setup, `docs/runbook.md`.
+- **S7 · Real timers** – Render cron jobs for the 3pm summary, review texts, reminders and retention, calling `/api/cron/[job]` with `CRON_SECRET`; documented in render.yaml. *Touches:* render.yaml, docs.
+- **S8 · Dependency updates** – Dependabot for npm and GitHub Actions, weekly, grouped minor updates. *Touches:* `.github/dependabot.yml` (Matt adds – agents can't edit `.github`).
+- **S9 · Data protection pack** – finished privacy notice, data-processing agreement template for engineers, records of processing, subject-access export and delete (see K5). Matt also: ICO registration, legal check. *Touches:* docs, site privacy page.
+- Also before go-live: **H1** (Twilio signature check) in Ready, and Twilio spend cap (Matt).
+
+### K · Running the business (admin)
+- **K1 · Admin accounts** – proper admin login (email + password + authenticator-app two-factor), replacing the shared admin password; room for a second admin; sessions expire; failed-login limits. *Needs:* nothing. *Touches:* `src/app/admin`, `src/lib/admin-auth.ts`, middleware, migration.
+- **K2 · Engineer sign-up** – public sign-up page: name, business name, Gas Safe number, mobile, area, base postcode → engineer in "Waiting for approval"; Matt gets a text. *Needs:* K1. *Flag:* `signups`.
+- **K3 · Sign-up queue** – `/admin/signups`: each sign-up with a link to check the Gas Safe number on the official register; **Approve** (sends their login) / **Decline** (friendly text). *Needs:* K2.
+- **K4 · Engineers list** – `/admin/engineers`: status (trial / active / paused / cancelled), signed up, last active, enquiries this week, big jobs caught, features on; search and filter. *Needs:* K1.
+- **K5 · Engineer page** – one engineer: details, usage, feature switches (moves `/admin/features` here), **Pause / Reactivate**, **Export their data**, **Delete their data**; every admin action written to an audit log. No "log in as" (privacy). *Needs:* K4.
+- **K6 · Setting up a new engineer** – per-engineer checklist: number set up, divert tested, website live, Google review link added; shows who's stuck. *Needs:* K5 and the go-live phone work.
+- **K7 · Billing status** – plan, founding/standard price, paid/overdue from Stripe; overdue flagged, never cut off automatically. *Needs:* Stripe decision.
+
 ## Needs a decision from Matt (or Gary)
 - **Trade packs** – move gas-specific job types, flags and badges into per-trade settings. Waits until the name and second trade are decided.
 - **Real phone provider go-live** – Twilio number + call divert vs WhatsApp; needs Gary's answers (mobile network, happy to divert?). H1 can be built now.
@@ -162,3 +153,7 @@ Theme: **never miss a big job, and get paid without the paperwork.** Gary hates 
 ## Done
 - Phase 1 enquiry capture, working hours, voicemail reader, simplification quick wins, demo week of 30 example enquiries, one-engineer demo, CI checks, feature flags, agents in GitHub.
 - **Big job alert** (`bigJobAlert`) – PR #5.
+- **A1** Safety-first inbox order – PR #10.
+- **B1** Google review request (`reviewRequest`) – PR #9. Go-live needs a daily cron calling `/api/cron/reviews` (see S7).
+- **C1** Book it (`bookIt`) – PR #8.
+- Questions & ideas page for Gary (`feedback`) – PR #7.
