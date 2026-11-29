@@ -21,7 +21,7 @@ function TimeSelect({ name, value, disabled }: { name: string; value: string; di
   );
 }
 
-export function HoursFormView({ initial }: { initial: HoursForm }) {
+export function HoursFormView({ initial, showBigJob = false }: { initial: HoursForm; showBigJob?: boolean }) {
   const [state, action, pending] = useActionState<HoursState, FormData>(saveHoursAction, { ok: true, errors: {} });
   return (
     <form action={action} className="space-y-6">
@@ -71,6 +71,13 @@ export function HoursFormView({ initial }: { initial: HoursForm }) {
           <input type="checkbox" name="urgentAlert" defaultChecked={initial.urgentAlert} className="size-6 accent-slate-900" />
           Text me straight away about “no heating” calls
         </label>
+        {showBigJob && (
+          <label className="flex min-h-12 items-center gap-3">
+            <input type="hidden" name="bigJobShown" value="1" />
+            <input type="checkbox" name="bigJobAlert" defaultChecked={initial.bigJobAlert !== false} className="size-6 accent-slate-900" />
+            Text me straight away about big jobs
+          </label>
+        )}
       </fieldset>
 
       {state.saved && <p role="status" className="rounded-lg bg-green-50 p-3 font-semibold text-green-800">Saved.</p>}

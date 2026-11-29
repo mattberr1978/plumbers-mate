@@ -6,6 +6,8 @@ import { extractPostcode, isFullPostcode } from '@/domain/postcode';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { FLAGS } from '@/providers/types';
+import { bigJobLabel } from '@/domain/bigjob';
+import { isFeatureOn } from './features';
 import { enrichEnquiry, getEnquiry, inboxLink, sendEngineerSms } from './enquiries';
 
 /**
@@ -18,6 +20,9 @@ export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryI
   const r = await p.reader.read(e.transcript, { engineerFirstName: eng.branding.ownerFirstName });
   // Phone option 3 is "new boiler or anything else": treat it as a boiler quote when they say so.
   const wantsBoiler = e.jobType === 'other' && /\b(new|replace(?:ment)?|install(?:ation)?|quote)\b[\w\s]{0,20}\b(boiler|combi)\b|\b(boiler|combi)\b[\w\s]{0,15}\b(replace(?:ment)?|quote|install(?:ation)?)\b/i.test(e.transcript);
+  // Big jobs are only noticed while the feature is on, so with it off nothing changes.
+  const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
+  const readFlags = bigJobsOn ? r.flags : r.flags.filter((f) => f !== 'big_job');
   const needsPostcode = !e.postcode || !isFullPostcode(e.postcode);
   // Only a valid full postcode is trusted, so the customer is still asked when it's partial or garbled.
   const pc = r.postcode ? extractPostcode(r.postcode) : null;
@@ -30,7 +35,7 @@ export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryI
         address: e.address ?? r.address,
         summary: r.summary ?? e.summary,
         boilerMake: r.boilerMake ?? e.boilerMake,
-        flags: FLAGS.filter((f) => e.flags.includes(f) || r.flags.includes(f)),
+        flags: FLAGS.filter((f) => e.flags.includes(f) || readFlags.includes(f)),
         ...(newPostcode ? { postcode: newPostcode } : {}),
         ...(wantsBoiler ? { jobType: 'install' as const, urgency: 2 } : {}),
       })
@@ -46,6 +51,15 @@ export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryI
       const who = updated.customerName || updated.customerPhone || 'withheld number';
       const where = updated.outcode || 'postcode ?';
       await sendEngineerSms(db, p, eng, 'gas_alert', `GAS SMELL mentioned by ${who}, ${where}. Check they've rung 0800 111 999. ${inboxLink(e.id)}`, e.id);
+    }
+  }
+  if (bigJobsOn && eng.settings.bigJobAlert !== false && updated.flags.includes('big_job')) {
+    const sent = await withTenant(db, eng.id, (tx) =>
+      tx.select({ id: messages.id }).from(messages).where(and(eq(messages.enquiryId, e.id), eq(messages.kind, 'big_job_alert'))),
+    );
+    if (!sent.length) {
+      const where = updated.outcode ? [updated.outcode, updated.areaName].filter(Boolean).join(' ') : 'postcode ?';
+      await sendEngineerSms(db, p, eng, 'big_job_alert', `BIG JOB: ${bigJobLabel(e.transcript)}, ${where}. ${inboxLink(e.id)}`, e.id);
     }
   }
   void clock;

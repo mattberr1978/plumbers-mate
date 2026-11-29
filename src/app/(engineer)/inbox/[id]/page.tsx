@@ -4,6 +4,8 @@ import { getDb } from '@/db/client';
 import { getProviders } from '@/providers';
 import { JOB_LABELS } from '@/domain/jobs';
 import { travelBand } from '@/domain/travel';
+import { conversionNote } from '@/domain/bigjob';
+import { isFeatureOn } from '@/server/features';
 import { getEnquiry } from '@/server/enquiries';
 import { requireEngineer } from '@/server/session';
 import { FlagBadges, TravelPill, whenLabel } from '@/components/inbox/bits';
@@ -29,6 +31,9 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
     if (f?.contentType === 'text/plain') simulatedRecording = new TextDecoder().decode(f.data);
   }
   const answers = (e.installAnswers ?? null) as Record<string, string | number> | null;
+  const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
+  const flags = bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job');
+  const conversion = bigJobsOn && e.transcript ? conversionNote(e.transcript) : null;
   const closed = e.status === 'done' || e.status === 'declined';
 
   return (
@@ -52,11 +57,12 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
       </section>
 
       <section className="space-y-3 p-4">
-        {(e.summary || e.flags.length > 0 || e.address || e.boilerMake) && (
+        {(e.summary || flags.length > 0 || conversion || e.address || e.boilerMake) && (
           <div className="space-y-2 rounded-xl border-l-4 border-slate-900 bg-white p-3">
             <h2 className="text-sm font-semibold text-slate-500">What’s wrong</h2>
             {e.summary && <p className="text-lg font-semibold leading-snug">{e.summary}</p>}
-            <FlagBadges flags={e.flags} />
+            <FlagBadges flags={flags} />
+            {conversion && <p className="rounded bg-orange-50 p-2 text-sm font-semibold text-orange-900">{conversion}</p>}
             {e.flags.includes('gas_smell') && <p className="rounded bg-red-50 p-2 text-sm font-semibold text-red-800">They mentioned a gas smell – check they’ve rung 0800 111 999.</p>}
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
               {e.address && <><dt className="text-slate-500">Address</dt><dd>{e.address}{e.postcode ? `, ${e.postcode}` : ''}</dd></>}

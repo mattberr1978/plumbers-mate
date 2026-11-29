@@ -13,7 +13,7 @@ Reply with JSON only, no prose, in exactly this shape:
 - postcode: a full UK postcode if stated, formatted like "SE9 4AB".
 - summary: what's wrong or what they want, one plain line under 90 characters, no names or addresses.
 - boilerMake: manufacturer if mentioned, e.g. "Worcester Bosch", "Vaillant", "Baxi".
-- flags: any of "gas_smell" (they smell gas), "no_heat" (no heating or hot water), "leak", "vulnerable" (elderly, baby, disabled, pregnant, unwell).`;
+- flags: any of "gas_smell" (they smell gas), "no_heat" (no heating or hot water), "leak", "vulnerable" (elderly, baby, disabled, pregnant, unwell), "big_job" (a new boiler, a boiler replacement or quote, a back-boiler or regular-to-combi conversion, or a landlord with several properties; NOT a service, repair or certificate).`;
 
 const nullableString = z.string().trim().min(1).nullable().catch(null);
 const ReplySchema = z.object({

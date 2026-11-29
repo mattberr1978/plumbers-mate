@@ -17,6 +17,8 @@ export interface EngineerSettings {
   digestTime: string; // 'HH:mm'
   lastDigestAt: string | null;
   urgentAlert: boolean;
+  /** Text straight away about big jobs (new boiler etc.). Missing = on. Only used while the bigJobAlert feature is on. */
+  bigJobAlert?: boolean;
   travelBands: { green: number; amber: number; max: number };
   retentionDays: number;
   templates: Partial<Record<TemplateKey, string>>;
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: EngineerSettings = {
   digestTime: '15:00',
   lastDigestAt: null,
   urgentAlert: false,
+  bigJobAlert: true,
   travelBands: { green: 20, amber: 40, max: 60 },
   retentionDays: 365,
   templates: {},

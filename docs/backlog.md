@@ -6,20 +6,6 @@ Every feature is built behind its feature flag (named on each job), on in the de
 
 ## Ready
 
-### 1. Big job alert – text Gary straight away about boiler replacements
-**Flag:** `bigJobAlert`
-**What Gary gets:** when an enquiry looks like a big job, Gary gets a text straight away, even during working hours, and it sits at the top of his inbox just below gas smells. Everything else waits for his normal call-back time. Big job = new boiler, replacement, back-boiler or regular-to-combi conversion, a boiler quote, or a landlord with several properties.
-
-**Done when:**
-- The reader flags big jobs (new `big_job` flag) from voicemails, texts and website forms; reader scores stay at or above the CI thresholds.
-- Gary gets one text per enquiry: `BIG JOB: new combi quote, SE3 Blackheath. {link}` (sent once, like the gas-smell text).
-- Inbox order: gas smell, then big jobs, then the rest, with a "Big job" badge on the row.
-- If the transcript mentions a back boiler, old hot water tank or cylinder, the job card shows "Conversion – copper cylinder likely".
-- Settings: one switch "Text me straight away about big jobs" (on by default).
-- Works in the simulator demo; a new UAT journey covers it.
-
-**Out of scope:** price thresholds, scrap logging. Keep the "big job" list easy to change; Gary hasn't confirmed it yet.
-
 ### 2. Ask for a Google review after a job
 **Flag:** `reviewRequest`
 **What Gary gets:** when he marks a job Done (and didn't mark it "Not for me"), the customer gets one friendly text asking for a review, with Gary's Google review link.
@@ -47,6 +33,24 @@ Every feature is built behind its feature flag (named on each job), on in the de
 ### 5. WhatsApp tab in the simulator (fake provider only)
 **Flag:** `whatsapp`
 **Done when:** the simulator can send a WhatsApp message (text and photo) as a customer; it becomes an enquiry like a text message, with photos attached; replies show as WhatsApp in the outbox. No real WhatsApp/Meta connection.
+
+## In review
+
+### Big job alert – text Gary straight away about boiler replacements
+**Flag:** `bigJobAlert`
+**What Gary gets:** when an enquiry looks like a big job, Gary gets a text straight away, even during working hours, and it sits at the top of his inbox just below gas smells. Everything else waits for his normal call-back time. Big job = new boiler, replacement, back-boiler or regular-to-combi conversion, a boiler quote, or a landlord with several properties.
+
+**Done when:**
+- The reader flags big jobs (new `big_job` flag) from voicemails, texts and website forms; reader scores stay at or above the CI thresholds.
+- Gary gets one text per enquiry: `BIG JOB: new combi quote, SE3 Blackheath. {link}` (sent once, like the gas-smell text).
+- Inbox order: gas smell, then big jobs, then the rest, with a "Big job" badge on the row.
+- If the transcript mentions a back boiler, old hot water tank or cylinder, the job card shows "Conversion – copper cylinder likely".
+- Settings: one switch "Text me straight away about big jobs" (on by default).
+- Works in the simulator demo; a new UAT journey covers it.
+
+**Out of scope:** price thresholds, scrap logging. Keep the "big job" list easy to change; Gary hasn't confirmed it yet.
+
+PR open for Matt – feature flag `bigJobAlert`.
 
 ## Proposed – needs Matt's OK before building
 From the MVP plan (Phase 1 diary, Phase 2 "get paid without the paperwork"). Each one is a small slice behind its own flag; the planner agent writes a short spec for each before Matt moves it to Ready.

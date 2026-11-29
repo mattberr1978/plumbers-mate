@@ -24,7 +24,7 @@ The builder, reviewer and planner run as GitHub workflows (`.github/workflows/cl
   - `npm test`
   - `npm run e2e`
   - `npx tsx scripts/reader-eval.ts --min 95` and `npx tsx scripts/reader-eval.ts --file data/reader-holdout.json --min 85`
-  - The 41-journey UAT against a production build (see `.github/workflows/ci.yml` for the exact commands).
+  - The 42-journey UAT against a production build (see `.github/workflows/ci.yml` for the exact commands).
 - Don't tune the reader rules on `data/reader-holdout.json`; it's the honest check.
 - PR description in plain English for Matt: what changed, why, how to check it on the preview, screenshots for anything visual, risks.
 - The to-do list is `docs/backlog.md` until GitHub issues are enabled for agents.

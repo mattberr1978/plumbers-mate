@@ -18,8 +18,8 @@ export interface FileStore {
   delete(key: string): Promise<void>;
 }
 
-export type Flag = 'gas_smell' | 'no_heat' | 'leak' | 'vulnerable';
-export const FLAGS: Flag[] = ['gas_smell', 'no_heat', 'leak', 'vulnerable'];
+export type Flag = 'gas_smell' | 'no_heat' | 'leak' | 'vulnerable' | 'big_job';
+export const FLAGS: Flag[] = ['gas_smell', 'no_heat', 'leak', 'vulnerable', 'big_job'];
 export interface Reading {
   customerName: string | null;
   address: string | null;

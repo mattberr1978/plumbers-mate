@@ -21,6 +21,8 @@ export async function saveHoursAction(_prev: HoursState, form: FormData): Promis
     ringSeconds: form.get('ringSeconds'),
     digestTime: String(form.get('digestTime') ?? ''),
     urgentAlert: form.get('urgentAlert') === 'on',
+    // Only present when the form showed the big job switch.
+    bigJobAlert: form.has('bigJobShown') ? form.get('bigJobAlert') === 'on' : undefined,
   };
   const res = await saveHours(await getDb(), eng.id, input);
   revalidatePath('/inbox');

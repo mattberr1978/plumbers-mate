@@ -80,7 +80,7 @@ This lets people try the demo from anywhere, e.g. Gary on his phone in London. `
 Every push to the branch redeploys automatically. Demo data is kept across deploys. Creating a fresh database needs more memory than the 512MB server has, so it's built during the build (`npm run build:demo-data`) and copied to the disk on first boot. To start the demo over, open the service's **Shell**, run `rm -rf /var/data/*`, then restart the service.
 
 ### Demo acceptance run
-`node scripts/uat.cjs` plays all 41 journeys (texting, calls, voice mode, photo link, website, inbox, digest) against a running app and prints PASS/FAIL for each. Point it at Render with `UAT_URL=https://plumbers-mate.onrender.com ADMIN_PASSWORD=<yours> node scripts/uat.cjs`. It adds test enquiries, so reset the demo afterwards if you want a clean inbox.
+`node scripts/uat.cjs` plays all 42 journeys (texting, calls, voice mode, photo link, website, inbox, digest) against a running app and prints PASS/FAIL for each. Point it at Render with `UAT_URL=https://plumbers-mate.onrender.com ADMIN_PASSWORD=<yours> node scripts/uat.cjs`. It adds test enquiries, so reset the demo afterwards if you want a clean inbox.
 
 ### Voicemail reader
 Every voicemail, text and website message is read to pull out the caller's **name, address, a one-line summary, boiler make** and **flags** (gas smell, no heat, leak, vulnerable). These show in Gary's inbox. Nothing is ever sent to customers. If someone mentions smelling gas, Gary gets a **GAS SMELL** text straight away.

@@ -46,7 +46,7 @@ export default async function InboxPage() {
                   <div className="flex items-center gap-2 text-xs text-slate-500">
                     {r.outcode && <span>{r.outcode}{r.areaName ? ` ${r.areaName}` : ''}</span>}
                     <span>{whenLabel(r.createdAt)}</span>
-                    <FlagBadges flags={r.flags.filter((f) => f === 'gas_smell' || f === 'vulnerable')} />
+                    <FlagBadges flags={r.flags.filter((f) => f === 'gas_smell' || f === 'big_job' || f === 'vulnerable')} />
                   </div>
                 </div>
                 {r.travelMinutes !== null && <TravelPill band={r.band} minutes={r.travelMinutes} />}
