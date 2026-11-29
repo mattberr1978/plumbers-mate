@@ -1,0 +1,78 @@
+import { fromZonedTime } from 'date-fns-tz';
+import { formatHour, TZ, londonParts } from './time';
+import type { JobType } from './types';
+
+export const BOOKING_SLOTS = ['morning', 'afternoon', 'evening', 'exact'] as const;
+export type BookingSlot = (typeof BOOKING_SLOTS)[number];
+
+/** Assumed until Gary says otherwise: the hours each named slot covers. */
+export const SLOT_HOURS: Record<Exclude<BookingSlot, 'exact'>, { from: string; to: string; label: string }> = {
+  morning: { from: '08:00', to: '12:00', label: 'Morning 8–12' },
+  afternoon: { from: '12:00', to: '17:00', label: 'Afternoon 12–5' },
+  evening: { from: '17:00', to: '20:00', label: 'Evening 5–8' },
+};
+
+/** Assumed default length of a visit, in minutes. */
+const DEFAULT_MINUTES: Record<JobType, number> = { service_cert: 60, no_heat: 90, plumbing: 60, install: 480, other: 60 };
+export function defaultMinutes(j: JobType | null | undefined): number {
+  return j ? DEFAULT_MINUTES[j] : 60;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The next 14 days from today (London), e.g. "Wed 2 Dec". */
+export function bookingDays(now: Date): { value: string; label: string }[] {
+  const p = londonParts(now);
+  return Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.UTC(p.year, p.month, p.date + i));
+    return { value: d.toISOString().slice(0, 10), label: dayLabel(d.toISOString().slice(0, 10)) };
+  });
+}
+
+function parseDate(date: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) throw new Error('Pick a day');
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (d.toISOString().slice(0, 10) !== date) throw new Error('Pick a day');
+  return d;
+}
+
+export function dayLabel(date: string): string {
+  return parseDate(date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+/** Exact start times Gary can choose, every 15 minutes from 7am to 8pm. */
+export function exactTimeOptions(): string[] {
+  const out: string[] = [];
+  for (let m = 7 * 60; m <= 20 * 60; m += 15) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+  return out;
+}
+
+function london(date: string, hhmm: string): Date {
+  return fromZonedTime(`${date}T${hhmm}:00`, TZ);
+}
+
+/** Real start and end instants for a booking (the day and hours are London wall-clock time). */
+export function bookingWindow(date: string, slot: BookingSlot, jobType: JobType | null | undefined, time?: string | null): { start: Date; end: Date } {
+  parseDate(date);
+  if (slot === 'exact') {
+    if (!time || !/^\d{2}:\d{2}$/.test(time) || !exactTimeOptions().includes(time)) {
+      throw new Error(time && /^\d{2}:\d{2}$/.test(time) ? 'Times go in 15-minute steps, 7am to 8pm' : 'Pick a time');
+    }
+    const start = london(date, time);
+    return { start, end: new Date(start.getTime() + defaultMinutes(jobType) * 60000) };
+  }
+  const hours = SLOT_HOURS[slot];
+  if (!hours) throw new Error('Pick a time of day');
+  return { start: london(date, hours.from), end: london(date, hours.to) };
+}
+
+/** "morning", "afternoon", "evening" or "2:15pm". */
+export function slotWord(slot: BookingSlot, time?: string | null): string {
+  return slot === 'exact' ? formatHour(time ?? '00:00') : slot;
+}
+
+/** "Thu 3 Dec, morning" */
+export function bookingWhen(date: string, slot: BookingSlot, time?: string | null): string {
+  return `${dayLabel(date)}, ${slotWord(slot, time)}`;
+}

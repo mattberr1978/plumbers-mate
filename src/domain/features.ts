@@ -33,6 +33,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  bookIt: {
+    label: 'Book it',
+    description: 'A big Book it button on each enquiry: pick a day and a time, and the customer gets a confirmation text. Booked jobs leave the inbox list.',
+    demo: true,
+    live: false,
+  },
   reviewRequest: {
     label: 'Ask for a Google review',
     description: 'When Gary taps Done on a job, the customer gets one friendly text the next morning at 10am asking for a Google review (only if he has added his review link in Hours).',

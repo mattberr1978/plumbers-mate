@@ -7,9 +7,10 @@ import { travelBand } from '@/domain/travel';
 import { conversionNote } from '@/domain/bigjob';
 import { isFeatureOn } from '@/server/features';
 import { getEnquiry } from '@/server/enquiries';
+import { activeBooking, bookingText } from '@/server/bookings';
 import { requireEngineer } from '@/server/session';
 import { FlagBadges, TravelPill, whenLabel } from '@/components/inbox/bits';
-import { declineAction, doneAction, outcomeAction, reopenAction, snoozeAction } from '../actions';
+import { cancelBookingAction, declineAction, doneAction, outcomeAction, reopenAction, snoozeAction } from '../actions';
 import CallBackButton from './call-back-button';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,8 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
   const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
   const flags = bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job');
   const conversion = bigJobsOn && e.transcript ? conversionNote(e.transcript) : null;
+  const bookItOn = isFeatureOn(eng, 'bookIt');
+  const booking = bookItOn ? await activeBooking(db, eng.id, e.id) : null;
   const closed = e.status === 'done' || e.status === 'declined';
 
   return (
@@ -53,6 +56,15 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
           </div>
           <TravelPill band={travelBand(e.travelMinutes, eng.settings)} minutes={e.travelMinutes} />
         </div>
+        {booking && (
+          <div className="mt-2 space-y-2 rounded-xl bg-green-50 p-3" data-testid="booking-box">
+            <p className="text-lg font-bold text-green-900">Booked: {bookingText(booking)}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Link href={`/inbox/${e.id}/book`} className="flex min-h-12 items-center justify-center rounded-xl border bg-white font-semibold">Change</Link>
+              <form action={cancelBookingAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-xl border border-red-300 bg-white font-semibold text-red-700">Cancel</button></form>
+            </div>
+          </div>
+        )}
         {closed && <p className="mt-2 rounded bg-slate-100 p-2 text-sm">{e.status === 'done' ? 'Done' : 'Not for me'}{e.outcome === 'won' ? ' – got the job' : e.outcome === 'lost' ? ' – didn’t get it' : ''}</p>}
       </section>
 
@@ -102,6 +114,9 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
 
       <section className="space-y-3 px-4">
         <CallBackButton id={e.id} disabled={!e.customerPhone} who={e.customerName ?? e.customerPhone ?? 'them'} />
+        {bookItOn && !booking && !closed && (
+          <Link href={`/inbox/${e.id}/book`} className="flex min-h-14 w-full items-center justify-center rounded-xl bg-orange-500 text-lg font-bold text-white">Book it</Link>
+        )}
         {closed ? (
           <div className="space-y-2 rounded-xl bg-white p-3">
             {e.status === 'done' && !e.outcome && (

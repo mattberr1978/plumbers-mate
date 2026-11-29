@@ -6,6 +6,8 @@ import { getDb } from '@/db/client';
 import { getProviders } from '@/providers';
 import { systemClock } from '@/domain/time';
 import type { Outcome } from '@/domain/types';
+import type { BookingSlot } from '@/domain/booking';
+import { bookEnquiry, cancelBooking } from '@/server/bookings';
 import { callBack, closeEnquiry, declineEnquiry, reopenEnquiry, snoozeEnquiry } from '@/server/inbox';
 import { scheduleReviewRequest } from '@/server/reviews';
 import { requireEngineer } from '@/server/session';
@@ -59,4 +61,28 @@ export async function callBackAction(id: string): Promise<{ ok: boolean; message
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
+}
+
+/** Book it (or Change): save the day and slot, text the customer, go back to the enquiry. */
+export async function bookAction(id: string, form: FormData) {
+  const eng = await requireEngineer();
+  const db = await getDb();
+  const slot = String(form.get('slot') ?? '') as BookingSlot;
+  const date = String(form.get('date') ?? '');
+  const time = String(form.get('time') ?? '');
+  try {
+    await bookEnquiry(db, getProviders(db), eng, id, { date, slot, time: time || null }, systemClock);
+  } catch (e) {
+    redirect(`/inbox/${id}/book?error=${encodeURIComponent((e as Error).message)}`);
+  }
+  revalidatePath('/inbox');
+  redirect(`/inbox/${id}`);
+}
+
+export async function cancelBookingAction(id: string) {
+  const eng = await requireEngineer();
+  const db = await getDb();
+  await cancelBooking(db, getProviders(db), eng, id, systemClock);
+  revalidatePath('/inbox');
+  redirect(`/inbox/${id}`);
 }
