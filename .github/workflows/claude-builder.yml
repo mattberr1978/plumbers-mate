@@ -39,6 +39,7 @@ jobs:
           git config user.name "Plumbers Mate builder"
           git config user.email "builder@users.noreply.github.com"
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: '--max-turns 250 --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep,WebFetch,TodoWrite"'
@@ -55,3 +56,7 @@ jobs:
             6. In docs/backlog.md move the job into a "## In review" section (create it above "## Proposed").
             7. Commit with a clear message, `git push -u origin HEAD`, start the CI checks with `gh workflow run ci.yml --ref <branch>` (GitHub won't start them automatically for this push), then `gh pr create --base main` using .github/pull_request_template.md: plain English for Matt, how to try it in the demo (the feature is on in the demo and off for real engineers until switched at /admin/features), screenshots, risks, and the checks you ran with their results.
             8. Finish with at most 3 lines: the PR link and what Matt should try.
+      - name: Show why Claude stopped (only on failure; prints just the error message)
+        if: failure() && steps.claude.outputs.execution_file != ''
+        run: |
+          jq -r 'if type == "array" then . else [.] end | map(select(.type == "result")) | .[0] | "Claude stopped: \(.result // .subtype // "no message")"' "${{ steps.claude.outputs.execution_file }}" || true

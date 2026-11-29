@@ -35,6 +35,7 @@ jobs:
           cache: npm
       - run: npx playwright install --with-deps chromium
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: '--max-turns 150 --allowedTools "Bash,Read,Glob,Grep,TodoWrite"'
@@ -48,3 +49,7 @@ jobs:
                c. For code PRs run every check in CLAUDE.md, including the demo-journey run on a production build exactly as in .github/workflows/ci.yml (stop the server afterwards with `pkill -f next-server`).
                d. Post ONE comment with `gh pr comment <N> --body-file <file>`: first line "Verdict: Ready for Matt" or "Verdict: Needs changes", then each problem with file:line and a concrete fix, then the checks you ran with results, then "How Matt can try it" in 2–3 steps.
             3. Finish with at most 3 lines: each PR number and its verdict.
+      - name: Show why Claude stopped (only on failure; prints just the error message)
+        if: failure() && steps.claude.outputs.execution_file != ''
+        run: |
+          jq -r 'if type == "array" then . else [.] end | map(select(.type == "result")) | .[0] | "Claude stopped: \(.result // .subtype // "no message")"' "${{ steps.claude.outputs.execution_file }}" || true

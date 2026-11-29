@@ -44,6 +44,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: '--max-turns 150 --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep,WebFetch,TodoWrite"'
+      - name: Show why Claude stopped (only on failure; prints just the error message)
+        if: failure() && steps.claude.outputs.execution_file != ''
+        run: |
+          jq -r 'if type == "array" then . else [.] end | map(select(.type == "result")) | .[0] | "Claude stopped: \(.result // .subtype // "no message")"' "${{ steps.claude.outputs.execution_file }}" || true

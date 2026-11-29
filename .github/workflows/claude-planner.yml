@@ -32,6 +32,7 @@ jobs:
           git config user.name "Plumbers Mate planner"
           git config user.email "planner@users.noreply.github.com"
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: '--max-turns 80 --allowedTools "Bash,Read,Write,Edit,Glob,Grep,TodoWrite"'
@@ -45,3 +46,7 @@ jobs:
             5. Under that Proposed item in docs/backlog.md add "Spec: docs/specs/<feature>.md – awaiting Matt's OK". Do not move anything to Ready – only Matt does that.
             6. Commit, `git push -u origin HEAD`, `gh workflow run ci.yml --ref <branch>` (so the required checks run), `gh pr create --base main --title "Spec: <feature>"` with the open questions at the top of the description.
             7. Finish with at most 3 lines: the PR link and how many open questions.
+      - name: Show why Claude stopped (only on failure; prints just the error message)
+        if: failure() && steps.claude.outputs.execution_file != ''
+        run: |
+          jq -r 'if type == "array" then . else [.] end | map(select(.type == "result")) | .[0] | "Claude stopped: \(.result // .subtype // "no message")"' "${{ steps.claude.outputs.execution_file }}" || true
