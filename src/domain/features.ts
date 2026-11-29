@@ -21,6 +21,12 @@ export interface FeatureDef {
 }
 
 export const FEATURES = {
+  feedback: {
+    label: 'Questions & ideas',
+    description: 'A page in the app where the engineer answers our product questions and sends ideas; the planner agent folds them into the backlog each week.',
+    demo: true,
+    live: false,
+  },
   bigJobAlert: {
     label: 'Big job alert',
     description: 'Gary gets a text straight away about new boilers, replacements, conversions, boiler quotes and landlords with several properties, and they sit near the top of his inbox.',

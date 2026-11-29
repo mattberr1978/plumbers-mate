@@ -31,6 +31,17 @@ jobs:
       - run: |
           git config user.name "Plumbers Mate planner"
           git config user.email "planner@users.noreply.github.com"
+      - name: Fetch the engineers' answers and ideas from the live demo
+        env:
+          APP_URL: ${{ secrets.PLUMBERS_MATE_URL }}
+          TOKEN: ${{ secrets.FEEDBACK_EXPORT_TOKEN }}
+        run: |
+          out="$RUNNER_TEMP/feedback.json"
+          if [ -n "$APP_URL" ] && [ -n "$TOKEN" ]; then
+            if curl -sf --max-time 60 -H "Authorization: Bearer $TOKEN" "$APP_URL/api/feedback/export" -o "$out"; then echo "Fetched feedback"; else echo "Could not fetch feedback (the demo may be asleep)"; rm -f "$out"; fi
+          else
+            echo "Feedback export not set up (needs PLUMBERS_MATE_URL and FEEDBACK_EXPORT_TOKEN secrets)"
+          fi
       - uses: anthropics/claude-code-action@v1
         id: claude
         with:
@@ -40,11 +51,16 @@ jobs:
             You are the feature planner for Plumbers Mate (this repository), a Next.js app that helps one-man-band gas engineers never miss a big job; pilot customer Gary Gas in Lee, south-east London. Each week you turn the next proposed feature into a short, buildable spec for Matt to approve. You never write product code, merge, deploy or contact anyone.
 
             1. Read CLAUDE.md, DESIGN.md, docs/backlog.md and the specs in docs/superpowers/specs/ and docs/specs/ (match their style; don't repeat what exists). Skim the relevant code so the spec fits how the app is built.
-            2. `gh pr list --state open --json number,headRefName,url`. If a PR from a branch starting `agent/spec-` is open, finish with "Waiting for Matt to review spec PR #N".
+            2. `gh pr list --state open --json number,headRefName,url`. If a PR from a branch starting `agent/spec-` is open, do steps 3a and the backlog tidy-up on THAT branch (`gh pr checkout <N>`, commit, push, comment what you added), skip writing a new spec, and finish.
+            3a. Engineers' feedback: if `${{ runner.temp }}/feedback.json` exists, read it with `cat` (it has `questions` and `feedback` – answers to questions and free ideas from the app's "Questions & ideas" page). Skip any feedback id already listed in docs/feedback-log.md. For each new item:
+               - an answer → update the backlog jobs it relates to (the question's `relatesTo`): replace the matching "Assumed" default with "Gary said: …", adjust the "Done when" if needed, and move jobs between sections if the answer changes priority;
+               - an idea → add it as a job (next free ID, Flag, Needs, Done when, Touches) under "## Proposed", or merge it into an existing job if it's the same thing;
+               - then add a row to docs/feedback-log.md (id · date · what changed).
+               This repo is public: write product decisions only – never customer names, phone numbers, addresses or anything personal; summarise rather than quote. If you add a new "Assumed" default anywhere, also add a matching question to data/gary-questions.json (same shape as the others) so Gary gets asked.
             3. `git checkout -b agent/spec-<feature> origin/main`. Tidy the backlog: move every job whose agent PR (branch `agent/<ID>-…`) has been merged into "## Done" with its PR number. Then pick the next thing that needs a spec: the first job in docs/backlog.md that is too big or unclear for one builder run (or the first item under "Needs a decision" that Matt has since decided in a merged PR or comment). If nothing needs a spec, commit just the tidy-up and open a PR titled "Backlog tidy-up".
             4. Write docs/specs/<feature>.md (under ~700 words, plain English first, then technical): what Gary and his customers get; exact screens and texts with wording (Gary hates complexity – fewest taps, big buttons); the feature flag name; data changes (tables/columns, next migration number); edge cases (STOP opt-outs, Europe/London times, away/busy modes, demo vs live); out of scope; and slices small enough for one builder run each, each with a "Done when" checklist including tests with the flag on and off. End with open questions for Matt or Gary – never guess on money, legal, regulatory (e.g. gas safety records) or security questions.
             5. Under that item in docs/backlog.md add "Spec: docs/specs/<feature>.md – awaiting Matt's OK", and propose the slices as new jobs (next free IDs, with Flag, Needs, Done when, Touches) in a "## Proposed" section. Do not move anything to Ready – only Matt does that.
-            6. Commit, `git push -u origin HEAD`, `gh workflow run ci.yml --ref <branch>` (so the required checks run), `gh pr create --base main --title "Spec: <feature>"` with the open questions at the top of the description.
+            6. Commit, `git push -u origin HEAD`, `gh workflow run ci.yml --ref <branch>` (so the required checks run), `gh pr create --base main --title "Spec: <feature>"` with, at the top of the description, a "From Gary's feedback" list (what his new answers and ideas changed) and then the open questions.
             7. Finish with at most 3 lines: the PR link and how many open questions.
       - name: Show why Claude stopped (only on failure; prints just the error message)
         if: failure() && steps.claude.outputs.execution_file != ''

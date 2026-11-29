@@ -6,6 +6,7 @@ import { requireEngineer } from '@/server/session';
 import { FlagBadges, TravelPill, URGENCY_BORDER, whenLabel } from '@/components/inbox/bits';
 import { logoutAction } from '../login/actions';
 import StatusBar from '@/components/inbox/status-bar';
+import { isFeatureOn } from '@/server/features';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,10 @@ export default async function InboxPage() {
           <h1 className="text-lg font-bold">{eng.businessName}</h1>
           <p className="text-sm text-slate-300">{rows.length} to call back{newCount ? ` · ${newCount} new` : ''}</p>
         </div>
-        <form action={logoutAction}><button className="text-sm text-slate-300 underline">Log out</button></form>
+        <div className="flex items-center gap-4">
+          {isFeatureOn(eng, 'feedback') && <Link href="/inbox/feedback" className="text-sm font-semibold text-white underline">Ideas</Link>}
+          <form action={logoutAction}><button className="text-sm text-slate-300 underline">Log out</button></form>
+        </div>
       </header>
       <StatusBar eng={eng} now={new Date()} />
       {rows.length === 0 ? (
