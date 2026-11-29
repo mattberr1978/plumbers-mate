@@ -23,6 +23,8 @@ export async function saveHoursAction(_prev: HoursState, form: FormData): Promis
     urgentAlert: form.get('urgentAlert') === 'on',
     // Only present when the form showed the big job switch.
     bigJobAlert: form.has('bigJobShown') ? form.get('bigJobAlert') === 'on' : undefined,
+    // Only present when the form showed the review link box.
+    reviewLink: form.has('reviewShown') ? String(form.get('reviewLink') ?? '') : undefined,
   };
   const res = await saveHours(await getDb(), eng.id, input);
   revalidatePath('/inbox');

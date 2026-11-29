@@ -7,13 +7,16 @@ import { getProviders } from '@/providers';
 import { systemClock } from '@/domain/time';
 import type { Outcome } from '@/domain/types';
 import { callBack, closeEnquiry, declineEnquiry, reopenEnquiry, snoozeEnquiry } from '@/server/inbox';
+import { scheduleReviewRequest } from '@/server/reviews';
 import { requireEngineer } from '@/server/session';
 
 const OUTCOMES: Outcome[] = ['won', 'lost', 'not_suitable'];
 
 export async function doneAction(id: string) {
   const eng = await requireEngineer();
-  await closeEnquiry(await getDb(), eng.id, id);
+  const db = await getDb();
+  await closeEnquiry(db, eng.id, id);
+  await scheduleReviewRequest(db, eng, id, systemClock);
   revalidatePath('/inbox');
   redirect(`/inbox/${id}`);
 }

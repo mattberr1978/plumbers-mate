@@ -45,7 +45,7 @@ export default async function SettingsPage() {
           ))}
           <details className="rounded-xl bg-white" open={!preset}>
             <summary className="flex min-h-14 cursor-pointer items-center px-4 font-semibold">{preset ? 'Custom…' : 'Custom ✓'}</summary>
-            <div className="border-t p-3"><HoursFormView initial={hoursFormFrom(eng.settings)} showBigJob={isFeatureOn(eng, 'bigJobAlert')} /></div>
+            <div className="border-t p-3"><HoursFormView initial={hoursFormFrom(eng.settings)} showBigJob={isFeatureOn(eng, 'bigJobAlert')} showReview={isFeatureOn(eng, 'reviewRequest')} /></div>
           </details>
         </section>
         <AwayFormView current={eng.settings.away?.until ?? null} options={backOnOptions()} />

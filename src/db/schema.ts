@@ -48,7 +48,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -62,6 +62,16 @@ export const messages = pgTable('messages', {
   providerSid: text('provider_sid').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const reviewRequests = pgTable('review_requests', {
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  phone: text('phone').notNull(),
+  enquiryId: uuid('enquiry_id').references(() => enquiries.id),
+  dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+  status: text('status').$type<'pending' | 'sent' | 'skipped'>().notNull().default('pending'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.engineerId, t.phone] })]);
 
 export const callLogs = pgTable('call_logs', {
   id: uuid('id').primaryKey().defaultRandom(),
