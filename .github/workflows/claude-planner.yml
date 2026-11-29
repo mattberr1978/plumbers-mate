@@ -1,0 +1,47 @@
+name: Agent – feature planner
+
+# Turns the next "Proposed" backlog item into a short spec PR for Matt to approve.
+# Runs Saturday mornings, or on demand from the Actions tab.
+on:
+  schedule:
+    - cron: "27 10 * * 6"
+  workflow_dispatch:
+
+concurrency:
+  group: agent-planner
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+  actions: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name "Plumbers Mate planner"
+          git config user.email "planner@users.noreply.github.com"
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: '--max-turns 80 --allowedTools "Bash,Read,Write,Edit,Glob,Grep,TodoWrite"'
+          prompt: |
+            You are the feature planner for Plumbers Mate (this repository), a Next.js app that helps one-man-band gas engineers never miss a big job; pilot customer Gary Gas in Lee, south-east London. Each week you turn the next proposed feature into a short, buildable spec for Matt to approve. You never write product code, merge, deploy or contact anyone.
+
+            1. Read CLAUDE.md, DESIGN.md, docs/backlog.md and the specs in docs/superpowers/specs/ and docs/specs/ (match their style; don't repeat what exists). Skim the relevant code so the spec fits how the app is built.
+            2. `gh pr list --state open --json number,headRefName,url`. If a PR from a branch starting `agent/spec-` is open, finish with "Waiting for Matt to review spec PR #N".
+            3. Take the first item under "## Proposed" in docs/backlog.md with no spec yet in docs/specs/. `git checkout -b agent/spec-<feature> origin/main`.
+            4. Write docs/specs/<feature>.md (under ~700 words, plain English first, then technical): what Gary and his customers get; exact screens and texts with wording (Gary hates complexity – fewest taps, big buttons); the feature flag name; data changes (tables/columns, next migration number); edge cases (STOP opt-outs, Europe/London times, away/busy modes, demo vs live); out of scope; and slices small enough for one builder run each, each with a "Done when" checklist including tests with the flag on and off. End with open questions for Matt or Gary – never guess on money, legal, regulatory (e.g. gas safety records) or security questions.
+            5. Under that Proposed item in docs/backlog.md add "Spec: docs/specs/<feature>.md – awaiting Matt's OK". Do not move anything to Ready – only Matt does that.
+            6. Commit, `git push -u origin HEAD`, `gh workflow run ci.yml --ref <branch>` (so the required checks run), `gh pr create --base main --title "Spec: <feature>"` with the open questions at the top of the description.
+            7. Finish with at most 3 lines: the PR link and how many open questions.
