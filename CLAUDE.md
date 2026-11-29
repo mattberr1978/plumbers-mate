@@ -1,5 +1,7 @@
 # Plumbers Mate – house rules for agents
 
+Read `CONTEXT.md` first for what the product is, what's built, how it's deployed and how the agents work.
+
 Plumbers Mate catches missed calls for one-man-band gas engineers and turns them into jobs ("never miss a big job").
 Pilot customer: Gary Gas (Lee, SE12). Owners: Matt (product/tech) and Gary (trade), 50/50.
 The people using it are busy tradespeople: plain words, big buttons, nothing clever.
