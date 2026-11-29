@@ -1,4 +1,4 @@
-import { toZonedTime } from 'date-fns-tz';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import type { EngineerSettings } from './types';
 import { callStatus, isWorkday, nextAnswerStart, promise } from './availability';
 
@@ -57,4 +57,12 @@ export function isDigestDue(now: Date, lastDigestAt: Date | null, s: EngineerSet
   if (!isWorkday(now, s)) return false;
   if (p.minutes < toMinutes(s.digestTime)) return false;
   return !lastDigestAt || !sameLondonDay(lastDigestAt, now);
+}
+
+/** 10:00 London time on the day after `now` (correct across the clock change). */
+export function nextMorning10(now: Date): Date {
+  const { year, month, date } = londonParts(now);
+  const next = new Date(Date.UTC(year, month, date + 1));
+  const ymd = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
+  return fromZonedTime(`${ymd}T10:00:00`, TZ);
 }

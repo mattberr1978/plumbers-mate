@@ -81,11 +81,14 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
     bigJob: bigJobsOn && e.flags.includes('big_job'),
     conversionNote: bigJobsOn && e.transcript ? conversionNote(e.transcript) : null,
   }));
-  // A mentioned gas smell always goes to the top, whatever option they pressed; big jobs come next.
+  // A mentioned gas smell always goes to the top, whatever option they pressed.
+  // With big jobs on: vulnerable / no-heat come next, then big jobs, so a boiler quote never pushes down someone with no heating.
   const gas = (r: InboxRow) => Number(r.flags.includes('gas_smell'));
+  const safety = (r: InboxRow) => Number(bigJobsOn && (r.flags.includes('vulnerable') || r.flags.includes('no_heat')));
   return mapped.sort(
     (a, b) =>
       gas(b) - gas(a) ||
+      safety(b) - safety(a) ||
       Number(b.bigJob) - Number(a.bigJob) ||
       Number(b.isNew) - Number(a.isNew) ||
       a.urgency - b.urgency ||

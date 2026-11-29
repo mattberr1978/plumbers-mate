@@ -1,5 +1,6 @@
 'use server';
 
+import { runReviewRequests } from '@/server/reviews';
 import { desc, eq } from 'drizzle-orm';
 import { headers } from 'next/headers';
 import { getDb } from '@/db/client';
@@ -89,12 +90,13 @@ export async function clearOutbox(): Promise<void> {
   await db.delete(simOutbox);
 }
 
-export async function runCron(job: 'digest' | 'retention', now: string | null): Promise<string> {
+export async function runCron(job: 'digest' | 'retention' | 'reviews', now: string | null): Promise<string> {
   await requireAdmin();
   const db = await getDb();
   const p = getProviders(db);
   const clock = now ? fixedClock(now) : systemClock;
   if (job === 'digest') return `Digest: ${await runDigest(db, p, clock)} sent`;
+  if (job === 'reviews') return `Reviews: ${await runReviewRequests(db, p, clock)} sent`;
   return `Retention: ${await runRetention(db, p, clock)} files deleted`;
 }
 

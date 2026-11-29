@@ -20,6 +20,8 @@ export interface EngineerSettings {
   urgentAlert: boolean;
   /** Text straight away about big jobs (new boiler etc.). Missing = on. Only used while the bigJobAlert feature is on. */
   bigJobAlert?: boolean;
+  /** Link customers are sent after a Done job (feature reviewRequest). Blank = nothing is sent. */
+  reviewLink?: string;
   travelBands: { green: number; amber: number; max: number };
   retentionDays: number;
   templates: Partial<Record<TemplateKey, string>>;
