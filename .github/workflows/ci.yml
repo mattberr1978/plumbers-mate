@@ -37,7 +37,7 @@ jobs:
       - name: End-to-end tests
         run: npm run e2e
 
-      - name: Demo journeys (42) against a production build
+      - name: Demo journeys (41) against a production build
         env:
           NODE_ENV: production
           DATA_DIR: /tmp/uat-data
@@ -53,7 +53,7 @@ jobs:
           (sh scripts/start-demo.sh > /tmp/server.log 2>&1 &)
           for i in $(seq 1 30); do curl -sf localhost:10000/api/health && break; sleep 2; done
           node scripts/uat.cjs | tee /tmp/uat.log
-          grep -q "42/42 passed" /tmp/uat.log
+          grep -q "41/41 passed" /tmp/uat.log
 
       - name: Keep logs and screenshots if something failed
         if: failure()

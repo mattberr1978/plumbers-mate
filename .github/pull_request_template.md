@@ -15,4 +15,4 @@ Closes #
 ## Checks run locally
 - [ ] typecheck, lint, tests, e2e
 - [ ] reader eval (examples ≥95%, holdout ≥85%)
-- [ ] 42-journey UAT on a production build
+- [ ] 41-journey UAT on a production build
