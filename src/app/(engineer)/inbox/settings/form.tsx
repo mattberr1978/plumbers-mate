@@ -11,7 +11,7 @@ const label = (t: string) => {
   const [h, m] = t.split(':').map(Number);
   return `${h % 12 === 0 ? 12 : h % 12}${m ? ':30' : ''}${h >= 12 ? 'pm' : 'am'}`;
 };
-const select = 'min-h-12 rounded-lg border border-slate-300 bg-white px-2 text-base';
+const select = 'min-h-12 rounded-[12px] border-2 border-steel bg-white px-2 text-base';
 
 function TimeSelect({ name, value, disabled }: { name: string; value: string; disabled?: boolean }) {
   return (
@@ -26,33 +26,33 @@ export function HoursFormView({ initial, showBigJob = false, showReview = false 
   return (
     <form action={action} className="space-y-6">
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-lg font-bold">When calls ring your phone</legend>
-        <p className="text-sm text-slate-600">Outside these times, callers get the answerphone and a text saying when you’ll call back.</p>
+        <legend className="mb-2 font-cond text-[22px] font-semibold">When calls ring your phone</legend>
+        <p className="text-sm text-dim">Outside these times, callers get the answerphone and a text saying when you’ll call back.</p>
         {ORDER.map((i) => {
           const d = initial.days[i];
           return (
-            <div key={i} className="rounded-xl bg-white p-3">
+            <div key={i} className="rounded-[12px] bg-white p-3">
               <div className="flex flex-wrap items-center gap-3">
                 <label className="flex min-h-12 min-w-36 items-center gap-3 font-semibold">
-                  <input type="checkbox" name={`day${i}_on`} defaultChecked={d.on} className="size-6 accent-slate-900" />
+                  <input type="checkbox" name={`day${i}_on`} defaultChecked={d.on} className="size-6 accent-van" />
                   {DAY_NAMES[i]}
                 </label>
                 <div className="flex items-center gap-2">
                   <TimeSelect name={`day${i}_from`} value={d.from} />
-                  <span className="text-slate-500">to</span>
+                  <span className="text-dim">to</span>
                   <TimeSelect name={`day${i}_to`} value={d.to} />
                 </div>
               </div>
-              {state.errors[`days.${i}`] && <p className="mt-1 text-sm font-semibold text-red-700">{state.errors[`days.${i}`]}</p>}
+              {state.errors[`days.${i}`] && <p className="mt-1 text-sm font-semibold text-alarm">{state.errors[`days.${i}`]}</p>}
             </div>
           );
         })}
       </fieldset>
 
-      <fieldset className="space-y-3 rounded-xl bg-white p-4">
+      <fieldset className="space-y-3 rounded-[12px] bg-white p-4">
         <legend className="sr-only">Ringing and alerts</legend>
         <label className="flex min-h-12 items-center gap-3 font-semibold">
-          <input type="checkbox" name="ringThrough" defaultChecked={initial.ringThrough} className="size-6 accent-slate-900" />
+          <input type="checkbox" name="ringThrough" defaultChecked={initial.ringThrough} className="size-6 accent-van" />
           Ring my phone during my hours
         </label>
         <label className="flex flex-wrap items-center gap-3">
@@ -62,38 +62,38 @@ export function HoursFormView({ initial, showBigJob = false, showReview = false 
           </select>
           <span>before the answerphone</span>
         </label>
-        {state.errors.ringSeconds && <p className="text-sm font-semibold text-red-700">{state.errors.ringSeconds}</p>}
+        {state.errors.ringSeconds && <p className="text-sm font-semibold text-alarm">{state.errors.ringSeconds}</p>}
         <label className="flex flex-wrap items-center gap-3">
           <span>Send me a summary text at</span>
           <TimeSelect name="digestTime" value={initial.digestTime} />
         </label>
         <label className="flex min-h-12 items-center gap-3">
-          <input type="checkbox" name="urgentAlert" defaultChecked={initial.urgentAlert} className="size-6 accent-slate-900" />
+          <input type="checkbox" name="urgentAlert" defaultChecked={initial.urgentAlert} className="size-6 accent-van" />
           Text me straight away about “no heating” calls
         </label>
         {showBigJob && (
           <label className="flex min-h-12 items-center gap-3">
             <input type="hidden" name="bigJobShown" value="1" />
-            <input type="checkbox" name="bigJobAlert" defaultChecked={initial.bigJobAlert !== false} className="size-6 accent-slate-900" />
+            <input type="checkbox" name="bigJobAlert" defaultChecked={initial.bigJobAlert !== false} className="size-6 accent-van" />
             Text me straight away about big jobs
           </label>
         )}
       </fieldset>
 
       {showReview && (
-        <fieldset className="space-y-2 rounded-xl bg-white p-4">
+        <fieldset className="space-y-2 rounded-[12px] bg-white p-4">
           <legend className="sr-only">Google reviews</legend>
           <input type="hidden" name="reviewShown" value="1" />
           <label className="block font-semibold" htmlFor="reviewLink">Google review link</label>
-          <p className="text-sm text-slate-600">When you tap Done, the customer gets one text the next morning asking for a review. Leave this blank and nothing is sent.</p>
-          <input id="reviewLink" name="reviewLink" type="url" inputMode="url" placeholder="https://g.page/r/…" defaultValue={initial.reviewLink ?? ''} className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base" />
-          {state.errors.reviewLink && <p className="text-sm font-semibold text-red-700">{state.errors.reviewLink}</p>}
+          <p className="text-sm text-dim">When you tap Done, the customer gets one text the next morning asking for a review. Leave this blank and nothing is sent.</p>
+          <input id="reviewLink" name="reviewLink" type="url" inputMode="url" placeholder="https://g.page/r/…" defaultValue={initial.reviewLink ?? ''} className="min-h-12 w-full rounded-[10px] border border-steel bg-white px-3 text-base" />
+          {state.errors.reviewLink && <p className="text-sm font-semibold text-alarm">{state.errors.reviewLink}</p>}
         </fieldset>
       )}
 
-      {state.saved && <p role="status" className="rounded-lg bg-green-50 p-3 font-semibold text-green-800">Saved.</p>}
-      {!state.ok && <p role="alert" className="rounded-lg bg-red-50 p-3 font-semibold text-red-800">Please fix the highlighted times.</p>}
-      <button disabled={pending} className="min-h-14 w-full rounded-xl bg-slate-900 text-lg font-bold text-white disabled:opacity-50">{pending ? 'Saving…' : 'Save hours'}</button>
+      {state.saved && <p role="status" className="rounded-[10px] bg-[#e4f1ea] p-3 font-semibold text-go">Saved.</p>}
+      {!state.ok && <p role="alert" className="rounded-[10px] bg-alarm-soft p-3 font-semibold text-alarm">Please fix the highlighted times.</p>}
+      <button disabled={pending} className="min-h-14 w-full rounded-[12px] bg-van text-lg font-bold text-white disabled:opacity-50">{pending ? 'Saving…' : 'Save hours'}</button>
     </form>
   );
 }
@@ -101,9 +101,9 @@ export function HoursFormView({ initial, showBigJob = false, showReview = false 
 export function AwayFormView({ current, options }: { current: string | null; options: { value: string; label: string }[] }) {
   const [state, action, pending] = useActionState<AwayState, FormData>(awayAction, { ok: true });
   return (
-    <form action={action} className="space-y-3 rounded-xl bg-white p-4">
-      <h2 className="text-lg font-bold">Going away?</h2>
-      <p className="text-sm text-slate-600">Calls go to the answerphone and customers are told the day you’re back.</p>
+    <form action={action} className="space-y-3 rounded-[12px] bg-white p-4">
+      <h2 className="font-cond text-[22px] font-semibold">Going away?</h2>
+      <p className="text-sm text-dim">Calls go to the answerphone and customers are told the day you’re back.</p>
       <label className="flex flex-wrap items-center gap-3">
         <span>Back on</span>
         <select name="until" defaultValue={current ?? ''} className={select}>
@@ -111,10 +111,10 @@ export function AwayFormView({ current, options }: { current: string | null; opt
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </label>
-      {state.error && <p className="text-sm font-semibold text-red-700">{state.error}</p>}
+      {state.error && <p className="text-sm font-semibold text-alarm">{state.error}</p>}
       <div className="flex gap-2">
-        <button disabled={pending} className="min-h-12 flex-1 rounded-xl bg-slate-900 font-semibold text-white">{current ? 'Change' : 'I’m away'}</button>
-        {current && <button name="clear" value="1" disabled={pending} className="min-h-12 flex-1 rounded-xl border bg-white font-semibold">I’m back</button>}
+        <button disabled={pending} className="min-h-12 flex-1 rounded-[12px] bg-van font-semibold text-white">{current ? 'Change' : 'I’m away'}</button>
+        {current && <button name="clear" value="1" disabled={pending} className="min-h-12 flex-1 rounded-[12px] border-2 border-steel bg-white font-semibold">I’m back</button>}
       </div>
     </form>
   );

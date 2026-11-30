@@ -28,13 +28,13 @@ export default function CopyToGasApp({ text }: { text: string }) {
 
   return (
     <div className="space-y-2">
-      <button type="button" onClick={copy} aria-live="polite" className="min-h-14 w-full rounded-xl border-2 border-slate-900 bg-white px-4 text-lg font-bold text-slate-900">
+      <button type="button" onClick={copy} aria-live="polite" className="min-h-[52px] w-full rounded-[12px] border-2 border-van bg-white px-4 text-[17px] font-bold text-van">
         {state === 'copied' ? '✓ Copied – paste into GasApp' : 'Copy to GasApp'}
       </button>
       {state === 'manual' && (
         <div>
-          <p className="text-sm text-slate-700">Couldn’t copy automatically. Press and hold the text below, choose Copy, then paste into GasApp.</p>
-          <textarea ref={box} readOnly value={text} rows={Math.min(10, text.split('\n').length + 1)} className="mt-1 w-full rounded-xl border bg-white p-2 text-base" />
+          <p className="text-[15px] text-van-2">Couldn’t copy automatically. Press and hold the text below, choose Copy, then paste into GasApp.</p>
+          <textarea ref={box} readOnly value={text} rows={Math.min(10, text.split('\n').length + 1)} className="mt-1 w-full rounded-[12px] border border-steel bg-white p-2 text-base" />
         </div>
       )}
     </div>

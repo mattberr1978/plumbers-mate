@@ -2,7 +2,7 @@
 // Uses Dave Hart (07700 900813), the big-job enquiry from the reader journey; book-it.cjs leaves him unbooked.
 module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox`);
-  await g.getByRole('navigation', { name: 'Inbox or jobs' }).getByRole('link', { name: 'Jobs', exact: true }).click();
+  await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Jobs', exact: true }).click();
   await g.getByText('Jobs this week').waitFor({ timeout: 10000 });
   const empty = await g.getByText('Nothing booked yet').count();
   check('JB1', 'Jobs tab: nothing booked yet shows the friendly empty message', empty === 1);

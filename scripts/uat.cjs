@@ -156,7 +156,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const listed = await g.getByTestId('inbox-list').waitFor({ timeout: 10000 }).then(() => true, () => false);
   const listText = listed ? await g.getByTestId('inbox-list').innerText() : '';
   check('I1', 'Demo login → inbox lists enquiries', listed && listText.includes('SE3 Blackheath'), '');
-  check('I2', 'Postcode reply updated the tap enquiry (Sam, SE3 Blackheath, 14 min)', /Sam[\s\S]*SE3 Blackheath[\s\S]*14 min/.test(listText));
+  check('I2', 'Postcode reply updated the tap enquiry (Sam, SE3 Blackheath, 14 min)', /Sam[\s\S]*SE3 Blackheath[\s\S]*14\s*min/.test(listText));
   await g.getByTestId('inbox-list').locator('a', { hasText: 'Tom Reed' }).first().click();
   await g.getByText('Boiler details').waitFor({ timeout: 10000 }).catch(() => {});
   check('I3', 'Boiler enquiry shows boiler details + photo', (await g.getByText('combi', { exact: true }).count()) > 0 && (await g.locator('img[alt="Customer photo"]').count()) === 1);

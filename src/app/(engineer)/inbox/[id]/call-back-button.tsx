@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { Phone } from 'lucide-react';
 import { callBackAction } from '../actions';
 
 export default function CallBackButton({ id, disabled, who }: { id: string; disabled: boolean; who: string }) {
@@ -8,14 +9,15 @@ export default function CallBackButton({ id, disabled, who }: { id: string; disa
   const [pending, start] = useTransition();
   return (
     <div>
+      {msg && <p role="status" className="mb-2 text-center text-[15px] text-van-2">{msg}</p>}
       <button
         disabled={disabled || pending}
         onClick={() => start(async () => setMsg((await callBackAction(id)).message.replace('we’ll put you through', `we’ll put you through to ${who}`)))}
-        className="min-h-14 w-full rounded-xl bg-green-600 px-4 text-lg font-bold text-white disabled:opacity-40"
+        className="flex h-[58px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-go px-4 text-[19px] font-bold text-white disabled:opacity-40"
       >
-        📞 {disabled ? 'No number to call' : pending ? 'Calling…' : `Call ${who.startsWith('+') ? 'back' : who}`}
+        <Phone aria-hidden strokeWidth={2.2} className="size-[22px]" />
+        {disabled ? 'No number to call' : pending ? 'Calling…' : `Call ${who.startsWith('+') ? 'back' : who}`}
       </button>
-      {msg && <p role="status" className="mt-2 text-center text-sm text-slate-700">{msg}</p>}
     </div>
   );
 }
