@@ -9,44 +9,11 @@
 - **Touches** = the main areas a job changes, so parallel builders can pick jobs that don't overlap.
 - Database changes: use the next migration number with a descriptive name (`0007_bookings.sql`). Two PRs using the same number is fine as long as the names differ (they're applied by name, in order). Never edit a migration that's already merged.
 
-Theme: **never miss a big job, and get paid without the paperwork.** Gary hates complexity: fewest taps, big buttons, plain words.
+Theme: **never miss a big job – win the work; the paperwork stays in the engineer's own app.** Gary does certificates, quotes and invoices in **GasApp UK** (certificate → "Turn into invoice" → email), so Plumbers Mate doesn't rebuild those; it hands jobs over cleanly. Gary hates complexity: fewest taps, big buttons, plain words.
 
 ---
 
 ## Ready
-
-### A1 · Safety first in the inbox order
-**Flag:** none (fixes the `bigJobAlert` ordering)
-**Why:** big jobs currently sit above vulnerable customers with no heat. A boiler quote must never push an elderly person with no heating down the list.
-**Done when:**
-- Inbox order: gas smell → vulnerable or no-heat → big job → everything else (then the existing tie-breaks).
-- With `bigJobAlert` off, the order is exactly as it was before big jobs existed.
-- The "Big job" badge uses a Lucide icon (e.g. `PoundSterling` or `Flame`), not an emoji, per DESIGN.md.
-- Tests cover the order with the flag on and off.
-**Touches:** `src/server/inbox.ts`, `src/components/inbox/bits.tsx`
-
-### B1 · Ask for a Google review after a job
-**Flag:** `reviewRequest`
-**What Gary gets:** when he taps **Done** on a job (not "Not for me"), the customer gets one friendly text asking for a Google review.
-**Done when:**
-- New setting in Hours → Custom: "Google review link" (blank by default; nothing is sent while it's blank).
-- Text, sent the next morning at 10:00 London time (assumed – not straight away, so it doesn't land while Gary's still on the drive): `Thanks for choosing {business}. If you've a minute, a quick Google review really helps a local engineer: {link}`
-- One per customer phone number, ever. Never to anyone who texted STOP. Never for declined jobs. Never for withheld numbers.
-- Sent by the existing cron (`/api/cron/[job]`) as a new job, idempotent.
-- Simulator shows it; a journey in `scripts/uat-journeys/review-request.cjs`.
-**Touches:** inbox Done action, `src/server/` (new reviews module), settings form, cron route, migration `0007` if a table is needed.
-
-### C1 · Book it: turn an enquiry into a booked job
-**Flag:** `bookIt`
-**What Gary gets:** on an enquiry, a big **Book it** button → pick a day (next 14 days, UK format) and a slot → the customer gets a confirmation text.
-**Done when:**
-- Slots (assumed): **Morning 8–12**, **Afternoon 12–5**, **Evening 5–8**, or **Exact time** (15-minute steps). Default length by job type (assumed): service or certificate 1 hour, breakdown 1½ hours, plumbing 1 hour, install a full day.
-- New `bookings` table (migration `0007_bookings.sql` or the next free number): engineer, enquiry, date, slot, start/end (Europe/London), status (`booked`/`cancelled`/`done`), created/updated. Row-level security like `enquiries`.
-- Customer text: `{business}: you're booked for {day} {slot}. Gary will text when he's on his way. Reply here if you need to change it.` (no text for withheld numbers or STOP).
-- Booking shows on the enquiry ("Booked: Tue 3 Dec, morning") with **Change** and **Cancel** (cancel texts the customer a short apology).
-- The enquiry leaves the open inbox list once booked (it's no longer waiting for a call back) and appears in C2's list.
-- Tests: times across the clock change, cancelled bookings, flag off = no button and no table use.
-**Touches:** enquiry detail page, new `src/server/bookings.ts`, schema + migration.
 
 ### B2 · Website quick fixes
 **Flag:** none (visual fixes to the existing site)
@@ -80,16 +47,15 @@ Theme: **never miss a big job, and get paid without the paperwork.** Gary hates 
 - `TWILIO_AUTH_TOKEN` listed in `.env.example` (no real value anywhere).
 **Touches:** `src/app/api/voice`, `src/app/api/sms`, new `src/lib/twilio-signature.ts`, `src/config.ts`
 
-### D1 · Price it: a simple quote
-**Flag:** `quotes`
-**What Gary gets:** on an enquiry, **Price it** → add a few lines (description + amount, e.g. "New Worcester 4000 combi fitted – £2,450") → total → **Send quote** texts the customer a link.
+### G1 · "Copy to GasApp"
+**Flag:** `copyToGasApp`
+**What Gary gets:** on an enquiry or booked job, a **Copy to GasApp** button that puts the customer's details on his phone's clipboard, laid out in the order GasApp asks for them, so he never retypes a customer.
 **Done when:**
-- New `quotes` + `quote_lines` tables (next free migration number); amounts stored in pence; VAT switch per engineer in settings, **off by default** (assumed – most one-man bands aren't VAT registered). When on, show net, VAT 20% and total.
-- Customer link page (`/q/<token>`, unguessable token like the install link): Gary's branding, the lines, total, valid for 30 days (assumed), and a big **Accept quote** button.
-- Accepting texts Gary: `QUOTE ACCEPTED: {name}, {total}. {link}` and marks the quote accepted. One acceptance only.
-- Gary sees the quote status on the enquiry (Sent / Accepted / Expired).
-- Tests: money maths in pence, VAT on/off, token can't be guessed or reused across engineers, flag off.
-**Touches:** enquiry detail page, new `src/server/quotes.ts`, new `/q/[token]` page, schema + migration.
+- Copies: customer name, address lines, postcode, phone, job type, boiler make, and a one-line note (summary + booked date if any) – each on its own line, labelled, in GasApp's order (Name / Address / Postcode / Contact number / Notes). Empty fields are left out.
+- Shows "Copied – paste into GasApp" for 3 seconds; works on iPhone Safari and Android Chrome (uses the Clipboard API with a fallback text box to long-press-copy).
+- No customer data is sent anywhere else.
+- Tests: the copied text for a full and a sparse enquiry; flag off = no button.
+**Touches:** enquiry detail page, a small client component, `src/server/` formatter.
 
 ### B3 · "How did you hear about Gary?"
 **Flag:** `heardAbout`
@@ -104,6 +70,11 @@ Theme: **never miss a big job, and get paid without the paperwork.** Gary hates 
 ---
 
 ## Ready once its "Needs" are merged
+
+### C7 · Several properties, one visit (landlords)
+**Flag:** `bookIt` · **Needs:** C1
+**What Gary gets:** when booking a landlord, **Add another property** lets him book several addresses for the same landlord on the same visit (e.g. four flats on one street), with one confirmation text to the landlord listing them all.
+**Done when:** a booking can hold 1–10 addresses (each with its own postcode); the job list shows "4 properties"; total length = per-property length × count (Assumed: 45 min each for certificates); cancel/change applies to the whole visit; tests for one and several properties.
 
 ### C2 · This week's jobs
 **Flag:** `bookIt` · **Needs:** C1
@@ -127,38 +98,48 @@ Theme: **never miss a big job, and get paid without the paperwork.** Gary hates 
 **Flag:** `dayPlan` · **Needs:** C2
 **Done when:** on the Jobs tab, today's slot-based bookings are suggested in an order that cuts driving (nearest-next from his base using the travel provider; exact-time bookings stay fixed); shows total driving minutes. A map comes later.
 
-### D2 · Invoice from a job
-**Flag:** `invoices` · **Needs:** D1
-**Done when:** **Invoice** on an enquiry (pre-filled from an accepted quote, editable) → invoice number (per-engineer sequence, e.g. `GG-0001`), date, lines, VAT if on, payment details from settings (bank name, sort code, account – shown only on the invoice page) → customer link page `/inv/<token>` with a **Download PDF** → text the link. Status: Sent / Paid; **Mark paid** button.
+## Later – low priority (builders: don't pick these yet)
+Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must be done **before any real customer data**; admin (K) is for when more engineers sign up.
 
-### D3 · Pay by card link
-**Flag:** `payLink` · **Needs:** D2
-**Done when:** the invoice page has **Pay by card** via a new `payments` provider with a fake implementation shaped like Stripe Checkout (demo only: a fake card page that marks it paid). Paying texts Gary `PAID: {name}, {total}`. No real payments.
+### S · Go-live hardening
+- **S1 · Managed database** – move from PGlite on the Render disk to managed Postgres (Supabase, Render Postgres or Neon), keeping row-level security and migrations; one-off copy of existing data; app can then run more than one copy. *Touches:* `src/db/`, config, render.yaml.
+- **S2 · File storage** – recordings and photos move from the disk to object storage (S3-compatible: Supabase Storage / R2), behind the existing files provider. *Touches:* `src/providers/` (files).
+- **S3 · Backups** – daily database backups, kept 30 days, plus a written and tested restore (`docs/runbook.md`). *Needs:* S1.
+- **S4 · Rate limits and spend caps** – limits on the website form, inbound texts and outgoing texts per number and per engineer (e.g. max 5 enquiries per phone/IP per hour, daily outgoing text cap per engineer, alert Matt when hit); honeypot field on the form. *Touches:* `src/server/webform.ts`, `src/server/sms.ts`, `src/server/enquiries.ts`.
+- **S5 · Security headers** – Content-Security-Policy, HSTS, X-Frame-Options/frame-ancestors, Referrer-Policy, Permissions-Policy on every page; tests that check them. *Touches:* `next.config.ts` / middleware.
+- **S6 · Error tracking and uptime** – Sentry (or similar) for server and browser errors with personal data scrubbed; uptime monitor on `/api/health`; alerts to Matt. *Touches:* app setup, `docs/runbook.md`.
+- **S7 · Real timers** – Render cron jobs for the 3pm summary, review texts, reminders and retention, calling `/api/cron/[job]` with `CRON_SECRET`; documented in render.yaml. *Touches:* render.yaml, docs.
+- **S8 · Dependency updates** – Dependabot for npm and GitHub Actions, weekly, grouped minor updates. *Touches:* `.github/dependabot.yml` (Matt adds – agents can't edit `.github`).
+- **S9 · Data protection pack** – finished privacy notice, data-processing agreement template for engineers, records of processing, subject-access export and delete (see K5). Matt also: ICO registration, legal check. *Touches:* docs, site privacy page.
+- Also before go-live: **H1** (Twilio signature check) in Ready, and Twilio spend cap (Matt).
 
-### D4 · Friendly chasers for unpaid invoices
-**Flag:** `invoiceChasers` · **Needs:** D2
-**Done when:** unpaid invoices get one polite text at 7 days and one at 14 days (`Just a reminder about invoice {number} for {total}: {link}. Ignore if you've already paid – thanks!`), stopped by payment, STOP, or Gary tapping **Stop reminders**; runs from cron; never more than two.
-
-### D5 · Export for the accountant
-**Flag:** `invoices` · **Needs:** D2
-**Done when:** settings → **Download invoices (CSV)** for a date range: number, date, customer, net, VAT, total, paid date. Opens cleanly in Excel/Numbers.
-
-### B4 · Service and certificate reminders (repeat work)
-**Flag:** `serviceReminders` · **Needs:** C1
-**What Gary gets:** customers whose service or landlord certificate job was marked Done get a text 11 months later: `Hi, it's {business}. Your boiler service is due next month – reply YES and Gary will be in touch to book.` A YES creates a new enquiry marked "Repeat – service due".
-**Done when:** once per job; not to STOP or withheld numbers; settings switch to turn off; cron-driven; tests across month ends and leap years.
-
----
+### K · Running the business (admin)
+- **K1 · Admin accounts** – proper admin login (email + password + authenticator-app two-factor), replacing the shared admin password; room for a second admin; sessions expire; failed-login limits. *Needs:* nothing. *Touches:* `src/app/admin`, `src/lib/admin-auth.ts`, middleware, migration.
+- **K2 · Engineer sign-up** – public sign-up page: name, business name, Gas Safe number, mobile, area, base postcode → engineer in "Waiting for approval"; Matt gets a text. *Needs:* K1. *Flag:* `signups`.
+- **K3 · Sign-up queue** – `/admin/signups`: each sign-up with a link to check the Gas Safe number on the official register; **Approve** (sends their login) / **Decline** (friendly text). *Needs:* K2.
+- **K4 · Engineers list** – `/admin/engineers`: status (trial / active / paused / cancelled), signed up, last active, enquiries this week, big jobs caught, features on; search and filter. *Needs:* K1.
+- **K5 · Engineer page** – one engineer: details, usage, feature switches (moves `/admin/features` here), **Pause / Reactivate**, **Export their data**, **Delete their data**; every admin action written to an audit log. No "log in as" (privacy). *Needs:* K4.
+- **K6 · Setting up a new engineer** – per-engineer checklist: number set up, divert tested, website live, Google review link added; shows who's stuck. *Needs:* K5 and the go-live phone work.
+- **K7 · Billing status** – plan, founding/standard price, paid/overdue from Stripe; overdue flagged, never cut off automatically. *Needs:* Stripe decision.
 
 ## Needs a decision from Matt (or Gary)
+- **Ballpark price by text** (was D1 "quote") – GasApp does formal quotes. Only worth building if Gary wants a fast "roughly £X, I'll confirm after a look" text for big jobs. Waiting on Gary ("Do you quote in GasApp?").
+- **Service and certificate reminders** (was B4) – every certificate shows "Next inspection due before…". Build only if GasApp doesn't already remind customers (waiting on Gary). The due dates live in GasApp, so we'd need a way to get them (CSV, or Gary taps "Done – certificate" with the date).
 - **Trade packs** – move gas-specific job types, flags and badges into per-trade settings. Waits until the name and second trade are decided.
 - **Real phone provider go-live** – Twilio number + call divert vs WhatsApp; needs Gary's answers (mobile network, happy to divert?). H1 can be built now.
-- **Scrap log** (`scrapLog`) – record scrap weight and amount paid against a job. Low priority until invoices exist.
-- **Stock (Phase 3)** – van stock list, parts used on jobs, reorder suggestions. After invoices.
+- **Scrap log** (`scrapLog`) – record scrap weight and amount paid against a job (for Gary's records; GasApp holds the invoice). Low priority.
+- **Stock (Phase 3)** – van stock list, parts used on jobs, reorder suggestions. Later – check first what GasApp covers.
 
 ## In review
 (Open pull requests are the source of truth: see GitHub → Pull requests.)
 
+## Not building (and why)
+- **Invoices, pay-by-card links, payment chasers, accountant export** (were D2–D5) – Gary does these in GasApp UK, linked to his certificates; he's not VAT registered and invoices through his limited company (CIS). Revisit only if engineers without a paperwork app sign up.
+
 ## Done
 - Phase 1 enquiry capture, working hours, voicemail reader, simplification quick wins, demo week of 30 example enquiries, one-engineer demo, CI checks, feature flags, agents in GitHub.
 - **Big job alert** (`bigJobAlert`) – PR #5.
+- **A1** Safety-first inbox order – PR #10.
+- **B1** Google review request (`reviewRequest`) – PR #9. Go-live needs a daily cron calling `/api/cron/reviews` (see S7).
+- **C1** Book it (`bookIt`) – PR #8.
+- Questions & ideas page for Gary (`feedback`) – PR #7.
