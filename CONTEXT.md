@@ -3,11 +3,11 @@
 _Last updated 29 Nov 2026. Read this first in any new chat or agent session. This repo is public: business-private details (ownership, pricing, Gary's own business set-up) live in Matt's Claude project, not here._
 
 ## What it is
-**Plumbers Mate is a work planner for one-man-band gas engineers.** It makes sure they **never miss a big job**: it catches missed calls and texts, reads voicemails, spots what matters (gas smells, vulnerable customers, boiler replacements), and gets the job booked. Certificates, quotes and invoices stay in the engineer's own paperwork app (e.g. GasApp UK). Positioning: *wins you the work; your paperwork stays where it is.*
+**Plumbers Mate is a work planner for one-man-band gas engineers.** It makes sure they **never miss a big job**: it catches missed calls and texts, reads voicemails, spots what matters (gas smells, vulnerable customers, boiler replacements), and gets the job booked. From 30 Nov 2026 it also does the paperwork Gary actually uses GasApp UK for – **gas certificates and invoices** – so he can drop GasApp. Positioning: *wins you the work, and does the paperwork.*
 
 ## People
 - **Matt** – builds and runs Plumbers Mate with Claude; reviews and merges everything.
-- **Gary** (Gary Gas, Lee SE12, south-east London) – pilot customer and co-founder. Gas Safe registered engineer; busy on other work until ~3pm on weekdays and wants more private work. Uses **GasApp UK** for gas safety records, quotes and invoices.
+- **Gary** (Gary Gas, Lee SE12, south-east London) – pilot customer and co-founder. Gas Safe registered engineer; busy on other work until ~3pm on weekdays and wants more private work. Uses **GasApp UK** only for gas certificates and invoices – the two things we're now building.
 
 ## Market
 - ~80k Gas Safe businesses in the UK, mostly 1–2 people. The pain that sells: **missing big jobs** (boiler replacements – the first callback usually wins).
@@ -15,7 +15,7 @@ _Last updated 29 Nov 2026. Read this first in any new chat or agent session. Thi
 - Expansion later: heat pumps → electricians → roofers/kitchens via "trade packs". Gas first.
 
 ## Product decisions
-- Work planner, not a paperwork app: **no invoices, pay links, chasers, accountant export, or gas safety records/certificates** (too bespoke).
+- **Top priority (30 Nov 2026): gas certificates and invoices** (backlog P1, P2, R1, R3, I1, R2, R4, I2). Reverses the earlier "no paperwork" decision. Certificates must meet the HSE minimum for gas safety records; nothing is pre-ticked "safe"; sent documents can't be edited, only corrected as a new version. Still not building: quotes, card payments (later), stock.
 - Inbox order: gas smell → vulnerable / no heat → big job → the rest.
 - Every new feature behind a **feature flag**: on in the demo, off for real engineers until Matt switches it on at `/admin/features`.
 - Gary wants **simplicity**: one Answerphone switch, ready-made hours, 3-option phone menu, one combined customer text, Done / Later / Not for me.
@@ -54,11 +54,11 @@ Outside GitHub, scheduled Claude tasks run a nightly QA, a weekly market-researc
 Safety rails: agents never merge, deploy, touch secrets or contact anyone; flags off for real engineers; nothing goes live without green checks and Matt's merge.
 
 ## Backlog snapshot
-- **Ready:** B2 website fixes · E1 "Seen before" note · H1 Twilio signature check · G1 "Copy to GasApp" · B3 "How did you hear about us?" · F1 WhatsApp in the simulator.
+- **Ready (top first):** P1 business details + documents · P2 customers/properties · R1 landlord gas safety record · R3 warning notice · I1 invoices · R2 homeowner/service record · R4 certificate due reminders · I2 chase unpaid · then E1, B3, F1, H2.
 - **After C1 (merged):** C7 several properties one visit · C2 this week's jobs → C3 reminder day before · C4 "On my way" · C5 phone calendar feed · C6 today in order.
-- **Needs a decision:** ballpark price by text (if Gary quotes outside GasApp) · service/certificate reminders (if GasApp doesn't send them) · trade packs · real phone go-live route · scrap log · stock.
+- **Needs a decision:** ballpark price by text (if Gary quotes outside GasApp) · CIS on invoices · card payments · accountant export · other certificate types · trade packs · real phone go-live route · scrap log · stock.
 - **Later / low priority:** S1–S9 go-live hardening (managed Postgres, object storage, backups, rate limits + spend caps, security headers, error tracking, real cron timers, Dependabot, data-protection pack) · K1–K7 admin (admin accounts with 2FA, sign-up, approval queue, engineers list, engineer page with export/delete + audit log, onboarding checklist, billing status).
-- **Not building:** invoices, pay links, chasers, accountant export, gas safety records.
+- **Not building:** formal quotes (for now).
 
 ## Open items
 - Waiting on **Gary's answers** on the Ideas page (big job definition, interrupt texts, booking slots, job lengths, calendar, start point, review timing, GasApp reminders/quotes, Copy to GasApp, payment chasing, landlord visits, prices, WhatsApp, phone network/divert, most useful, fair price). When in, Matt wants to **refactor the backlog with Claude and build on it**.
