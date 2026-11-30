@@ -26,6 +26,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${eng.businessName} – Gas Safe engineer in ${areas}`,
     description: `Boiler installs, servicing, repairs and landlord gas safety certificates in ${areas}. Gas Safe registered No. ${eng.gasSafeNumber}.`,
     alternates: { canonical: siteUrl(eng) },
+    openGraph: {
+      type: 'website',
+      locale: 'en_GB',
+      siteName: eng.businessName,
+      title: `${eng.businessName} – Gas Safe engineer in ${areas}`,
+      description: `Boiler installs, servicing and repairs in ${areas}. Gas Safe registered No. ${eng.gasSafeNumber}.`,
+      url: siteUrl(eng),
+    },
   };
 }
 
@@ -101,7 +109,7 @@ export default async function EngineerSite({ params }: Props) {
               <ul className="mt-4 divide-y divide-line">
                 <li className="flex gap-4 py-4 first:pt-0">
                   <BadgeCheck className="mt-0.5 size-6 shrink-0 text-primary" aria-hidden="true" />
-                  <div><p className="font-bold text-ink">Gas Safe registered</p><p className="text-[15px] leading-[22px] text-muted">Registration No. {eng.gasSafeNumber} – check it on the Gas Safe Register.</p></div>
+                  <div><p className="font-bold text-ink">Gas Safe registered</p><p className="text-[15px] leading-[22px] text-muted">Registration No. {eng.gasSafeNumber} – <a href="https://www.gassaferegister.co.uk/" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-2">Check it on the Gas Safe Register<span className="sr-only"> (opens in a new tab)</span></a>.</p></div>
                 </li>
                 <li className="flex gap-4 py-4">
                   <MapPin className="mt-0.5 size-6 shrink-0 text-primary" aria-hidden="true" />
@@ -172,24 +180,24 @@ export default async function EngineerSite({ params }: Props) {
 
         {/* Meet the engineer + areas */}
         <section id="areas" aria-labelledby="areas-h" className="scroll-mt-20">
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-2 md:py-24">
+          <div className="mx-auto grid max-w-6xl items-start gap-10 px-5 py-16 md:grid-cols-2 md:py-24">
             <div>
-              {demo && (
-                <div className="mb-8 grid aspect-[4/3] place-items-center rounded-lg border-2 border-dashed border-line bg-paper text-center text-muted">
-                  <div><Camera className="mx-auto size-8" aria-hidden="true" /><p className="mt-2 text-[15px]">Photo of {first} and the van goes here<br /><span className="text-[13px]">(only shown in the demo)</span></p></div>
-                </div>
-              )}
               <p className={`${eyebrow} text-primary`}>Meet {first}</p>
               <h2 className={`mt-2 ${h2}`}>A local engineer, not a call centre</h2>
               {eng.branding.about && <p className="mt-4 max-w-prose">{eng.branding.about}</p>}
+              {demo && (
+                <div className="mt-8 grid aspect-[4/3] place-items-center rounded-lg border-2 border-dashed border-line bg-paper text-center text-muted">
+                  <div><Camera className="mx-auto size-8" aria-hidden="true" /><p className="mt-2 text-[15px]">Photo of {first} and the van goes here<br /><span className="text-[13px]">(only shown in the demo)</span></p></div>
+                </div>
+              )}
             </div>
             <div className="self-start rounded-lg border border-line bg-paper p-7">
               <h2 id="areas-h" className="font-display text-[28px] leading-[34px] font-extrabold tracking-[-0.02em] text-ink">Areas covered</h2>
               <p className="mt-2 text-muted">Based in {areas[0]}, covering:</p>
-              <ul className="mt-5 flex flex-wrap gap-2">
+              <ul aria-label="Areas covered" className="mt-5 flex flex-wrap gap-2">
                 {areas.map((a, i) => (
-                  <li key={a} className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-2 text-[15px] font-semibold ${i === 0 ? 'border-ink bg-ink text-cream' : 'border-line bg-cream text-ink'}`}>
-                    <MapPin className="size-4" aria-hidden="true" />{a}
+                  <li key={a} className={`inline-flex items-center gap-1.5 text-[15px] font-semibold text-ink ${i === 0 ? 'border-b-2 border-primary pb-0.5' : ''}`}>
+                    <MapPin className="size-4 text-primary" aria-hidden="true" />{a}{i === 0 && <span className="font-normal text-muted"> · Based here</span>}
                   </li>
                 ))}
               </ul>
