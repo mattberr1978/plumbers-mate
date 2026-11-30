@@ -9,7 +9,7 @@ import { isFeatureOn } from '@/server/features';
 import { getEnquiry } from '@/server/enquiries';
 import { activeBooking, bookingText } from '@/server/bookings';
 import { requireEngineer } from '@/server/session';
-import { FlagBadges, TravelPill, whenLabel } from '@/components/inbox/bits';
+import { FlagBadges, PIPE_BG, pipeTone, travelText, whenLabel } from '@/components/inbox/bits';
 import { cancelBookingAction, declineAction, doneAction, outcomeAction, reopenAction, snoozeAction } from '../actions';
 import { gasAppText } from '@/server/gasapp';
 import CallBackButton from './call-back-button';
@@ -41,108 +41,106 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
   const booking = bookItOn ? await activeBooking(db, eng.id, e.id) : null;
   const closed = e.status === 'done' || e.status === 'declined';
 
-  return (
-    <main className="mx-auto min-h-dvh max-w-lg bg-slate-50 pb-8">
-      <header className="sticky top-0 z-10 flex items-center gap-3 bg-slate-900 px-4 py-3 text-white">
-        <Link href="/inbox" className="text-2xl" aria-label="Back to inbox">←</Link>
-        <h1 className="truncate text-lg font-bold">{e.jobType ? JOB_LABELS[e.jobType] : 'Enquiry'}</h1>
-      </header>
+  const band = travelBand(e.travelMinutes, eng.settings);
+  const away = travelText(band, e.travelMinutes);
+  const tone = pipeTone(e.flags, e.urgency);
+  const who = e.customerName ?? (e.phoneKind === 'withheld' ? 'Withheld number' : 'No name given');
+  const place = [e.address, e.postcode ?? 'Postcode not given'].filter(Boolean).join(', ') + (e.areaName && !e.address ? ` ${e.areaName}` : '');
+  const showBook = bookItOn && !booking && !closed;
 
-      <section className="space-y-1 bg-white p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xl font-semibold">{e.customerName ?? (e.phoneKind === 'withheld' ? 'Withheld number' : 'No name given')}</p>
-            <p className="text-slate-700">{e.postcode ?? 'Postcode not given'}{e.areaName ? ` · ${e.areaName}` : ''}</p>
-            <p className="text-sm text-slate-500">{whenLabel(e.createdAt)} · via {e.source.replace('_', ' ')}</p>
-            {e.customerPhone && <p className="text-sm text-slate-500">{e.customerPhone} ({e.phoneKind})</p>}
-          </div>
-          <TravelPill band={travelBand(e.travelMinutes, eng.settings)} minutes={e.travelMinutes} />
-        </div>
+  return (
+    <main className="mx-auto min-h-dvh max-w-lg pb-[250px]">
+      <header className="bg-van px-[18px] pt-3 pb-3.5 text-white">
+        <Link href="/inbox" className="inline-flex min-h-8 items-center text-[15px] text-van-mute" aria-label="Back to inbox">‹ Inbox</Link>
+      </header>
+      <div aria-hidden className={`h-2.5 ${tone === 'none' ? 'bg-steel' : PIPE_BG[tone]}`} />
+
+      <section className="px-[18px] pt-[18px]">
+        <p className="text-[15px] font-bold text-dim">{e.jobType ? JOB_LABELS[e.jobType] : 'Enquiry'}</p>
+        <h1 className="mt-0.5 font-cond text-[38px] leading-none font-bold">{who}</h1>
+        <p className="mt-1.5 text-base text-van-2">{place}{away && <span> – {away}</span>}</p>
+
         {booking && (
-          <div className="mt-2 space-y-2 rounded-xl bg-green-50 p-3" data-testid="booking-box">
-            <p className="text-lg font-bold text-green-900">Booked: {bookingText(booking)}</p>
-            <div className="grid grid-cols-2 gap-2">
-              <Link href={`/inbox/${e.id}/book`} className="flex min-h-12 items-center justify-center rounded-xl border bg-white font-semibold">Change</Link>
-              <form action={cancelBookingAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-xl border border-red-300 bg-white font-semibold text-red-700">Cancel</button></form>
+          <div className="mt-4 rounded-[16px] border-2 border-go bg-white p-3.5" data-testid="booking-box">
+            <p className="font-cond text-[24px] leading-tight font-bold text-go">Booked: {bookingText(booking)}</p>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <Link href={`/inbox/${e.id}/book`} className="flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel font-bold">Change</Link>
+              <form action={cancelBookingAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold text-alarm">Cancel</button></form>
             </div>
           </div>
         )}
-        {closed && <p className="mt-2 rounded bg-slate-100 p-2 text-sm">{e.status === 'done' ? 'Done' : 'Not for me'}{e.outcome === 'won' ? ' – got the job' : e.outcome === 'lost' ? ' – didn’t get it' : ''}</p>}
-      </section>
+        {closed && <p className="mt-4 rounded-[12px] bg-white px-3.5 py-2.5 font-bold">{e.status === 'done' ? 'Done' : 'Not for me'}{e.outcome === 'won' ? ' – got the job' : e.outcome === 'lost' ? ' – didn’t get it' : ''}</p>}
 
-      <section className="space-y-3 p-4">
-        {(e.summary || flags.length > 0 || conversion || e.address || e.boilerMake) && (
-          <div className="space-y-2 rounded-xl border-l-4 border-slate-900 bg-white p-3">
-            <h2 className="text-sm font-semibold text-slate-500">What’s wrong</h2>
-            {e.summary && <p className="text-lg font-semibold leading-snug">{e.summary}</p>}
-            <FlagBadges flags={flags} />
-            {conversion && <p className="rounded bg-orange-50 p-2 text-sm font-semibold text-orange-900">{conversion}</p>}
-            {e.flags.includes('gas_smell') && <p className="rounded bg-red-50 p-2 text-sm font-semibold text-red-800">They mentioned a gas smell – check they’ve rung 0800 111 999.</p>}
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
-              {e.address && <><dt className="text-slate-500">Address</dt><dd>{e.address}{e.postcode ? `, ${e.postcode}` : ''}</dd></>}
-              {e.boilerMake && <><dt className="text-slate-500">Boiler</dt><dd>{e.boilerMake}</dd></>}
-            </dl>
-          </div>
-        )}
+        {e.summary && <p className="mt-4 text-[22px] leading-[1.3] font-bold">{e.summary}</p>}
+        {flags.length > 0 && <div className="mt-2.5"><FlagBadges flags={flags} large /></div>}
+        {e.flags.includes('gas_smell') && <p className="mt-3 rounded-[12px] bg-alarm-soft px-3.5 py-2.5 font-bold text-alarm">They mentioned a gas smell – check they’ve rung 0800 111 999.</p>}
+        {conversion && <p className="mt-3 border-l-4 border-ochre py-1 pl-3 text-[15.5px] text-ochre-ink">{conversion}</p>}
+
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[15.5px]">
+          <dt className="text-dim">Got in touch</dt><dd>{whenLabel(e.createdAt)}, via {e.source.replace('_', ' ')}</dd>
+          {e.customerPhone && <><dt className="text-dim">Phone</dt><dd>{e.customerPhone} <span className="text-dim">({e.phoneKind})</span></dd></>}
+          {e.boilerMake && <><dt className="text-dim">Boiler</dt><dd>{e.boilerMake}</dd></>}
+        </dl>
+
         {e.recordingKey && (simulatedRecording !== null ? (
-          <div className="rounded-xl bg-white p-3 text-sm"><b>🎙 Voicemail (simulated):</b> {simulatedRecording}</div>
+          <div className="mt-4 rounded-[12px] bg-white px-3.5 py-3 text-[15px]"><b className="mb-1 block text-sm text-dim">Voicemail (simulated)</b>{simulatedRecording}</div>
         ) : (
-          <audio controls src={`/api/files/${e.recordingKey}`} className="w-full" />
+          <audio controls src={`/api/files/${e.recordingKey}`} className="mt-4 w-full" />
         ))}
         {e.transcript && (
-          <div className="rounded-xl bg-white p-3">
-            <h2 className="text-sm font-semibold text-slate-500">What they said</h2>
-            <p className="whitespace-pre-wrap">{e.transcript}</p>
+          <div className="mt-4 rounded-[12px] bg-white px-3.5 py-3">
+            <h2 className="mb-1 text-sm font-bold text-dim">What they said</h2>
+            <p className="whitespace-pre-wrap text-[15px] leading-[1.45] text-van-2">{e.transcript}</p>
           </div>
         )}
         {answers && (
-          <div className="rounded-xl bg-white p-3">
-            <h2 className="text-sm font-semibold text-slate-500">Boiler details</h2>
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+          <div className="mt-4 rounded-[12px] bg-white px-3.5 py-3">
+            <h2 className="mb-1 text-sm font-bold text-dim">Boiler details</h2>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[15px]">
               {Object.entries(answers).map(([k, v]) => (
-                <div key={k} className="contents"><dt className="text-slate-500">{ANSWER_LABELS[k] ?? k}</dt><dd>{String(v).replace(/_/g, ' ')}</dd></div>
+                <div key={k} className="contents"><dt className="text-dim">{ANSWER_LABELS[k] ?? k}</dt><dd>{String(v).replace(/_/g, ' ')}</dd></div>
               ))}
             </dl>
           </div>
         )}
         {e.photoKeys.length > 0 && (
-          <div className="grid grid-cols-3 gap-2">
+          <div className="mt-4 grid grid-cols-3 gap-2">
             {e.photoKeys.map((k) => (
-              <a key={k} href={`/api/files/${k}`} target="_blank"><img src={`/api/files/${k}`} alt="Customer photo" className="aspect-square w-full rounded-lg object-cover" /></a>
+              <a key={k} href={`/api/files/${k}`} target="_blank"><img src={`/api/files/${k}`} alt="Customer photo" className="aspect-square w-full rounded-[10px] object-cover" /></a>
             ))}
+          </div>
+        )}
+        {isFeatureOn(eng, 'copyToGasApp') && (
+          <div className="mt-4"><CopyToGasApp text={gasAppText({ ...e, booked: booking ? bookingText(booking) : null })} /></div>
+        )}
+        {closed && e.status === 'done' && !e.outcome && (
+          <div className="mt-4 rounded-[12px] bg-white px-3.5 py-3">
+            <p className="font-bold">Did you get the job? <span className="font-normal text-dim">(optional)</span></p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <form action={outcomeAction.bind(null, e.id, 'won')}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">Yes</button></form>
+              <form action={outcomeAction.bind(null, e.id, 'lost')}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">No</button></form>
+            </div>
           </div>
         )}
       </section>
 
-      <section className="space-y-3 px-4">
-        <CallBackButton id={e.id} disabled={!e.customerPhone} who={e.customerName ?? e.customerPhone ?? 'them'} />
-        {bookItOn && !booking && !closed && (
-          <Link href={`/inbox/${e.id}/book`} className="flex min-h-14 w-full items-center justify-center rounded-xl bg-orange-500 text-lg font-bold text-white">Book it</Link>
-        )}
-        {isFeatureOn(eng, 'copyToGasApp') && (
-          <CopyToGasApp text={gasAppText({ ...e, booked: booking ? bookingText(booking) : null })} />
-        )}
-        {closed ? (
-          <div className="space-y-2 rounded-xl bg-white p-3">
-            {e.status === 'done' && !e.outcome && (
-              <>
-                <p className="font-semibold">Did you get the job? <span className="font-normal text-slate-500">(optional)</span></p>
-                <div className="grid grid-cols-2 gap-2">
-                  <form action={outcomeAction.bind(null, e.id, 'won')}><button className="min-h-12 w-full rounded-xl border bg-white font-semibold">Yes</button></form>
-                  <form action={outcomeAction.bind(null, e.id, 'lost')}><button className="min-h-12 w-full rounded-xl border bg-white font-semibold">No</button></form>
-                </div>
-              </>
-            )}
-            <form action={reopenAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-xl border bg-white">Put back in my list</button></form>
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-2">
-            <form action={doneAction.bind(null, e.id)}><button className="min-h-14 w-full rounded-xl bg-slate-900 font-semibold text-white">Done</button></form>
-            <form action={snoozeAction.bind(null, e.id)}><button className="min-h-14 w-full rounded-xl border bg-white font-semibold">Later</button></form>
-            <form action={declineAction.bind(null, e.id)}><button className="min-h-14 w-full rounded-xl border border-red-300 bg-white font-semibold text-red-700">Not for me</button></form>
-          </div>
-        )}
-      </section>
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-steel bg-white" data-testid="action-dock">
+        <div className="mx-auto max-w-lg space-y-2.5 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),18px)]">
+          <CallBackButton id={e.id} disabled={!e.customerPhone} who={e.customerName ?? e.customerPhone ?? 'them'} />
+          {showBook && (
+            <Link href={`/inbox/${e.id}/book`} className="flex h-[58px] w-full items-center justify-center rounded-[14px] bg-van text-[19px] font-bold text-white">Book it</Link>
+          )}
+          {closed ? (
+            <form action={reopenAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">Put back in my list</button></form>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              <form action={doneAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel text-base font-bold">Done</button></form>
+              <form action={snoozeAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel text-base font-bold">Later</button></form>
+              <form action={declineAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel text-base font-bold">Not for me</button></form>
+            </div>
+          )}
+        </div>
+      </div>
     </main>
   );
 }

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { toZonedTime } from 'date-fns-tz';
 import { PRESETS, currentPreset } from '@/domain/availability';
 import { hoursFormFrom } from '@/server/settings';
@@ -6,6 +5,8 @@ import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AwayFormView, HoursFormView } from './form';
 import { presetAction } from './actions';
+import StatusBar from '@/components/inbox/status-bar';
+import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Hours' };
@@ -26,30 +27,37 @@ export default async function SettingsPage() {
   const eng = await requireEngineer();
   const preset = currentPreset(eng.settings);
   return (
-    <main className="mx-auto min-h-dvh max-w-lg bg-slate-50 pb-10">
-      <header className="sticky top-0 z-10 flex items-center gap-3 bg-slate-900 px-4 py-3 text-white">
-        <Link href="/inbox" className="text-2xl" aria-label="Back to inbox">←</Link>
-        <h1 className="text-lg font-bold">Hours</h1>
-      </header>
-      <div className="space-y-6 p-4">
-        <section className="space-y-2">
-          <h2 className="text-lg font-bold">When should calls ring you?</h2>
-          <p className="text-sm text-slate-600">Any other time, the answerphone takes a message and texts them when you’ll call back.</p>
-          {PRESETS.map((p) => (
-            <form key={p.id} action={presetAction.bind(null, p.id)}>
-              <button className={`flex min-h-14 w-full items-center justify-between rounded-xl border-2 px-4 text-left font-semibold ${preset === p.id ? 'border-slate-900 bg-white' : 'border-transparent bg-white'}`}>
-                {p.label}
-                {preset === p.id && <span aria-label="selected">✓</span>}
-              </button>
-            </form>
-          ))}
-          <details className="rounded-xl bg-white" open={!preset}>
-            <summary className="flex min-h-14 cursor-pointer items-center px-4 font-semibold">{preset ? 'Custom…' : 'Custom ✓'}</summary>
-            <div className="border-t p-3"><HoursFormView initial={hoursFormFrom(eng.settings)} showBigJob={isFeatureOn(eng, 'bigJobAlert')} showReview={isFeatureOn(eng, 'reviewRequest')} /></div>
-          </details>
+    <main className="mx-auto min-h-dvh max-w-lg pb-28">
+      <AppHeader title="Hours" sub="When your phone rings, and when the answerphone takes over" />
+      <div className="px-[18px] pt-4">
+        <StatusBar eng={eng} now={new Date()} variant="card" />
+        <section>
+          <h2 className="mt-[22px] mb-1 font-cond text-[22px] font-semibold">When should calls ring you?</h2>
+          <p className="mb-2.5 text-[15px] text-dim">Any other time, the answerphone takes a message and texts them when you’ll call back.</p>
+          <div className="space-y-2">
+            {PRESETS.map((p) => {
+              const on = preset === p.id;
+              return (
+                <form key={p.id} action={presetAction.bind(null, p.id)}>
+                  <button aria-pressed={on} className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[12px] border-2 bg-white px-4 py-3 text-left text-[17px] font-bold ${on ? 'border-van' : 'border-transparent'}`}>
+                    {p.label}
+                    <span aria-hidden className={`flex size-[26px] shrink-0 items-center justify-center rounded-full border-2 text-sm ${on ? 'border-van bg-van text-white' : 'border-steel text-transparent'}`}>{on ? '✓' : ''}</span>
+                  </button>
+                </form>
+              );
+            })}
+            <details className="rounded-[12px] bg-white" open={!preset}>
+              <summary className={`flex min-h-[60px] cursor-pointer items-center justify-between rounded-[12px] border-2 px-4 text-[17px] font-bold ${preset ? 'border-transparent' : 'border-van'}`}>
+                <span>My own hours<span className="block text-[14.5px] font-normal text-dim">Pick days and times</span></span>
+                {!preset && <span className="flex size-[26px] items-center justify-center rounded-full bg-van text-sm text-white">✓</span>}
+              </summary>
+              <div className="border-t border-steel p-3"><HoursFormView initial={hoursFormFrom(eng.settings)} showBigJob={isFeatureOn(eng, 'bigJobAlert')} showReview={isFeatureOn(eng, 'reviewRequest')} /></div>
+            </details>
+          </div>
         </section>
-        <AwayFormView current={eng.settings.away?.until ?? null} options={backOnOptions()} />
+        <div className="mt-[22px]"><AwayFormView current={eng.settings.away?.until ?? null} options={backOnOptions()} /></div>
       </div>
+      <AppTabs eng={eng} active="hours" />
     </main>
   );
 }
