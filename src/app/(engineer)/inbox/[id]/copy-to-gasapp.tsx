@@ -1,0 +1,42 @@
+'use client';
+
+import { useRef, useState } from 'react';
+
+/** Copies the customer's details for pasting into GasApp. Falls back to a text box to long-press-copy. */
+export default function CopyToGasApp({ text }: { text: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const box = useRef<HTMLTextAreaElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  async function copy() {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      ok = false;
+    }
+    if (ok) {
+      setState('copied');
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setState('idle'), 3000);
+    } else {
+      setState('manual');
+      setTimeout(() => { box.current?.focus(); box.current?.select(); }, 0);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <button type="button" onClick={copy} aria-live="polite" className="min-h-14 w-full rounded-xl border-2 border-slate-900 bg-white px-4 text-lg font-bold text-slate-900">
+        {state === 'copied' ? '✓ Copied – paste into GasApp' : 'Copy to GasApp'}
+      </button>
+      {state === 'manual' && (
+        <div>
+          <p className="text-sm text-slate-700">Couldn’t copy automatically. Press and hold the text below, choose Copy, then paste into GasApp.</p>
+          <textarea ref={box} readOnly value={text} rows={Math.min(10, text.split('\n').length + 1)} className="mt-1 w-full rounded-xl border bg-white p-2 text-base" />
+        </div>
+      )}
+    </div>
+  );
+}
