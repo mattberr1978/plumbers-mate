@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { bookings, enquiries, type Booking, type Engineer } from '@/db/schema';
-import { BOOKING_SLOTS, bookingDays, bookingWhen, dayLabel, bookingWindow, slotWord, type BookingSlot } from '@/domain/booking';
+import { BOOKING_SLOTS, isBookableDate, bookingWhen, dayLabel, bookingWindow, slotWord, type BookingSlot } from '@/domain/booking';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { isFeatureOn } from './features';
@@ -29,7 +29,7 @@ function mustBeOn(eng: Engineer) {
 
 function check(input: BookingInput, now: Date) {
   if (!BOOKING_SLOTS.includes(input.slot)) throw new Error('Pick a time of day');
-  if (!bookingDays(now).some((d) => d.value === input.date)) throw new Error('Pick a day in the next 14 days');
+  if (!isBookableDate(now, input.date)) throw new Error('Pick a day from today to six months ahead');
 }
 
 /** Book (or move) a job. One live booking per enquiry; the customer gets a confirmation text. */

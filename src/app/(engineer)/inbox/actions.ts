@@ -68,7 +68,8 @@ export async function bookAction(id: string, form: FormData) {
   const eng = await requireEngineer();
   const db = await getDb();
   const slot = String(form.get('slot') ?? '') as BookingSlot;
-  const date = String(form.get('date') ?? '');
+  // A date typed in "Later date" wins over the quick-pick tiles.
+  const date = String(form.get('laterDate') || form.get('date') || '');
   const time = String(form.get('time') ?? '');
   try {
     await bookEnquiry(db, getProviders(db), eng, id, { date, slot, time: time || null }, systemClock);
