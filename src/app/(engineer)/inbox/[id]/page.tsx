@@ -11,7 +11,9 @@ import { activeBooking, bookingText } from '@/server/bookings';
 import { requireEngineer } from '@/server/session';
 import { FlagBadges, TravelPill, whenLabel } from '@/components/inbox/bits';
 import { cancelBookingAction, declineAction, doneAction, outcomeAction, reopenAction, snoozeAction } from '../actions';
+import { gasAppText } from '@/server/gasapp';
 import CallBackButton from './call-back-button';
+import CopyToGasApp from './copy-to-gasapp';
 
 export const dynamic = 'force-dynamic';
 
@@ -116,6 +118,9 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
         <CallBackButton id={e.id} disabled={!e.customerPhone} who={e.customerName ?? e.customerPhone ?? 'them'} />
         {bookItOn && !booking && !closed && (
           <Link href={`/inbox/${e.id}/book`} className="flex min-h-14 w-full items-center justify-center rounded-xl bg-orange-500 text-lg font-bold text-white">Book it</Link>
+        )}
+        {isFeatureOn(eng, 'copyToGasApp') && (
+          <CopyToGasApp text={gasAppText({ ...e, booked: booking ? bookingText(booking) : null })} />
         )}
         {closed ? (
           <div className="space-y-2 rounded-xl bg-white p-3">
