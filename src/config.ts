@@ -8,6 +8,8 @@ const schema = z.object({
   APP_URL: z.string().optional(),
   DATA_DIR: z.string().default('.data'),
   CRON_SECRET: z.string().default('dev-cron-secret'),
+  /** Checks webhooks really come from Twilio. Set in Render's settings only – never in code. */
+  TWILIO_AUTH_TOKEN: z.string().optional(),
 });
 
 export type Config = Omit<z.infer<typeof schema>, 'APP_URL'> & { APP_URL: string };
@@ -19,7 +21,8 @@ export function config(): Config {
   // Render sets RENDER_EXTERNAL_URL automatically, so links work there even if APP_URL isn't set.
   const c: Config = { ...parsed, APP_URL: parsed.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000' };
   if (process.env.NODE_ENV === 'production') {
-    const weak = (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).filter((k) => !process.env[k] || c[k] === DEFAULTS[k]);
+    const weak: string[] = (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).filter((k) => !process.env[k] || c[k] === DEFAULTS[k]);
+    if (c.PROVIDERS !== 'fake' && !c.TWILIO_AUTH_TOKEN) weak.push('TWILIO_AUTH_TOKEN');
     if (weak.length) throw new Error(`Set real values for ${weak.join(', ')} before running in production`);
   }
   return c;

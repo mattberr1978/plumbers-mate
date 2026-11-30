@@ -11,7 +11,7 @@ The builder, reviewer and planner run as GitHub workflows (`.github/workflows/cl
 
 ## Never
 - Never push to `main`, merge a pull request, or deploy. Every change goes through a PR that Matt approves.
-- Never read, write, print or commit secrets (`.env*`, API keys, tokens, Render settings).
+- Never read, write, print or commit secret *values* (`.env`, `.env.local`, API keys, tokens, Render settings). Writing code that reads a secret by name through `src/config.ts` (e.g. `TWILIO_AUTH_TOKEN`), and listing that name with an empty value in `.env.example`, is fine – that's how secrets are meant to be used. If a job needs a secret value set, say so in the PR for Matt to add in Render.
 - Never use real customer data. Demo data only (Ofcom drama-range numbers, fictional names).
 - Never contact Gary, customers or anyone outside this repo, and never sign up for or pay for anything.
 - Never weaken a test or the CI checks to make something pass.
