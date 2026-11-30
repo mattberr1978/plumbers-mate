@@ -7,6 +7,7 @@ import { FlagBadges, TravelPill, URGENCY_BORDER, whenLabel } from '@/components/
 import { logoutAction } from '../login/actions';
 import StatusBar from '@/components/inbox/status-bar';
 import { isFeatureOn } from '@/server/features';
+import { InboxTabs } from '@/components/inbox/tabs';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,7 @@ export default async function InboxPage() {
           <form action={logoutAction}><button className="text-sm text-slate-300 underline">Log out</button></form>
         </div>
       </header>
+      {isFeatureOn(eng, 'bookIt') && <InboxTabs active="inbox" />}
       <StatusBar eng={eng} now={new Date()} />
       {rows.length === 0 ? (
         <p className="p-8 text-center text-slate-500">All caught up. New enquiries will appear here.</p>
