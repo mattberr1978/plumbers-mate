@@ -87,6 +87,55 @@ Theme: **never miss a big job – win the work – and do the paperwork in the s
 **Tests:** finder fills the parts; manual entry works with no provider; same-address copies; cache hit doesn't call the provider; daily limit; fake provider only returns fictional data.
 **Touches:** new `src/components/address-field.tsx`, `src/providers/` (addresses), customer/property/certificate/invoice/business forms, migration for structured address parts.
 
+> **Gary's answers (1 Dec 2026)** – O2; fair price £25/month; service, landlord certificate and breakdown about 1 hour each, install 4–6 hours; uses the WhatsApp Business app; an accountant does his accounts; paid by bank transfer; **no set prices – depends on travel**; not VAT registered; **don't send Google review texts**; starts from home in Lee; diary is "in my head"; gives both a slot and an exact time; **big job first** (before an elderly customer with no heating); big job = **new boiler installation**. Idea: auto-reply asking for **a photo of the boiler, the data badge if visible, and the pipework below the boiler**. The G and C8 jobs below put these in; walkthrough findings from 1 Dec are in C8 and A2.
+
+### G2 · Inbox order and "big job" as Gary wants it
+**Flag:** `bigJobAlert` (existing)
+**Done when:**
+- Inbox order becomes: **gas smell → big job → vulnerable / no heat → the rest** (newest first within each). Gas smell always stays top.
+- Vulnerable and no-heat enquiries keep their blue tag, their "Vulnerable" chip and the **instant urgent text** to Gary exactly as now – only their place in the list changes.
+- "Big job" = **new boiler installation**: new/replacement boiler, boiler quote, back-boiler or regular-to-combi conversion. **Remove** "landlord with several properties" from the big-job patterns (it becomes an ordinary enquiry; C7 still handles multi-property visits). Reader eval and A1 tests updated to match; eval thresholds unchanged.
+**Touches:** `src/domain/bigjob.ts`, `src/server/inbox.ts`, tests, `data/demo-enquiries.json` expectations.
+
+### G3 · Job lengths and an all-day slot for installs
+**Flag:** `bookIt` (existing)
+**Done when:** default lengths: service / landlord certificate **60 min**, breakdown (no heat) **60 min**, plumbing 60, other 60, **install 5 hours (shown as "about 4–6 hours")**. Book it offers **All day (8–5)** as a slot, pre-selected for installs; the customer text says "all day". Jobs tab shows "All day". Tests for each default.
+**Touches:** `src/domain/booking.ts`, book page, templates, tests.
+
+### G4 · Ask for boiler photos in the first reply
+**Flag:** `boilerPhotos`
+**What Gary gets:** before he rings back he can see the boiler, its data badge and the pipework underneath – so he knows the make/model and what he's dealing with.
+**Done when:**
+- For boiler jobs (no heat, service/certificate, install, and "other" that mentions a boiler) the first text to the customer includes the photo link: "Could you send a photo of your boiler, the data badge (the sticker with the model) if you can see it, and the pipes underneath? {link}". One combined text, as now.
+- The photo page asks for those **three photos** with a picture-hint for each (boiler front · data badge · pipework below), each optional, max 6 photos; the boiler-quote questions only show for installs.
+- Photos show on the enquiry labelled (Boiler / Data badge / Pipework). Works for calls, texts and the website form.
+- Later (not this job): read the make and model from the data-badge photo.
+**Touches:** `src/server/enquiries.ts` (acknowledge), install/photo page, enquiry page, templates, tests, UAT journey.
+
+### C8 · Customers that fit the trade (walkthrough fixes)
+**Flag:** `paperwork` (existing)
+**Needs:** R2, R3 merged
+**Done when:**
+- **"Who are they?"** when adding a customer: Homeowner · Landlord · Letting agent · Contractor (big buttons). Homeowner: their address **is** the property – "Same as their address" on by default, no separate property step. Landlord: prompt "Add their first property". Agent: also "Landlord's name" (printed on records). Contractor: bills go to them, jobs are at other addresses (e.g. T Brown → tenant's flat).
+- **Customer page:** main buttons **New gas safety record** and **New invoice**; "+ Add property" is a link that opens the form; each property shows tenant name and next record due.
+- **Start a record or invoice with "Who's it for?"** – search existing customers/properties or "New landlord / New customer", which saves them as a customer + property in the same step (no free-typed landlord that's never saved). Records list no longer opens a blank record.
+- **Tenant on the record:** "Who's living there?" (name, mobile) on the landlord step, pre-filled from the property; when sending, "Text the tenant a copy too" (tenants must have a copy within 28 days).
+- **Phone numbers** shown as 07700 900321 and tap-to-call everywhere; "Billing address" renamed "Address for the bill".
+- **Enquiry page:** "Save as customer" is hidden behind the action dock – move it into the page above the dock (bug).
+- **Appliance form:** tap-to-pick lists (makes: Worcester Bosch, Vaillant, Ideal, Baxi, Viessmann, Glow-worm, Potterton, Alpha; types: Combi / System / Regular boiler, Hob, Cooker, Fire, Water heater; flue: Room sealed fan flue, Open flue, Flueless, Balanced flue) with free text still allowed; **Copy appliance**; if **Inspected = No**, skip the remaining checks. Date of check has **Today** / **Yesterday** buttons.
+- **Turn into invoice** on a sent record (customer, property and a certificate line pre-filled – no price, Gary types it).
+**Touches:** customers pages/server, certificates pages, invoices new page, enquiry page, tests, UAT journeys.
+
+### I4 · Prices that depend on travel
+**Flag:** `invoices` (existing)
+**Done when:** quick-add items have **no fixed price** – the price box is empty and focused, showing "last time: £X" for that item (and that customer) as a hint only; Gary can still set a usual price if he wants. Bank transfer only (no card links). Tests.
+**Touches:** `src/domain/invoices.ts`, invoice pages.
+
+### X1 · Accountant export
+**Flag:** `invoices` (existing)
+**Done when:** Money page → **Send to my accountant**: pick a month or a tax year (6 Apr–5 Apr) → CSV of invoices (number, date, customer, job address, total, paid date, status) + a one-page PDF summary (invoiced, paid, unpaid); download or email to the accountant's address saved in Business details. Monthly totals on the Money page (like GasApp).
+**Touches:** invoices server/pages, Business details.
+
 ### P1 · Business details and documents
 **Flag:** `paperwork`
 **What Gary gets:** one place for the details that go on every certificate and invoice, and a tidy PDF of each document he can text or email.
@@ -272,7 +321,7 @@ Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must
 - **Accountant export and monthly totals** – GasApp shows invoice totals per month (paid / unpaid), a CIS customer summary, invoices by customer and "Export to CSV". Small; after I1 – worth doing with the CIS answer.
 - **Other certificate types** – Benchmark/commissioning, installation/completion certificates, non-domestic: only if Gary does them (ask which GasApp forms he actually uses).
 - **Trade packs** – move gas-specific job types, flags and badges into per-trade settings. Waits until the name and second trade are decided.
-- **Real phone provider go-live** – Twilio number + call divert vs WhatsApp; needs Gary's answers (mobile network, happy to divert?). H1 can be built now.
+- **Real phone provider go-live** – Twilio number + call divert vs WhatsApp. Gary is on **O2** and uses the **WhatsApp Business app** (so the WhatsApp route must not take his number off the app – check Meta's app + API 'coexistence' before choosing). Still to confirm: happy to divert? H1 can be built now.
 - **Scrap log** (`scrapLog`) – record scrap weight and amount paid against a job; could later show on the invoice as a credit. Low priority.
 - **Stock (Phase 3)** – van stock list, parts used on jobs, reorder suggestions. Later – check first what GasApp covers.
 
@@ -286,6 +335,6 @@ Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must
 - Phase 1 enquiry capture, working hours, voicemail reader, simplification quick wins, demo week of 30 example enquiries, one-engineer demo, CI checks, feature flags, agents in GitHub.
 - **Big job alert** (`bigJobAlert`) – PR #5.
 - **A1** Safety-first inbox order – PR #10.
-- **B1** Google review request (`reviewRequest`) – PR #9. Go-live needs a daily cron calling `/api/cron/reviews` (see S7).
+- **B1** Google review request (`reviewRequest`) – PR #9. **Gary doesn't want review texts (1 Dec)** – leave `reviewRequest` off for him; keep for other engineers.
 - **C1** Book it (`bookIt`) – PR #8.
 - Questions & ideas page for Gary (`feedback`) – PR #7.
