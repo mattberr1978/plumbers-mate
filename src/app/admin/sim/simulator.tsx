@@ -354,6 +354,11 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
                 <div className="text-xs text-slate-500">💬 SMS {time} · from {p.from} → <b>{p.to}</b></div>
                 <div className="whitespace-pre-wrap break-words">{p.body}</div>
               </li>
+            ) : row.kind === 'email' ? (
+              <li key={row.id} className="rounded-lg bg-slate-50 p-3 text-sm">
+                <div className="text-xs text-slate-500">✉️ Email {time} → <b>{p.to}</b> · {p.subject}</div>
+                <div className="whitespace-pre-wrap break-words">{p.body}</div>
+              </li>
             ) : (
               <li key={row.id} className="rounded-lg bg-purple-50 p-3 text-sm">
                 <div className="text-xs text-slate-500">📞 Call-back {time}</div>

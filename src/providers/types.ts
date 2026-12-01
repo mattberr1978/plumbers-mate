@@ -1,6 +1,9 @@
 export interface SmsMessage { from: string; to: string; body: string }
 export interface Messenger { send(msg: SmsMessage): Promise<{ sid: string }> }
 
+export interface EmailMessage { to: string; subject: string; body: string }
+export interface Emailer { send(msg: EmailMessage): Promise<{ id: string }> }
+
 export interface BridgeRequest { engineerMobile: string; customer: string; callerId: string; enquiryId: string }
 export interface Telephony { startBridgedCall(p: BridgeRequest): Promise<{ callSid: string }> }
 
@@ -34,6 +37,7 @@ export interface Reader { name: 'rules' | 'claude'; read(text: string, ctx?: Rea
 
 export interface Providers {
   messenger: Messenger;
+  email: Emailer;
   telephony: Telephony;
   transcriber: Transcriber;
   travel: TravelTime;

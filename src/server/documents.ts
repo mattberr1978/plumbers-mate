@@ -1,0 +1,155 @@
+import { randomBytes } from 'node:crypto';
+import { and, desc, eq, like } from 'drizzle-orm';
+import type { Db } from '@/db/client';
+import { withTenant } from '@/db/client';
+import { businessDetails, documents, engineers, type Document, type Engineer } from '@/db/schema';
+import { config } from '@/config';
+import { DEFAULT_BUSINESS } from '@/domain/business';
+import { DOCUMENT_TYPES, KEEP_YEARS, documentNumber, highestNumber, type DocumentType } from '@/domain/documents';
+import type { Clock } from '@/domain/time';
+import type { Providers } from '@/providers';
+import { renderDocumentPdf, type PdfDocument } from '@/lib/pdf/template';
+import { isFeatureOn } from './features';
+import { isOptedOut, recordOutbound } from './enquiries';
+import { getBusinessDetails } from './business';
+
+export class DocumentError extends Error {}
+
+export interface NewDocument {
+  type: DocumentType;
+  customerName: string;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
+  propertyAddress?: string | null;
+  content?: Record<string, unknown>;
+}
+
+function mustBeOn(eng: Engineer) {
+  if (!isFeatureOn(eng, 'paperwork')) throw new DocumentError('Documents are switched off');
+}
+
+/** Create a document with the next number in its sequence (GSR-0001, INV-0001, …). Starts as a draft. */
+export async function createDocument(db: Db, eng: Engineer, input: NewDocument, clock: Clock): Promise<Document> {
+  mustBeOn(eng);
+  const def = DOCUMENT_TYPES[input.type];
+  if (!def) throw new DocumentError('Unknown document type');
+  if (!input.customerName.trim()) throw new DocumentError('Add the customer’s name');
+  const now = clock.now();
+  const keepUntil = new Date(now);
+  keepUntil.setFullYear(keepUntil.getFullYear() + KEEP_YEARS);
+  return withTenant(db, eng.id, async (tx) => {
+    const used = await tx.select({ n: documents.number }).from(documents).where(and(eq(documents.type, input.type), like(documents.number, `${def.prefix}-%`)));
+    const [row] = await tx.insert(documents).values({
+      engineerId: eng.id,
+      type: input.type,
+      number: documentNumber(def.prefix, highestNumber(used.map((u) => u.n)) + 1),
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone ?? null,
+      customerEmail: input.customerEmail?.trim() || null,
+      propertyAddress: input.propertyAddress ?? null,
+      content: input.content ?? {},
+      createdAt: now,
+      keepUntil,
+    }).returning();
+    return row;
+  });
+}
+
+export async function listDocuments(db: Db, engId: string): Promise<Document[]> {
+  return withTenant(db, engId, (tx) => tx.select().from(documents).orderBy(desc(documents.createdAt)));
+}
+
+export async function getDocument(db: Db, engId: string, id: string): Promise<Document | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await withTenant(db, engId, (tx) => tx.select().from(documents).where(eq(documents.id, id)));
+  return row ?? null;
+}
+
+export const shareUrl = (token: string) => `${config().APP_URL}/d/${token}`;
+
+/** Turn a stored document into what the PDF template prints. Content sections come from the certificate/invoice jobs. */
+function toPdfDocument(d: Document): PdfDocument {
+  const c = d.content as { sections?: PdfDocument['sections']; showBank?: boolean };
+  return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: d.customerName, propertyAddress: d.propertyAddress, sections: c.sections, showBank: c.showBank };
+}
+
+export async function documentPdf(db: Db, engId: string, d: Document): Promise<Uint8Array | null> {
+  const biz = await getBusinessDetails(db, engId);
+  if (!biz) return null;
+  return renderDocumentPdf(biz, toPdfDocument(d));
+}
+
+export interface SendResult { ok: boolean; error?: string }
+
+/**
+ * Send the customer a private link to the document, by text or email. The link is created on first send and
+ * stays the same on re-sends. Only the link is sent – never the document contents or bank details.
+ */
+export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: string, via: 'sms' | 'email', clock: Clock): Promise<SendResult> {
+  mustBeOn(eng);
+  const d = await getDocument(db, eng.id, id);
+  if (!d) throw new DocumentError('Document not found');
+  if (d.status === 'void') return { ok: false, error: 'This document has been cancelled' };
+  if (!(await getBusinessDetails(db, eng.id))) return { ok: false, error: 'Fill in your business details first' };
+  if (via === 'sms' && !d.customerPhone) return { ok: false, error: 'No mobile number for this customer' };
+  if (via === 'email' && !d.customerEmail) return { ok: false, error: 'No email address for this customer' };
+  if (via === 'sms' && (await isOptedOut(db, eng.id, d.customerPhone!))) return { ok: false, error: 'This customer has asked not to get texts' };
+
+  const token = d.shareToken ?? randomBytes(24).toString('base64url');
+  const label = DOCUMENT_TYPES[d.type as DocumentType]?.label.toLowerCase() ?? 'document';
+  const url = shareUrl(token);
+  try {
+    if (via === 'sms') {
+      const body = `${eng.businessName}: your ${label} ${d.number} is ready: ${url}`;
+      const { sid } = await p.messenger.send({ from: eng.businessNumber, to: d.customerPhone!, body });
+      await recordOutbound(db, eng, null, 'document', d.customerPhone!, body, sid);
+    } else {
+      await p.email.send({ to: d.customerEmail!, subject: `${eng.businessName}: your ${label} ${d.number}`, body: `Hello ${d.customerName},\n\nYour ${label} ${d.number} is ready. You can see it and save it here:\n${url}\n\n${eng.businessName}` });
+    }
+  } catch (e) {
+    console.error('Sending a document failed:', (e as Error).message);
+    return { ok: false, error: 'It didn’t send. Please try again.' };
+  }
+  await withTenant(db, eng.id, (tx) => tx.update(documents).set({ shareToken: token, status: 'sent', sentAt: clock.now() }).where(eq(documents.id, d.id)));
+  return { ok: true };
+}
+
+/** Stop the private link working. The document stays; sending it again makes a new link. */
+export async function revokeLink(db: Db, eng: Engineer, id: string): Promise<void> {
+  mustBeOn(eng);
+  await withTenant(db, eng.id, (tx) => tx.update(documents).set({ shareToken: null }).where(eq(documents.id, id)));
+}
+
+/** Documents are never deleted, only voided (cancelled). The link stops working. */
+export async function voidDocument(db: Db, eng: Engineer, id: string, clock: Clock): Promise<void> {
+  mustBeOn(eng);
+  await withTenant(db, eng.id, (tx) => tx.update(documents).set({ status: 'void', voidedAt: clock.now(), shareToken: null }).where(eq(documents.id, id)));
+}
+
+export interface PublicDocument { pdf: Uint8Array; number: string; label: string; businessName: string }
+
+/**
+ * The customer's private link. Deliberately bypasses RLS: the long random token is the credential.
+ * A revoked or voided document gives nothing, and the page looks the same as a wrong link.
+ */
+export async function getPublicDocument(db: Db, token: string): Promise<PublicDocument | null> {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+  const [d] = await db.select().from(documents).where(eq(documents.shareToken, token));
+  if (!d || d.status === 'void') return null;
+  const [biz] = await db.select().from(businessDetails).where(eq(businessDetails.engineerId, d.engineerId));
+  const [eng] = await db.select({ businessName: engineers.businessName }).from(engineers).where(eq(engineers.id, d.engineerId));
+  if (!biz || !eng) return null;
+  return { pdf: renderDocumentPdf({ ...DEFAULT_BUSINESS, ...biz.details }, toPdfDocument(d)), number: d.number, label: DOCUMENT_TYPES[d.type as DocumentType]?.label ?? 'Document', businessName: eng.businessName };
+}
+
+/** A harmless example so Gary (and Matt) can see the layout and try sending before real certificates exist. */
+export async function createSampleDocument(db: Db, eng: Engineer, clock: Clock): Promise<Document> {
+  return createDocument(db, eng, {
+    type: 'sample',
+    customerName: 'Sam Example',
+    customerPhone: '+447700900123',
+    customerEmail: 'sam@example.com',
+    propertyAddress: '4 Elm Road, Lee, London SE12 8AA',
+    content: { sections: [{ heading: 'About this page', rows: [['What it is', 'A sample, so you can see how your documents will look.'], ['Your details', 'Your business details are in the header above.']] }] },
+  }, clock);
+}
