@@ -69,6 +69,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  invoices: {
+    label: 'Invoices',
+    description: 'Gary makes an invoice in a few taps from a customer, texts or emails it, marks it paid, and sees what is unpaid and overdue on a Money page. Needs “Business details and documents” on too.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

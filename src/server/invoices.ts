@@ -1,0 +1,147 @@
+import { and, eq } from 'drizzle-orm';
+import type { Db } from '@/db/client';
+import { withTenant } from '@/db/client';
+import { customers, documents, properties, type Document, type Engineer } from '@/db/schema';
+import { DEFAULT_BUSINESS } from '@/domain/business';
+import { DEFAULT_QUICK_ITEMS, dueDate, formatMoney, invoiceTotals, isOverdue, longDate, type InvoiceContent, type InvoiceLine, type QuickItem } from '@/domain/invoices';
+import type { Clock } from '@/domain/time';
+import { createDocument, getDocument, voidDocument } from './documents';
+import { getBusinessDetails } from './business';
+import { isFeatureOn } from './features';
+import { mergeSettings } from './settings';
+
+export class InvoiceError extends Error {}
+
+function mustBeOn(eng: Engineer) {
+  if (!isFeatureOn(eng, 'invoices')) throw new InvoiceError('Invoices are switched off');
+}
+
+export const invoiceContent = (d: Document) => d.content as unknown as InvoiceContent;
+
+/** The quick-add buttons: Gary's own list if he has set one, else the assumed starting list. */
+export async function quickItems(eng: Pick<Engineer, 'settings'>): Promise<QuickItem[]> {
+  return eng.settings.invoice?.quickItems ?? DEFAULT_QUICK_ITEMS;
+}
+
+/** The next invoice number to use is at least startNumber (to carry on from GasApp), else one more than the highest so far. */
+export async function saveInvoiceSettings(db: Db, engId: string, input: { startNumber?: number; quickItems?: QuickItem[] }) {
+  const { findEngineerById } = await import('./enquiries');
+  const eng = await findEngineerById(db, engId);
+  if (!eng) throw new InvoiceError('Engineer not found');
+  const next = { ...eng.settings.invoice };
+  if (input.startNumber !== undefined) {
+    if (!Number.isInteger(input.startNumber) || input.startNumber < 1 || input.startNumber > 999999) throw new InvoiceError('The first invoice number must be a whole number, 1 or more');
+    next.startNumber = input.startNumber;
+  }
+  if (input.quickItems) next.quickItems = input.quickItems.filter((q) => q.description.trim()).map((q) => ({ description: q.description.trim().slice(0, 80), pricePence: Math.max(0, Math.round(q.pricePence)) }));
+  await mergeSettings(db, engId, { invoice: next });
+}
+
+function cleanLines(lines: InvoiceLine[]): InvoiceLine[] {
+  const out = lines
+    .map((l) => ({ description: l.description.trim().slice(0, 120), quantity: Number(l.quantity), unitPence: Math.round(l.unitPence) }))
+    .filter((l) => l.description || l.quantity || l.unitPence);
+  if (out.length === 0) throw new InvoiceError('Add at least one line');
+  for (const l of out) {
+    if (!l.description) throw new InvoiceError('Every line needs a description');
+    if (!(l.quantity > 0) || l.quantity > 10000) throw new InvoiceError(`How many “${l.description}”? It needs a quantity above 0`);
+    if (!(l.unitPence >= 0) || l.unitPence > 100_000_000) throw new InvoiceError(`“${l.description}” needs a price`);
+  }
+  return out;
+}
+
+const qty = (n: number) => String(Math.round(n * 100) / 100);
+
+/** What is stored, and what the PDF prints (sections), for a set of lines. */
+function buildContent(lines: InvoiceLine[], vat: boolean, due: string, link: { customerId?: string | null; propertyId?: string | null }, paidAt?: string): InvoiceContent {
+  const t = invoiceTotals(lines, vat);
+  const totals: [string, string][] = vat
+    ? [['Subtotal', formatMoney(t.netPence)], ['VAT (20%)', formatMoney(t.vatPence)], ['Total', formatMoney(t.totalPence)]]
+    : [['Total', formatMoney(t.totalPence)]];
+  return {
+    lines, vat, ...t, dueDate: due, paidAt, ...link,
+    showBank: !paidAt,
+    sections: [
+      { heading: 'Invoice', rows: [['Pay by', longDate(due)], ...(paidAt ? [['PAID', `Thank you – paid on ${longDate(paidAt)}`] as [string, string]] : [])] },
+      { heading: 'What this is for', rows: lines.map((l) => [l.description + (l.quantity === 1 ? '' : ` (${qty(l.quantity)} × ${formatMoney(l.unitPence)})`), formatMoney(Math.round(l.quantity * l.unitPence))] as [string, string]) },
+      { heading: paidAt ? 'Total paid' : 'Total to pay', rows: totals },
+    ],
+  };
+}
+
+export interface NewInvoice { customerId: string; propertyId?: string | null; lines: InvoiceLine[] }
+
+export async function createInvoice(db: Db, eng: Engineer, input: NewInvoice, clock: Clock): Promise<Document> {
+  mustBeOn(eng);
+  const lines = cleanLines(input.lines);
+  const [c] = await withTenant(db, eng.id, (tx) => tx.select().from(customers).where(eq(customers.id, input.customerId))).catch(() => []);
+  if (!c) throw new InvoiceError('Pick a customer');
+  let property: { id: string; address: string; postcode: string | null } | undefined;
+  if (input.propertyId) {
+    [property] = await withTenant(db, eng.id, (tx) => tx.select().from(properties).where(and(eq(properties.id, input.propertyId!), eq(properties.customerId, c.id))));
+    if (!property) throw new InvoiceError('That property isn’t this customer’s');
+  }
+  const biz = (await getBusinessDetails(db, eng.id)) ?? DEFAULT_BUSINESS;
+  return createDocument(db, eng, {
+    type: 'invoice',
+    customerName: c.name, customerPhone: c.phone, customerEmail: c.email,
+    propertyAddress: property ? [property.address, property.postcode].filter(Boolean).join(', ') : [c.billingAddress, c.billingPostcode].filter(Boolean).join(', ') || null,
+    minNumber: eng.settings.invoice?.startNumber,
+    content: buildContent(lines, biz.vatRegistered, dueDate(clock.now(), biz.paymentTermsDays), { customerId: c.id, propertyId: property?.id ?? null }) as unknown as Record<string, unknown>,
+  }, clock);
+}
+
+async function mustGetInvoice(db: Db, eng: Engineer, id: string): Promise<Document> {
+  const d = await getDocument(db, eng.id, id);
+  if (!d || d.type !== 'invoice') throw new InvoiceError('Invoice not found');
+  return d;
+}
+
+const save = (db: Db, eng: Engineer, id: string, content: InvoiceContent, extra: Partial<typeof documents.$inferInsert> = {}) =>
+  withTenant(db, eng.id, (tx) => tx.update(documents).set({ content: content as unknown as Record<string, unknown>, ...extra }).where(eq(documents.id, id)));
+
+/** Only a draft can be changed. Once it's sent, void it and re-issue. */
+export async function updateInvoiceDraft(db: Db, eng: Engineer, id: string, rawLines: InvoiceLine[]): Promise<void> {
+  mustBeOn(eng);
+  const d = await mustGetInvoice(db, eng, id);
+  if (d.status !== 'draft') throw new InvoiceError('This invoice has been sent, so it can’t be changed. Cancel it and make a new one.');
+  const c = invoiceContent(d);
+  await save(db, eng, id, buildContent(cleanLines(rawLines), c.vat, c.dueDate, { customerId: c.customerId, propertyId: c.propertyId }));
+}
+
+/** Mark paid, with today's date. Works on a draft (paid on the spot) or a sent invoice. */
+export async function markPaid(db: Db, eng: Engineer, id: string, clock: Clock): Promise<void> {
+  mustBeOn(eng);
+  const d = await mustGetInvoice(db, eng, id);
+  if (d.status !== 'draft' && d.status !== 'sent') throw new InvoiceError('This invoice can’t be marked paid');
+  const c = invoiceContent(d);
+  const paidAt = dueDate(clock.now(), 0);
+  await save(db, eng, id, buildContent(c.lines, c.vat, c.dueDate, { customerId: c.customerId, propertyId: c.propertyId }, paidAt), { status: 'paid' });
+}
+
+/** Cancel this invoice and start a new draft with the same lines, ready to change and send. */
+export async function reissueInvoice(db: Db, eng: Engineer, id: string, clock: Clock): Promise<Document> {
+  mustBeOn(eng);
+  const d = await mustGetInvoice(db, eng, id);
+  const c = invoiceContent(d);
+  if (!c.customerId) throw new InvoiceError('This invoice has no customer to copy');
+  await voidDocument(db, eng, id, clock);
+  return createInvoice(db, eng, { customerId: c.customerId, propertyId: c.propertyId, lines: c.lines }, clock);
+}
+
+export interface Money { drafts: Document[]; unpaid: Document[]; overdue: Document[]; paid: Document[]; owedPence: number }
+
+export async function listInvoices(db: Db, engId: string, clock: Clock): Promise<Money> {
+  const all = await withTenant(db, engId, (tx) => tx.select().from(documents).where(eq(documents.type, 'invoice')));
+  const newest = (a: Document, b: Document) => b.createdAt.getTime() - a.createdAt.getTime();
+  const due = (d: Document) => invoiceContent(d).dueDate;
+  const sent = all.filter((d) => d.status === 'sent');
+  const overdue = sent.filter((d) => isOverdue(due(d), clock.now())).sort((a, b) => due(a).localeCompare(due(b)));
+  return {
+    drafts: all.filter((d) => d.status === 'draft').sort(newest),
+    overdue,
+    unpaid: sent.filter((d) => !overdue.includes(d)).sort((a, b) => due(a).localeCompare(due(b))),
+    paid: all.filter((d) => d.status === 'paid').sort(newest),
+    owedPence: sent.reduce((s, d) => s + invoiceContent(d).totalPence, 0),
+  };
+}
