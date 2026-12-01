@@ -117,6 +117,30 @@ export const documents = pgTable('documents', {
   keepUntil: timestamp('keep_until', { withTimezone: true }).notNull(),
 }, (t) => [unique().on(t.engineerId, t.number)]);
 
+export const customers = pgTable('customers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  name: text('name').notNull(),
+  phone: text('phone'),
+  email: text('email'),
+  billingAddress: text('billing_address'),
+  billingPostcode: text('billing_postcode'),
+  enquiryId: uuid('enquiry_id').references(() => enquiries.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const properties = pgTable('properties', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  customerId: uuid('customer_id').notNull().references(() => customers.id),
+  address: text('address').notNull(),
+  postcode: text('postcode'),
+  tenantName: text('tenant_name'),
+  tenantPhone: text('tenant_phone'),
+  rented: boolean('rented').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const callLogs = pgTable('call_logs', {
   id: uuid('id').primaryKey().defaultRandom(),
   engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
@@ -157,5 +181,7 @@ export const simOutbox = pgTable('sim_outbox', {
 
 export type Engineer = typeof engineers.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
+export type Customer = typeof customers.$inferSelect;
+export type Property = typeof properties.$inferSelect;
 export type Document = typeof documents.$inferSelect;
 export type Enquiry = typeof enquiries.$inferSelect;

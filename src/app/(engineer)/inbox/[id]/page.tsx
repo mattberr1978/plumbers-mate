@@ -14,6 +14,7 @@ import { activeBooking, bookingText } from '@/server/bookings';
 import { requireEngineer } from '@/server/session';
 import { FlagBadges, PIPE_BG, pipeTone, travelText, whenLabel } from '@/components/inbox/bits';
 import { cancelBookingAction, declineAction, doneAction, outcomeAction, reopenAction, snoozeAction } from '../actions';
+import { saveAsCustomerAction } from '../customers/actions';
 import { gasAppText } from '@/server/gasapp';
 import CallBackButton from './call-back-button';
 import CopyToGasApp from './copy-to-gasapp';
@@ -121,6 +122,9 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
         )}
         {isFeatureOn(eng, 'copyToGasApp') && (
           <div className="mt-4"><CopyToGasApp text={gasAppText({ ...e, booked: booking ? bookingText(booking) : null })} /></div>
+        )}
+        {isFeatureOn(eng, 'paperwork') && (
+          <form action={saveAsCustomerAction.bind(null, e.id)} className="mt-4"><button className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">Save as customer</button></form>
         )}
         {closed && e.status === 'done' && !e.outcome && (
           <div className="mt-4 rounded-[12px] bg-white px-3.5 py-3">
