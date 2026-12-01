@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { longDate, nextDue, recordProblems } from '@/domain/gsr';
+import { KIND_LABEL, dueDate, kindOf, longDate, recordProblems } from '@/domain/gsr';
 import { getBusinessDetails } from '@/server/business';
 import { getRecord } from '@/server/certificates';
 import { isFeatureOn } from '@/server/features';
@@ -23,20 +23,22 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   if (!found) notFound();
   const { doc, record: r } = found;
   if (doc.status !== 'draft') redirect(`/inbox/documents/${doc.id}`); // sent records are only read, sent again, or corrected
+  const kind = kindOf(r);
+  const due = dueDate(r);
   const problems = recordProblems(r);
   const base = `/inbox/certificates/${doc.id}`;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={doc.number} sub="Landlord gas safety record" back={{ href: '/inbox/certificates', label: 'Records' }} />
+      <AppHeader title={doc.number} sub={KIND_LABEL[kind]} back={{ href: '/inbox/certificates', label: 'Records' }} />
       <div className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         {!biz && <p className="rounded-[12px] bg-white p-4">Before you can send it, <Link href="/inbox/settings/business" className="font-bold underline">fill in your business details</Link>. They go at the top of the record.</p>}
         <Link href={`${base}/details`} className={card}>
-          <b className="text-[17px]">1 · Landlord, property and date</b>
-          <span className="block text-dim">{r.landlordName || 'Landlord to add'} · {r.propertyAddress || 'Property to add'} · {longDate(r.checkDate)}</span>
+          <b className="text-[17px]">1 · {kind === 'landlord' ? 'Landlord, property and date' : 'Customer, property and date'}</b>
+          <span className="block text-dim">{r.landlordName || (kind === 'landlord' ? 'Landlord to add' : 'Customer to add')} · {r.propertyAddress || 'Property to add'} · {longDate(r.checkDate)}</span>
         </Link>
         <div className={card}>
-          <b className="text-[17px]">2 · Appliances ({r.appliances.length})</b>
+          <b className="text-[17px]">2 · {kind === 'service' ? 'The boiler' : `Appliances (${r.appliances.length})`}</b>
           <ul data-testid="appliances-list" className="mt-2 space-y-2">
             {r.appliances.map((a, i) => (
               <li key={i} className="flex items-center justify-between gap-2">
@@ -45,17 +47,19 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
               </li>
             ))}
           </ul>
-          <Link href={`${base}/appliance/new`} className={`${bigBtn} mt-2 border-2 border-van text-van`}>Add an appliance</Link>
+          {(kind !== 'service' || r.appliances.length === 0) && <Link href={`${base}/appliance/new`} className={`${bigBtn} mt-2 border-2 border-van text-van`}>{kind === 'service' ? 'Add the boiler' : 'Add an appliance'}</Link>}
         </div>
-        <Link href={`${base}/installation`} className={card}>
-          <b className="text-[17px]">3 · Installation checks</b>
-          <span className="block text-dim">Gas tightness, valve, bonding, pipework, CO alarm, warning notice</span>
-        </Link>
+        {kind !== 'service' && (
+          <Link href={`${base}/installation`} className={card}>
+            <b className="text-[17px]">3 · Installation checks</b>
+            <span className="block text-dim">Gas tightness, valve, bonding, pipework, CO alarm, warning notice</span>
+          </Link>
+        )}
         <Link href={`${base}/sign`} className={card}>
-          <b className="text-[17px]">4 · Sign</b>
+          <b className="text-[17px]">{kind === 'service' ? 3 : 4} · Sign</b>
           <span className="block text-dim">{r.engineerSignature ? 'Signed ✓' : 'Not signed yet'}</span>
         </Link>
-        {r.warningNoticeIssued === null && r.appliances.some((a) => a.safeToUse === 'no') && (
+        {kind !== 'service' && r.warningNoticeIssued === null && r.appliances.some((a) => a.safeToUse === 'no') && (
           <p className="rounded-[12px] bg-white p-4 font-semibold text-alarm">An appliance is marked unsafe. Don’t forget the warning notice.</p>
         )}
         {problems.length > 0 ? (
@@ -65,7 +69,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
           </div>
         ) : (
           <>
-            <p className="rounded-[12px] bg-white p-4">Next check due by <b>{longDate(nextDue(r.checkDate))}</b>.</p>
+            {due && <p className="rounded-[12px] bg-white p-4">{kind === 'service' ? 'Next service due by' : 'Next check due by'} <b>{longDate(due)}</b>.</p>}
             <Link href={`/inbox/documents/${doc.id}`} className={`${bigBtn} bg-van text-white`}>Looks good – send it</Link>
           </>
         )}

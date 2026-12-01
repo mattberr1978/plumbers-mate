@@ -5,6 +5,8 @@ import { A4, PdfPage, buildPdf, wrap } from './writer';
 /** What the shared template needs to print one document. */
 export interface PdfDocument {
   type: string;
+  /** Overrides the title (e.g. “Homeowner gas safety record”). */
+  title?: string;
   number: string;
   createdAt: Date;
   status: 'draft' | 'sent' | 'void';
@@ -48,7 +50,7 @@ export function renderDocumentPdf(biz: BusinessDetails, doc: PdfDocument): Uint8
   y += 22;
 
   // Title and number.
-  const label = DOCUMENT_TYPES[doc.type as DocumentType]?.label ?? doc.type;
+  const label = doc.title ?? DOCUMENT_TYPES[doc.type as DocumentType]?.label ?? doc.type;
   pg.text(M, y + 14, label, 20, 'F2');
   pg.text(M + W - 150, y + 14, doc.number, 14, 'F2');
   y += 28;

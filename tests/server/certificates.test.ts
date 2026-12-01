@@ -90,3 +90,52 @@ describe('landlord gas safety record', () => {
     expect(await listRecords(db, other.id)).toHaveLength(0);
   });
 });
+
+describe('homeowner record and boiler service record', () => {
+  const fillService = (id: string) => updateRecord(db, eng, id, (r) => {
+    r.landlordName = 'Sam Customer'; r.propertyAddress = '9 Oak Rd';
+    r.appliances = [{ ...blankAppliance(), location: 'Kitchen', type: 'Boiler', make: 'Demo', model: 'X1', co: '8', safeToUse: 'yes' }];
+    r.service = { cleaned: 'yes', seals: 'yes', burner: 'yes', heatExchanger: 'yes', condensate: 'yes' };
+    r.engineerSignature = [[[0.1, 0.2], [0.6, 0.5]]];
+  }, { customerPhone: '+447700900321' });
+
+  it('a homeowner record is a gas safety record without the landlord, numbered GSR', async () => {
+    const d = await startRecord(db, eng, { kind: 'homeowner' }, clock);
+    expect(d).toMatchObject({ type: 'gas_safety_record', number: 'GSR-0001' });
+    await updateRecord(db, eng, d.id, (r) => { r.landlordName = 'Hana Homeowner'; r.propertyAddress = '2 Oak Rd'; }, { customerPhone: '+447700900321' });
+    await fill(d.id);
+    await updateRecord(db, eng, d.id, (x) => { x.appliances[0].landlordsAppliance = null; }); // not asked for a homeowner
+    expect((await sendDocument(db, p, eng, d.id, 'sms', clock)).ok).toBe(true);
+    const doc = (await getDocument(db, eng.id, d.id))!;
+    expect(await documentPdf(db, eng.id, doc)).toBeTruthy();
+  });
+
+  it('a boiler service record is its own SVC sequence, sends, and can be corrected', async () => {
+    const d = await startRecord(db, eng, { kind: 'service' }, clock);
+    expect(d).toMatchObject({ type: 'service_record', number: 'SVC-0001' });
+    expect((await sendDocument(db, p, eng, d.id, 'sms', clock)).error).toMatch(/isn’t finished/);
+    await fillService(d.id);
+    expect((await sendDocument(db, p, eng, d.id, 'sms', clock)).ok).toBe(true);
+    await expect(updateRecord(db, eng, d.id, (r) => { r.landlordName = 'X'; })).rejects.toBeInstanceOf(CertificateError);
+    const v2 = await correctRecord(db, eng, d.id, clock);
+    expect(v2).toMatchObject({ type: 'service_record', number: 'SVC-0002' });
+    expect((await getRecord(db, eng.id, v2.id))!.record).toMatchObject({ kind: 'service', replaces: 'SVC-0001', engineerSignature: null });
+    expect((await listRecords(db, eng.id)).map((x) => x.number).sort()).toEqual(['SVC-0001', 'SVC-0002']);
+  });
+
+  it('next year’s service from the same property copies the boiler only, and ignores landlord records there', async () => {
+    const c = await createCustomer(db, eng, { name: 'Sam Customer' });
+    const prop = await addProperty(db, eng, c.id, { address: '9 Oak Rd' });
+    const a = await startRecord(db, eng, { customerId: c.id, propertyId: prop.id, kind: 'service' }, clock);
+    await fillService(a.id);
+    const b = await startRecord(db, eng, { customerId: c.id, propertyId: prop.id, kind: 'service' }, clock);
+    const { record } = (await getRecord(db, eng.id, b.id))!;
+    expect(record.appliances[0]).toMatchObject({ make: 'Demo', co: '', safeToUse: null });
+    expect(record.service).toEqual({ cleaned: null, seals: null, burner: null, heatExchanger: null, condensate: null });
+  });
+
+  it('does nothing when the flag is off', async () => {
+    const off = await make({ paperwork: true, certificates: false });
+    await expect(startRecord(db, off, { kind: 'service' }, clock)).rejects.toBeInstanceOf(CertificateError);
+  });
+});

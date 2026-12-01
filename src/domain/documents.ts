@@ -5,7 +5,7 @@ export const DOCUMENT_TYPES = {
   sample: { label: 'Sample document', prefix: 'DOC' },
   gas_safety_record: { label: 'Landlord gas safety record', prefix: 'GSR' },
   warning_notice: { label: 'Gas warning notice', prefix: 'WN' },
-  service_record: { label: 'Service record', prefix: 'SVC' },
+  service_record: { label: 'Boiler service record', prefix: 'SVC' },
   invoice: { label: 'Invoice', prefix: 'INV' },
 } as const;
 export type DocumentType = keyof typeof DOCUMENT_TYPES;

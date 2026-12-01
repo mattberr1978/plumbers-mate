@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { blankAppliance, blankInstallation, type Appliance, type PassFail, type Signature, type YesNo } from '@/domain/gsr';
+import { blankAppliance, blankInstallation, blankService, type Appliance, type RecordKind, type PassFail, type Signature, type YesNo } from '@/domain/gsr';
 import { normalisePhone } from '@/domain/phone';
 import { systemClock } from '@/domain/time';
 import { CertificateError, correctRecord, startRecord, updateRecord } from '@/server/certificates';
@@ -18,9 +18,9 @@ const fail = (path: string, e: unknown): never => {
   throw e;
 };
 
-export async function startAction(customerId: string | null, propertyId: string | null) {
+export async function startAction(customerId: string | null, propertyId: string | null, kind: RecordKind = 'landlord') {
   const eng = await requireEngineer();
-  const d = await startRecord(await getDb(), eng, { customerId: customerId ?? undefined, propertyId: propertyId ?? undefined }, systemClock).catch((e) => fail('/inbox/certificates', e));
+  const d = await startRecord(await getDb(), eng, { customerId: customerId ?? undefined, propertyId: propertyId ?? undefined, kind }, systemClock).catch((e) => fail('/inbox/certificates', e));
   redirect(base(d.id));
 }
 
@@ -32,6 +32,7 @@ export async function detailsAction(id: string, form: FormData) {
     await updateRecord(await getDb(), eng, id, (r) => {
       r.landlordName = str(form, 'landlordName'); r.landlordAddress = str(form, 'landlordAddress');
       r.propertyAddress = str(form, 'propertyAddress'); r.checkDate = str(form, 'checkDate');
+      if (r.kind && r.kind !== 'landlord') r.nextDue = str(form, 'nextDue') || undefined;
     }, { customerPhone: phone || null, customerEmail: str(form, 'email') || null });
   } catch (e) { fail(`${base(id)}/details`, e); }
   redirect(base(id));
@@ -57,7 +58,9 @@ export async function applianceAction(id: string, n: string, form: FormData) {
     serviced: yn(form, 'serviced'), safeToUse: yn(form, 'safeToUse'), defects: str(form, 'defects'),
   };
   try {
-    await updateRecord(await getDb(), eng, id, (r) => { const i = Number(n); if (Number.isInteger(i) && r.appliances[i]) r.appliances[i] = a; else r.appliances.push(a); });
+    await updateRecord(await getDb(), eng, id, (r) => { const i = Number(n); if (Number.isInteger(i) && r.appliances[i]) r.appliances[i] = a; else r.appliances.push(a);
+      if (r.kind === 'service') r.service = { ...blankService(), cleaned: yn(form, 'cleaned'), seals: yn(form, 'seals'), burner: yn(form, 'burner'), heatExchanger: yn(form, 'heatExchanger'), condensate: yn(form, 'condensate') };
+    });
   } catch (e) { fail(`${base(id)}/appliance/${n}`, e); }
   redirect(base(id));
 }
