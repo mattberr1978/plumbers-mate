@@ -5,6 +5,7 @@ import { quickItems } from '@/server/invoices';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { saveInvoiceSettingsAction } from '../actions';
+import { DEFAULT_TEMPLATES } from '@/server/templates';
 import { highestNumber } from '@/domain/documents';
 import { withTenant } from '@/db/client';
 import { documents } from '@/db/schema';
@@ -33,6 +34,14 @@ export default async function InvoiceSettingsPage({ searchParams }: { searchPara
           <span className="block text-sm text-dim">To carry on from GasApp, put the next number you’d use there. Your next one is INV-{String(next).padStart(4, '0')}.</span>
           <input name="startNumber" inputMode="numeric" defaultValue={eng.settings.invoice?.startNumber ?? ''} placeholder={String(next)} className={input} />
         </label>
+        <div className="space-y-3 rounded-[12px] bg-white p-4">
+          <h2 className="font-cond text-[22px] font-semibold">Chasing unpaid invoices</h2>
+          <label className="block"><span className="font-semibold">Reminder text</span>
+            <span className="block text-sm text-dim">Sent when you tap “Send a reminder” on an overdue invoice. Keep {'{number}'}, {'{amount}'}, {'{due}'} and {'{link}'} where you want them filled in.</span>
+            <textarea name="reminderText" rows={4} defaultValue={eng.settings.templates?.invoiceReminder ?? DEFAULT_TEMPLATES.invoiceReminder} className={`${input} py-2`} />
+          </label>
+          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="autoReminder" defaultChecked={!!eng.settings.invoice?.autoReminder} className="size-6" /><span className="font-semibold">Send one reminder by text for me, 7 days after it’s due</span></label>
+        </div>
         <h2 className="font-cond text-[22px] font-semibold">Your usual items</h2>
         {rows.map((r, i) => (
           <div key={i} className="grid grid-cols-[1fr_7rem] gap-3 rounded-[12px] bg-white p-3">
