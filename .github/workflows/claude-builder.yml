@@ -39,7 +39,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Install the test browser (retries – Ubuntu's mirrors sometimes time out)
+        run: |
+          for i in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "Browser install failed (try $i of 3) – waiting before trying again"
+            sleep $((i * 30))
+          done
+          exit 1
       - run: |
           git config user.name "Plumbers Mate builder"
           git config user.email "builder@users.noreply.github.com"
