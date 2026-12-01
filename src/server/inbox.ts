@@ -4,6 +4,7 @@ import { withTenant } from '@/db/client';
 import { engineers, enquiries, type Engineer, type Enquiry } from '@/db/schema';
 import { conversionNote } from '@/domain/bigjob';
 import type { SeenBefore } from '@/domain/repeat';
+import { installCylinderNote, type InstallAnswersLike } from '@/domain/install-summary';
 import { nextWorkdayAt, type Clock } from '@/domain/time';
 import { travelBand, type TravelBand } from '@/domain/travel';
 import type { EnquirySource, JobType, Outcome, PhoneKind } from '@/domain/types';
@@ -84,7 +85,7 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
     summary: e.summary,
     flags: bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job'),
     bigJob: bigJobsOn && e.flags.includes('big_job'),
-    conversionNote: bigJobsOn && e.transcript ? conversionNote(e.transcript) : null,
+    conversionNote: bigJobsOn ? (e.transcript ? conversionNote(e.transcript) : null) ?? (e.installAnswers ? installCylinderNote(e.installAnswers as InstallAnswersLike) : null) : null,
     seenBefore: repeats.get(e.id) ?? null,
   }));
   // A mentioned gas smell always goes to the top, whatever option they pressed.

@@ -15,7 +15,126 @@ Theme: **never miss a big job – win the work – and do the paperwork in the s
 
 ## Ready
 
-> **Top priority (30 Nov 2026): certificates and invoices** – the P, R and I jobs below go first, in order. Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
+> **Top priority (30 Nov 2026): certificates and invoices** – the D, R and I jobs below go first, in order (D1, R5, I3 are the "look professional" jobs and M1, A2 the menu and address jobs added 1 Dec; P1, P2, R1, I1, R2, R3 are built). Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
+
+### D1 · Proper PDF engine (shared by certificates and invoices)
+**Flag:** none (internal – same PDFs, better output)
+**Needs:** R2, R3 merged
+**Why:** the home-made PDF writer can't draw tables or coloured cells, mis-prints characters outside Windows-1252 (CO₂ comes out as "CO?"), and long labels overlap their values. Certificates and invoices need to look as good as GasApp's.
+**Done when:**
+- PDFs are drawn with a maintained pure-JavaScript library that runs in Render's 512 MB (e.g. `pdfkit` or `pdf-lib`; **not** headless Chrome) with an embedded open-licence font (e.g. Inter or Source Sans 3) so £, –, ₂ and ’ all print.
+- A small table helper: column widths, header row with fill colour, cell borders, text wrapping inside cells, row height grows with the text, repeats the header on a new page.
+- A4 portrait and A4 **landscape** pages; optional logo (Gary uploads it in Business details – PNG/JPG, max 1 MB) printed top right.
+- Existing document types still render; tests check the PDF opens, has the right page count/orientation, and that "CO₂" and "£" are in the text layer.
+**Touches:** `src/lib/pdf/`, Business details (logo upload), `package.json`.
+
+### R5 · Gas safety record that looks like the real thing
+**Flag:** `certificates`
+**Needs:** D1
+**What Gary gets:** a landlord/homeowner gas safety record on **one landscape A4 page** in the familiar grid layout landlords and agents expect – same blocks, same order as the GasApp record he issues now (layout only; Plumbers Mate's own colours, no GasApp branding).
+**Done when (PDF layout, top to bottom):**
+- **Title row:** "Domestic Landlord / Homeowner Gas Safety Record" (or Homeowner / Boiler service record), then a small 2×2 grid: Date · Ref (his own job ref, optional) / Gas Safe Reg No · Record no. Gary's logo top right.
+- **Three boxes side by side:** *Details of registered business* (name, address, postcode, contact number) · *Landlord / homeowner / agent* (name, address, postcode, contact number) · *Details of site* (occupier/tenant name, address, postcode, contact number) – coloured header band, label cells tinted, value cells white.
+- **Appliance details table** (one row per appliance, numbered): Location · Type · Manufacturer · Model · Owned by landlord · Inspected? · Flue type. Directly under it **Inspection details** (same row numbers): Operating pressure (mbar) or heat input (kW) · Safety devices operating correctly? · Satisfactory ventilation? · Visual condition of flue & termination · Flue operation checks · Combustion analyser reading (ratio) · Serviced? · **Safe to use?** · Visual inspection only?
+- **Right-hand column:** *Final check results* – gas tightness test, main protective equipotential bonding, emergency control accessible, pipework visual inspection, CO alarm fitted and working, smoke/fire alarm fitted and working; then **Notes** (free text).
+- **Defects table** (per appliance row): Defects identified · Remedial work details · Label & warning notice (Yes/No, with the warning notice number if R3 issued one) · **Combustion performance readings – Low: CO, CO₂, Ratio | High: CO, CO₂, Ratio**.
+- **Bottom row:** large "Next inspection is due before: {date}" panel · *Record issued by* (signature, engineer name, Gas Safe licence no, date) · *Received by* (signature, name, position – Tenant / Landlord / Agent / Homeowner, date).
+- **Footer:** short plain statement that the record documents the checks required by the Gas Safety (Installation and Use) Regulations 1998 (as amended), that some outcomes are from visual inspection only, that flue lining/integrity isn't inspected unless recorded, and that the business/engineer can be checked at gassaferegister.co.uk or 0800 408 5500. Builder writes this wording fresh – don't copy GasApp's text.
+- Unsafe answers (Safe to use = No, tightness Fail) print in red; "Yes/Pass" in normal ink. Up to **6 appliances** fit on the page; more spill to a second landscape page with the tables continued.
+**Form changes needed to fill it (add to the R1/R2 form, nothing pre-ticked):** site occupier name + contact number (separate from landlord); landlord/agent contact number; optional job Ref; per appliance "Visual inspection only?" and **low and high** combustion readings (CO ppm, CO₂ %, ratio – optional, both); smoke/fire alarm fitted and working (Yes/No/N/A); a Notes box; **Received by** name, position and optional signature. Old drafts open fine with the new fields blank.
+**Tests:** PDF is one landscape page for 1–6 appliances; two pages for 7; every required field appears in the text layer; unsafe row renders; a demo record matches a stored layout snapshot (text positions), and a screenshot is saved in `docs/screenshots/R5/`.
+**Touches:** `src/domain/gsr.ts`, certificate form pages, `src/lib/pdf/` (new GSR template), tests.
+
+### I3 · Invoice that looks like a proper invoice
+**Flag:** `invoices`
+**Needs:** D1
+**What Gary gets:** a clean one-page A4 invoice in the layout he sends now – and the **job address can differ from who pays** (e.g. a contractor pays for work at a tenant's flat).
+**Done when (PDF layout):**
+- **Header:** logo + business name, address, phone (left); big **INVOICE** (right).
+- **Three columns:** *Bill to* (customer name + address) · *Job address* (if different; hidden if the same) · *Invoice no.* and *Issue date* (and *Due date*).
+- **Lines table** with a dark header row: Description (wraps to several lines – e.g. his contractor job ref + "installation of new boiler and associated works, completed 26/11/26") · Qty · Unit price · Amount; then right-aligned **Subtotal**, VAT (only if VAT registered), **Total**.
+- **Payment terms & details** panel (light grey, rounded): "This invoice is due to be paid within {n} days." then Bank name · Account name · Account number · Sort code · VAT number (if any).
+- PAID invoices get a clear "PAID {date}" stamp; cancelled ones "CANCELLED".
+**Form changes:** "Job address is the same as the customer's address" switch (on by default) with a job address when off; account name in Business details; an invoice **number prefix** Gary can set (e.g. per contractor – Assumed: one prefix, set in invoice settings) as well as the start number.
+**Tests:** one page for up to ~15 lines; long descriptions wrap; job address shows only when different; VAT row only when registered; bank details only on invoices.
+**Touches:** `src/domain/invoices.ts`, invoice pages, Business details, `src/lib/pdf/` (invoice template), tests.
+
+### M1 · One "More" tab for Hours and paperwork
+**Flag:** none (navigation tidy-up; paperwork links still only show when their flags are on)
+**Needs:** R2, R3, R4, I2 merged (they all touch the settings page)
+**What Gary gets:** the bottom bar stays simple – **Inbox · Jobs · Ideas · More** – and everything that isn't today's work lives under **More**, grouped into short sub-pages.
+**Done when:**
+- Bottom tab **Hours** becomes **More** (icon: menu/grid). `/inbox/more` shows two big groups:
+  - **Calls** – Answerphone switch (as now) · Hours · Going away.
+  - **Paperwork** (if `paperwork` on) – Certificates (new record, list) · Invoices (new, Money / unpaid) · Customers & properties · Documents (everything sent) · Business details.
+  Then **Account** – Log out (moves here from the inbox header).
+- Each item opens its own page with a back link to **More** (not to Hours), and pages that are a step in a journey keep their own back step (e.g. appliance 2 → back to the record, not to More). Breadcrumb-style header titles: "More › Paperwork › Invoices".
+- Starting points stay one tap from where Gary is: an enquiry/customer still has "New gas safety record" and "New invoice" buttons; a certificate has **Turn into invoice** (adds the missing link from R1 → I1: customer, property and a "Landlord gas safety record" line pre-filled).
+- Old URLs keep working (redirect `/inbox/settings` → `/inbox/more/hours`, etc.) so UAT journeys and bookmarks don't break; update journeys that click "Hours".
+**Tests:** tab bar shows Inbox/Jobs/Ideas/More; More hides Paperwork when the flag is off; every sub-page back link goes to the right parent; Turn into invoice pre-fills; redirects.
+**Touches:** `src/components/inbox/tabs.tsx`, new `/inbox/more` pages, settings pages, certificate/document pages, UAT journeys.
+
+### A2 · Address finder (postcode lookup) and "same address"
+**Flag:** `addressFinder`
+**Needs:** P2 (merged); best after M1
+**What Gary gets:** type a postcode, tap **Find address**, pick the house from a list – no more typing addresses on a phone. Pairs with C8: picking an address for a new landlord/homeowner saves the customer and property together. And the property (or job address) can just be "the same as the customer's address".
+**Done when:**
+- A shared `AddressField` component: postcode box + **Find address** → list of addresses at that postcode → tap one to fill lines 1–3, town and postcode (still editable); "Enter it myself" for anything not listed. Used on: customer, property, gas safety record (landlord, site), invoice job address, Business details.
+- New `addresses` provider: **fake** in the demo (a handful of fictional streets for SE3/SE6/SE9/SE12/SE13 postcodes); **real** one picked at go-live (Assumed: getAddress.io or Ideal Postcodes – UK Royal Mail PAF data, pay-per-lookup; Matt adds the key in Render, never in code). postcodes.io (free) is kept for area/travel, it doesn't return house addresses.
+- Lookups cached per postcode for 30 days; limited per engineer per day (Assumed 200) so a bug can't run up a bill.
+- **Same address:** on a property – "Same as the customer's address" switch (on by default for homeowners, off for landlords' rentals); on an invoice – "Job address is the same as the customer's" (as I3). Stored as a real copy, so changing the customer later doesn't silently change past certificates.
+- Addresses stored in structured parts (line1, line2, town, postcode) everywhere they're entered, and printed in that order on PDFs.
+**Tests:** finder fills the parts; manual entry works with no provider; same-address copies; cache hit doesn't call the provider; daily limit; fake provider only returns fictional data.
+**Touches:** new `src/components/address-field.tsx`, `src/providers/` (addresses), customer/property/certificate/invoice/business forms, migration for structured address parts.
+
+> **Gary's answers (1 Dec 2026)** – O2; fair price £25/month; service, landlord certificate and breakdown about 1 hour each, install 4–6 hours; uses the WhatsApp Business app; an accountant does his accounts; paid by bank transfer; **no set prices – depends on travel**; not VAT registered; **don't send Google review texts**; starts from home in Lee; diary is "in my head"; gives both a slot and an exact time; **big job first** (before an elderly customer with no heating); big job = **new boiler installation**. Idea: auto-reply asking for **a photo of the boiler, the data badge if visible, and the pipework below the boiler**. The G and C8 jobs below put these in; walkthrough findings from 1 Dec are in C8 and A2.
+
+### G2 · Inbox order and "big job" as Gary wants it
+**Flag:** `bigJobAlert` (existing)
+**Done when:**
+- Inbox order becomes: **gas smell → big job → vulnerable / no heat → the rest** (newest first within each). Gas smell always stays top.
+- Vulnerable and no-heat enquiries keep their blue tag, their "Vulnerable" chip and the **instant urgent text** to Gary exactly as now – only their place in the list changes.
+- "Big job" = **new boiler installation**: new/replacement boiler, boiler quote, back-boiler or regular-to-combi conversion. **Remove** "landlord with several properties" from the big-job patterns (it becomes an ordinary enquiry; C7 still handles multi-property visits). Reader eval and A1 tests updated to match; eval thresholds unchanged.
+**Touches:** `src/domain/bigjob.ts`, `src/server/inbox.ts`, tests, `data/demo-enquiries.json` expectations.
+
+### G3 · Job lengths and an all-day slot for installs
+**Flag:** `bookIt` (existing)
+**Done when:** default lengths: service / landlord certificate **60 min**, breakdown (no heat) **60 min**, plumbing 60, other 60, **install 5 hours (shown as "about 4–6 hours")**. Book it offers **All day (8–5)** as a slot, pre-selected for installs; the customer text says "all day". Jobs tab shows "All day". Tests for each default.
+**Touches:** `src/domain/booking.ts`, book page, templates, tests.
+
+### G4 · Ask for boiler photos in the first reply
+**Flag:** `boilerPhotos`
+**What Gary gets:** before he rings back he can see the boiler, its data badge and the pipework underneath – so he knows the make/model and what he's dealing with.
+**Done when:**
+- For boiler jobs (no heat, service/certificate, install, and "other" that mentions a boiler) the first text to the customer includes the photo link: "Could you send a photo of your boiler, the data badge (the sticker with the model) if you can see it, and the pipes underneath? {link}". One combined text, as now.
+- The photo page asks for those **three photos** with a picture-hint for each (boiler front · data badge · pipework below), each optional, max 6 photos; the boiler-quote questions only show for installs.
+- Photos show on the enquiry labelled (Boiler / Data badge / Pipework). Works for calls, texts and the website form.
+- Later (not this job): read the make and model from the data-badge photo.
+**Touches:** `src/server/enquiries.ts` (acknowledge), install/photo page, enquiry page, templates, tests, UAT journey.
+
+### C8 · Customers that fit the trade (walkthrough fixes)
+**Flag:** `paperwork` (existing)
+**Needs:** R2, R3 merged
+**Done when:**
+- **"Who are they?"** when adding a customer: Homeowner · Landlord · Letting agent · Contractor (big buttons). Homeowner: their address **is** the property – "Same as their address" on by default, no separate property step. Landlord: prompt "Add their first property". Agent: also "Landlord's name" (printed on records). Contractor: bills go to them, jobs are at other addresses (e.g. T Brown → tenant's flat).
+- **Customer page:** main buttons **New gas safety record** and **New invoice**; "+ Add property" is a link that opens the form; each property shows tenant name and next record due.
+- **Start a record or invoice with "Who's it for?"** – search existing customers/properties or "New landlord / New customer", which saves them as a customer + property in the same step (no free-typed landlord that's never saved). Records list no longer opens a blank record.
+- **Tenant on the record:** "Who's living there?" (name, mobile) on the landlord step, pre-filled from the property; when sending, "Text the tenant a copy too" (tenants must have a copy within 28 days).
+- **Phone numbers** shown as 07700 900321 and tap-to-call everywhere; "Billing address" renamed "Address for the bill".
+- **Enquiry page:** "Save as customer" is hidden behind the action dock – move it into the page above the dock (bug).
+- **Appliance form:** tap-to-pick lists (makes: Worcester Bosch, Vaillant, Ideal, Baxi, Viessmann, Glow-worm, Potterton, Alpha; types: Combi / System / Regular boiler, Hob, Cooker, Fire, Water heater; flue: Room sealed fan flue, Open flue, Flueless, Balanced flue) with free text still allowed; **Copy appliance**; if **Inspected = No**, skip the remaining checks. Date of check has **Today** / **Yesterday** buttons.
+- **Turn into invoice** on a sent record (customer, property and a certificate line pre-filled – no price, Gary types it).
+**Touches:** customers pages/server, certificates pages, invoices new page, enquiry page, tests, UAT journeys.
+
+### I4 · Prices that depend on travel
+**Flag:** `invoices` (existing)
+**Done when:** quick-add items have **no fixed price** – the price box is empty and focused, showing "last time: £X" for that item (and that customer) as a hint only; Gary can still set a usual price if he wants. Bank transfer only (no card links). Tests.
+**Touches:** `src/domain/invoices.ts`, invoice pages.
+
+### X1 · Accountant export
+**Flag:** `invoices` (existing)
+**Done when:** Money page → **Send to my accountant**: pick a month or a tax year (6 Apr–5 Apr) → CSV of invoices (number, date, customer, job address, total, paid date, status) + a one-page PDF summary (invoiced, paid, unpaid); download or email to the accountant's address saved in Business details. Monthly totals on the Money page (like GasApp).
+**Touches:** invoices server/pages, Business details.
 
 ### P1 · Business details and documents
 **Flag:** `paperwork`
@@ -199,10 +318,10 @@ Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must
 - **Ballpark price by text** (was D1 "quote") – GasApp does formal quotes. Only worth building if Gary wants a fast "roughly £X, I'll confirm after a look" text for big jobs. Waiting on Gary ("Do you quote in GasApp?").
 - **CIS on invoices** – does Gary invoice T Brown (or any contractor) with a CIS deduction line, or does the contractor self-bill? If he needs it: a "CIS 20% on labour" option on I1. Waiting on Gary.
 - **Card payments on invoices** – pay links (Stripe/SumUp) once I1 is in use. Later.
-- **Accountant export** – CSV of invoices and payments per month/year. Small; after I1.
+- **Accountant export and monthly totals** – GasApp shows invoice totals per month (paid / unpaid), a CIS customer summary, invoices by customer and "Export to CSV". Small; after I1 – worth doing with the CIS answer.
 - **Other certificate types** – Benchmark/commissioning, installation/completion certificates, non-domestic: only if Gary does them (ask which GasApp forms he actually uses).
 - **Trade packs** – move gas-specific job types, flags and badges into per-trade settings. Waits until the name and second trade are decided.
-- **Real phone provider go-live** – Twilio number + call divert vs WhatsApp; needs Gary's answers (mobile network, happy to divert?). H1 can be built now.
+- **Real phone provider go-live** – Twilio number + call divert vs WhatsApp. Gary is on **O2** and uses the **WhatsApp Business app** (so the WhatsApp route must not take his number off the app – check Meta's app + API 'coexistence' before choosing). Still to confirm: happy to divert? H1 can be built now.
 - **Scrap log** (`scrapLog`) – record scrap weight and amount paid against a job; could later show on the invoice as a credit. Low priority.
 - **Stock (Phase 3)** – van stock list, parts used on jobs, reorder suggestions. Later – check first what GasApp covers.
 
@@ -216,6 +335,6 @@ Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must
 - Phase 1 enquiry capture, working hours, voicemail reader, simplification quick wins, demo week of 30 example enquiries, one-engineer demo, CI checks, feature flags, agents in GitHub.
 - **Big job alert** (`bigJobAlert`) – PR #5.
 - **A1** Safety-first inbox order – PR #10.
-- **B1** Google review request (`reviewRequest`) – PR #9. Go-live needs a daily cron calling `/api/cron/reviews` (see S7).
+- **B1** Google review request (`reviewRequest`) – PR #9. **Gary doesn't want review texts (1 Dec)** – leave `reviewRequest` off for him; keep for other engineers.
 - **C1** Book it (`bookIt`) – PR #8.
 - Questions & ideas page for Gary (`feedback`) – PR #7.
