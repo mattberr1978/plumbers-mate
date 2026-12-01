@@ -8,6 +8,7 @@ import { usualStart } from '@/domain/availability';
 import { buildLocalBusinessJsonLd, displayNumber } from '@/server/site';
 import { engineerForSite } from '@/server/site-data';
 import { callHref, isDemo } from '@/server/demo';
+import { isFeatureOn } from '@/server/features';
 import EnquiryForm from '@/components/site/enquiry-form';
 import FlameMark from '@/components/site/flame-mark';
 import { CallButton, SecondaryButton } from '@/components/site/buttons';
@@ -237,7 +238,7 @@ export default async function EngineerSite({ params }: Props) {
               </div>
             </div>
             <div className="rounded-xl border border-line bg-paper p-6 shadow-card md:p-8">
-              <EnquiryForm slug={slug} first={first} callbackFrom={after} />
+              <EnquiryForm slug={slug} first={first} callbackFrom={after} askHeardAbout={isFeatureOn(eng, 'heardAbout')} />
             </div>
           </div>
         </section>

@@ -9,6 +9,7 @@ import { findEngineerById } from './enquiries';
 export interface PilotMetrics {
   bySource: Record<EnquirySource, number>;
   byJobType: Record<string, number>;
+  byHeardAbout: Record<string, number>;
   callsLive: number;
   callsCaptured: number;
   medianMinutesToCallback: number | null;
@@ -34,8 +35,10 @@ export async function weeklyMetrics(db: Db, engId: string, from: Date, to: Date)
 
   const bySource = Object.fromEntries(ENQUIRY_SOURCES.map((s) => [s, 0])) as Record<EnquirySource, number>;
   const byJobType: Record<string, number> = {};
+  const byHeardAbout: Record<string, number> = {};
   for (const e of rows) {
     bySource[e.source]++;
+    if (e.heardAbout) byHeardAbout[e.heardAbout] = (byHeardAbout[e.heardAbout] ?? 0) + 1;
     const k = e.jobType ?? 'unknown';
     byJobType[k] = (byJobType[k] ?? 0) + 1;
   }
@@ -43,6 +46,7 @@ export async function weeklyMetrics(db: Db, engId: string, from: Date, to: Date)
   return {
     bySource,
     byJobType,
+    byHeardAbout,
     callsLive: inbound.filter((c) => c.answeredLive).length,
     callsCaptured: inbound.filter((c) => !c.answeredLive && c.enquiryId).length,
     medianMinutesToCallback: median(rows.filter((e) => e.callbackAt).map((e) => Math.round((e.callbackAt!.getTime() - e.createdAt.getTime()) / 60000))),

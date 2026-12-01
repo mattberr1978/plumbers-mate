@@ -5,6 +5,7 @@ import { getProviders } from '@/providers';
 import { JOB_LABELS } from '@/domain/jobs';
 import { travelBand } from '@/domain/travel';
 import { conversionNote } from '@/domain/bigjob';
+import { HEARD_ABOUT_LABELS } from '@/domain/heard-about';
 import { isFeatureOn } from '@/server/features';
 import { getEnquiry } from '@/server/enquiries';
 import { activeBooking, bookingText } from '@/server/bookings';
@@ -37,6 +38,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
   const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
   const flags = bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job');
   const conversion = bigJobsOn && e.transcript ? conversionNote(e.transcript) : null;
+  const heardAboutLabel = isFeatureOn(eng, 'heardAbout') && e.heardAbout ? HEARD_ABOUT_LABELS[e.heardAbout] : null;
   const bookItOn = isFeatureOn(eng, 'bookIt');
   const booking = bookItOn ? await activeBooking(db, eng.id, e.id) : null;
   const closed = e.status === 'done' || e.status === 'declined';
@@ -79,6 +81,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[15.5px]">
           <dt className="text-dim">Got in touch</dt><dd>{whenLabel(e.createdAt)}, via {e.source.replace('_', ' ')}</dd>
           {e.customerPhone && <><dt className="text-dim">Phone</dt><dd>{e.customerPhone} <span className="text-dim">({e.phoneKind})</span></dd></>}
+          {heardAboutLabel && <><dt className="text-dim">Heard about us</dt><dd>{heardAboutLabel}</dd></>}
           {e.boilerMake && <><dt className="text-dim">Boiler</dt><dd>{e.boilerMake}</dd></>}
         </dl>
 
