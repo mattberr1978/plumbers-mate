@@ -10,6 +10,7 @@ import { formatMoney, longDate } from '@/domain/invoices';
 import { invoiceContent } from '@/server/invoices';
 import { markPaidAction, reissueAction } from '../../invoices/actions';
 import { correctAction } from '../../certificates/actions';
+import { noticesForRecord } from '@/server/notices';
 import { revokeAction, sendAction, voidAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const d = await getDocument(await getDb(), eng.id, id);
   if (!d) notFound();
   const void_ = d.status === 'void';
+  const notices = d.type === 'gas_safety_record' && isFeatureOn(eng, 'certificates') ? await noticesForRecord(await getDb(), eng.id, d.id) : [];
   const isInvoice = d.type === 'invoice' && isFeatureOn(eng, 'invoices');
   const inv = isInvoice ? invoiceContent(d) : null;
   return (
@@ -47,6 +49,13 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         {d.type === 'gas_safety_record' && d.status === 'draft' && <a href={`/inbox/certificates/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
         {d.type === 'gas_safety_record' && d.status === 'sent' && isFeatureOn(eng, 'certificates') && (
           <form action={correctAction.bind(null, d.id)}><button className={`${btn} border-2 border-van bg-white text-van`}>Correct it (makes a new version)</button></form>
+        )}
+        {d.type === 'warning_notice' && d.status === 'draft' && <a href={`/inbox/certificates/notice/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
+        {notices.length > 0 && (
+          <div className="rounded-[12px] bg-white p-4" data-testid="linked-notices">
+            <p className="font-semibold">Gas warning notices for this record</p>
+            <ul className="mt-1">{notices.map(({ doc: nd, notice }) => <li key={nd.id}><a href={`/inbox/documents/${nd.id}`} className="block min-h-12 py-2 font-semibold underline">{nd.number}{notice.classification ? ` · ${notice.classification}` : ''}</a></li>)}</ul>
+          </div>
         )}
         {!void_ && (
           <>

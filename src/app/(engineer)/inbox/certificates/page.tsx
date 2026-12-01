@@ -3,10 +3,13 @@ import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { gsrFromContent } from '@/domain/gsr';
 import { listRecords } from '@/server/certificates';
+import { listNotices } from '@/server/notices';
+import { noticeFromContent } from '@/domain/warning';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { startAction } from './actions';
+import { startNoticeAction } from './notice-actions';
 import { bigBtn } from './fields';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +20,8 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'certificates') || !isFeatureOn(eng, 'paperwork')) notFound();
   const { error } = await searchParams;
-  const docs = await listRecords(await getDb(), eng.id);
+  const db = await getDb();
+  const [docs, notices] = await Promise.all([listRecords(db, eng.id), listNotices(db, eng.id)]);
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title="Gas safety records" sub="Landlord certificates (CP12)" back={{ href: '/inbox/settings', label: 'Hours' }} />
@@ -36,6 +40,22 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
               </Link>
             </li>
           ))}
+        </ul>
+        <h2 className="pt-4 text-lg font-bold">Gas warning notices</h2>
+        <form action={startNoticeAction.bind(null, null, null)}><button className={`${bigBtn} border-2 border-alarm text-alarm`}>Issue a warning notice</button></form>
+        <ul data-testid="notices-list" className="space-y-2">
+          {notices.length === 0 && <li className="text-dim">No warning notices yet.</li>}
+          {notices.map((d) => {
+            const n = noticeFromContent(d.content);
+            return (
+              <li key={d.id}>
+                <Link href={d.status === 'draft' ? `/inbox/certificates/notice/${d.id}` : `/inbox/documents/${d.id}`} className="block rounded-[12px] bg-white p-4">
+                  <span className="flex items-baseline justify-between gap-3"><b className="text-[17px]">{d.number}{n?.classification ? ` · ${n.classification}` : ''}</b><span className="text-sm text-dim">{STATUS[d.status]}</span></span>
+                  <span className="block text-dim">{d.propertyAddress || 'Address to add'} · {d.customerName}</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </div>
       <AppTabs eng={eng} active="hours" />
