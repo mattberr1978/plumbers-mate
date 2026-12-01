@@ -6,7 +6,7 @@ export type EnquiryStatus = 'open' | 'snoozed' | 'done' | 'declined' | 'booked';
 export type BookingStatus = 'booked' | 'cancelled' | 'done';
 export type Outcome = 'won' | 'lost' | 'not_suitable';
 export type PhoneKind = 'mobile' | 'landline' | 'withheld';
-export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel';
+export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel' | 'invoiceReminder';
 
 export interface AnsweringWindow { days: number[]; from: string; to: string }
 
@@ -34,7 +34,7 @@ export interface EngineerSettings {
   /** Feature flags switched for this engineer (see src/domain/features.ts). Missing = use the default. */
   features?: Record<string, boolean>;
   /** Invoice choices (feature invoices): the next invoice number to use, and the quick-add items. */
-  invoice?: { startNumber?: number; quickItems?: { description: string; pricePence: number }[] };
+  invoice?: { startNumber?: number; quickItems?: { description: string; pricePence: number }[]; /** Text once, 7 days after the due date (Assumed: off). */ autoReminder?: boolean };
 }
 
 export interface Branding {

@@ -1,16 +1,17 @@
-// This week's jobs: the Jobs tab lists booked jobs by day, cancelled jobs vanish, empty state is friendly.
+// Jobs tab: lists every booked job by day (this week, then "After this week"), cancelled jobs vanish, empty state is friendly, and jobs can be booked weeks ahead.
 // Uses Dave Hart (07700 900813), the big-job enquiry from the reader journey; book-it.cjs leaves him unbooked.
 module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox`);
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Jobs', exact: true }).click();
-  await g.getByText('Jobs this week').waitFor({ timeout: 10000 });
+  await g.getByText('Everything booked, soonest first').waitFor({ timeout: 10000 });
   const empty = await g.getByText('Nothing booked yet').count();
   check('JB1', 'Jobs tab: nothing booked yet shows the friendly empty message', empty === 1);
 
   await g.goto(`${BASE}/inbox`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Hart' }).first().locator('a').first().click();
   await g.getByRole('link', { name: 'Book it' }).click();
-  await g.locator('input[name=date]').nth(0).check({ force: true });
+  // Tomorrow, so the test doesn't fail after 8pm when today's evening slot has gone.
+  await g.locator('input[name=date]').nth(1).check({ force: true });
   await g.getByText('Evening 5–8').click();
   await g.getByRole('button', { name: 'Book it' }).click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });
@@ -20,7 +21,7 @@ module.exports = async ({ BASE, g, check }) => {
   const list = g.getByTestId('jobs-list');
   await list.waitFor({ timeout: 10000 });
   const txt = await list.innerText();
-  check('JB2', 'Jobs tab: a job booked for today shows under Today with its slot and name', /today/i.test(txt) && /Evening/.test(txt) && /Hart/.test(txt), txt.slice(0, 80));
+  check('JB2', 'Jobs tab: a job booked for tomorrow shows under Tomorrow with its slot and name', /tomorrow/i.test(txt) && /Evening/.test(txt) && /Hart/.test(txt), txt.slice(0, 80));
 
   await list.getByRole('link', { name: /Hart/ }).click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });
@@ -30,4 +31,20 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByRole('link', { name: 'Book it' }).waitFor({ timeout: 10000 });
   await g.goto(`${BASE}/inbox/jobs`);
   check('JB4', 'Jobs tab: a cancelled job disappears', (await g.getByText('Nothing booked yet').count()) === 1);
+
+  // Booking well ahead: pick a later date (about six weeks out) and it shows after this week.
+  const ahead = new Date(Date.now() + 42 * 86400000).toISOString().slice(0, 10);
+  await g.goto(enquiryUrl);
+  await g.getByRole('link', { name: 'Book it' }).click();
+  await g.locator('input[name=laterDate]').fill(ahead);
+  await g.getByText('Morning 8–12').click();
+  await g.getByRole('button', { name: /Book it/ }).click();
+  await g.getByTestId('booking-box').waitFor({ timeout: 10000 });
+  const booked = await g.getByTestId('booking-box').innerText();
+  await g.goto(`${BASE}/inbox/jobs`);
+  const later = await g.getByTestId('jobs-list').innerText().catch(() => '');
+  check('JB5', 'Book ahead: a job six weeks out can be booked and shows under "After this week"', /Booked: .*morning/.test(booked) && /After this week/.test(later) && /Hart/.test(later), later.slice(0, 80));
+  await g.goto(enquiryUrl);
+  await g.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await g.getByRole('link', { name: 'Book it' }).waitFor({ timeout: 10000 });
 };

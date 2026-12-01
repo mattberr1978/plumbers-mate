@@ -18,8 +18,8 @@ async function add(e: Partial<typeof enquiries.$inferInsert> = {}, owner = eng) 
 }
 beforeEach(async () => { db = await createTestDb(); p = createFakeProviders(db); eng = await insertEngineer(db, { settings: { features: { bookIt: true } } }); });
 
-describe('this week\'s jobs', () => {
-  it('lists today and the next 6 days, grouped by day, in start-time order', async () => {
+describe('booked jobs', () => {
+  it('lists every booked day from today, grouped by day, in start-time order, marking days after this week', async () => {
     const a = await add({ customerName: 'Ann Late', outcode: 'SE12', areaName: 'Lee', travelMinutes: 8 });
     const b = await add({ customerName: 'Bob Early' });
     const c = await add({ customerName: 'Cat Tomorrow' });
@@ -29,9 +29,11 @@ describe('this week\'s jobs', () => {
     await bookEnquiry(db, p, eng, c.id, { date: '2026-12-03', slot: 'afternoon' }, WED);
     await bookEnquiry(db, p, eng, far.id, { date: '2026-12-10', slot: 'morning' }, WED);
     const days = await listJobs(db, eng, WED);
-    expect(days.map((d) => d.date)).toEqual(['2026-12-02', '2026-12-03']);
+    expect(days.map((d) => d.date)).toEqual(['2026-12-02', '2026-12-03', '2026-12-10']);
     expect(days[0].label).toBe('Today');
     expect(days[1].label).toBe('Tomorrow');
+    expect(days[2]).toMatchObject({ label: 'Thu 10 Dec', later: true });
+    expect(days[0].later).toBe(false);
     expect(days[0].jobs.map((j) => j.name)).toEqual(['Bob Early', 'Ann Late']);
     expect(days[0].jobs[0].when).toBe('Morning');
     expect(days[0].jobs[1]).toMatchObject({ when: '3pm', area: 'SE12 Lee', travelMinutes: 8, enquiryId: a.id, jobLabel: 'Service or certificate' });

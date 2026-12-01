@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { BOOKING_SLOTS, SLOT_HOURS, bookingDays, exactTimeOptions } from '@/domain/booking';
+import { BOOKING_SLOTS, SLOT_HOURS, bookingDays, bookingRange, exactTimeOptions } from '@/domain/booking';
 import { formatHour } from '@/domain/time';
 import { activeBooking } from '@/server/bookings';
 import { getEnquiry } from '@/server/enquiries';
@@ -24,10 +24,11 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   if (!e) notFound();
   const current = await activeBooking(db, eng.id, id);
   const days = bookingDays(new Date());
+  const range = bookingRange(new Date());
+  const currentIsLater = !!current && !days.some((d) => d.value === current.bookedDate);
   const who = e.customerName ?? e.customerPhone ?? 'this customer';
   const canText = e.phoneKind === 'mobile' && !!e.customerPhone;
 
-  const dayLabels = Object.fromEntries(days.map((d) => [d.value, d.label]));
   const timeLabels = Object.fromEntries(exactTimeOptions().map((t) => [t, formatHour(t)]));
   const template = canText ? render(eng, 'bookingConfirm') : null;
 
@@ -45,7 +46,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
               const weekend = wd === 'Sat' || wd === 'Sun';
               return (
                 <label key={d.value} className="block">
-                  <input type="radio" name="date" value={d.value} required defaultChecked={current ? current.bookedDate === d.value : false} className="peer sr-only" />
+                  <input type="radio" name="date" value={d.value} defaultChecked={current ? current.bookedDate === d.value : false} className="peer sr-only" />
                   <span className="sr-only">{i === 0 ? `Today, ${d.label}` : d.label}</span>
                   <span aria-hidden className={`flex h-16 flex-col items-center justify-center rounded-[12px] border-2 border-transparent peer-checked:border-van peer-checked:bg-van peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold ${weekend ? 'bg-[#e6eaeb]' : 'bg-white'}`}>
                     <span className="text-sm opacity-75">{i === 0 ? 'Today' : wd}</span>
@@ -55,6 +56,10 @@ export default async function BookPage({ params, searchParams }: { params: Promi
               );
             })}
           </div>
+          <label className="mt-2 flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4">
+            <span className="text-lg font-bold">Later date</span>
+            <input type="date" name="laterDate" min={range.first} max={range.last} defaultValue={currentIsLater ? current!.bookedDate : ''} className="min-h-11 rounded-[10px] border-2 border-steel bg-white px-2 text-base" />
+          </label>
         </fieldset>
 
         <fieldset>
@@ -81,7 +86,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
         </fieldset>
 
         <div className="pt-3">
-          <BookSummary template={template} who={who} dayLabels={dayLabels} timeLabels={timeLabels} changing={!!current} />
+          <BookSummary template={template} who={who} timeLabels={timeLabels} changing={!!current} />
         </div>
       </form>
     </main>

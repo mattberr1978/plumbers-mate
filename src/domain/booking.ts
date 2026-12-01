@@ -20,10 +20,13 @@ export function defaultMinutes(j: JobType | null | undefined): number {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** The next 14 days from today (London), e.g. "Wed 2 Dec". */
-export function bookingDays(now: Date): { value: string; label: string }[] {
+/** How far ahead a job can be booked (boiler installs are often weeks or months out). */
+export const BOOK_AHEAD_DAYS = 183;
+
+/** The next `count` days from today (London), e.g. "Wed 2 Dec". 14 quick-pick tiles by default. */
+export function bookingDays(now: Date, count = 14): { value: string; label: string }[] {
   const p = londonParts(now);
-  return Array.from({ length: 14 }, (_, i) => {
+  return Array.from({ length: count }, (_, i) => {
     const d = new Date(Date.UTC(p.year, p.month, p.date + i));
     return { value: d.toISOString().slice(0, 10), label: dayLabel(d.toISOString().slice(0, 10)) };
   });
@@ -75,4 +78,18 @@ export function slotWord(slot: BookingSlot, time?: string | null): string {
 /** "Thu 3 Dec, morning" */
 export function bookingWhen(date: string, slot: BookingSlot, time?: string | null): string {
   return `${dayLabel(date)}, ${slotWord(slot, time)}`;
+}
+
+/** Today (London) as YYYY-MM-DD, and the last bookable day. */
+export function bookingRange(now: Date): { first: string; last: string } {
+  const d = bookingDays(now, BOOK_AHEAD_DAYS);
+  return { first: d[0].value, last: d[d.length - 1].value };
+}
+
+/** A real date from today up to about six months ahead. */
+export function isBookableDate(now: Date, date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  try { parseDate(date); } catch { return false; }
+  const { first, last } = bookingRange(now);
+  return date >= first && date <= last;
 }

@@ -6,7 +6,8 @@ import { getDb } from '@/db/client';
 import { parseMoney } from '@/domain/invoices';
 import { systemClock } from '@/domain/time';
 import { CustomerError } from '@/server/customers';
-import { InvoiceError, createInvoice, markPaid, reissueInvoice, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
+import { InvoiceError, createInvoice, markPaid, reissueInvoice, sendInvoiceReminder, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
+import { getProviders } from '@/providers';
 import { requireEngineer } from '@/server/session';
 
 const text = (f: FormData, k: string) => (typeof f.get(k) === 'string' ? (f.get(k) as string).trim() : '');
@@ -57,6 +58,16 @@ export async function markPaidAction(id: string) {
   redirect(`/inbox/documents/${id}?paid=1`);
 }
 
+export async function remindAction(id: string) {
+  const eng = await requireEngineer();
+  const db = await getDb();
+  let res;
+  try { res = await sendInvoiceReminder(db, getProviders(db), eng, id, systemClock); }
+  catch (e) { if (e instanceof InvoiceError) return fail(`/inbox/documents/${id}`, e.message); throw e; }
+  revalidatePath(`/inbox/documents/${id}`);
+  redirect(`/inbox/documents/${id}?${res.ok ? 'reminded=1' : `error=${encodeURIComponent(res.error ?? 'It didn’t send')}`}`);
+}
+
 export async function reissueAction(id: string) {
   const eng = await requireEngineer();
   let nid: string;
@@ -78,7 +89,7 @@ export async function saveInvoiceSettingsAction(form: FormData) {
       if (pricePence === null) throw new InvoiceError(`“${description}” has a price that doesn’t look right`);
       quickItems.push({ description, pricePence });
     }
-    await saveInvoiceSettings(await getDb(), eng.id, { startNumber: start ? Number(start) : undefined, quickItems });
+    await saveInvoiceSettings(await getDb(), eng.id, { startNumber: start ? Number(start) : undefined, quickItems, autoReminder: form.get('autoReminder') === 'on', reminderText: text(form, 'reminderText') });
   } catch (e) { if (e instanceof InvoiceError) return fail('/inbox/invoices/settings', e.message); throw e; }
   redirect('/inbox/invoices/settings?saved=1');
 }
