@@ -47,6 +47,12 @@ export class PdfPage {
   rule(x1: number, y: number, x2: number, width = 0.6, gray = 0.6) {
     this.ops.push(`${gray} G ${width} w ${x1.toFixed(2)} ${(A4.h - y).toFixed(2)} m ${x2.toFixed(2)} ${(A4.h - y).toFixed(2)} l S`);
   }
+  /** A hand-drawn line through points (used for signatures). */
+  stroke(points: [number, number][], width = 1.2) {
+    if (points.length < 2) return;
+    const [f, ...rest] = points;
+    this.ops.push(`0 G ${width} w 1 J 1 j ${f[0].toFixed(2)} ${(A4.h - f[1]).toFixed(2)} m ${rest.map(([x, y]) => `${x.toFixed(2)} ${(A4.h - y).toFixed(2)} l`).join(' ')} S`);
+  }
   rect(x: number, y: number, w: number, h: number, gray: number) {
     this.ops.push(`${gray} g ${x.toFixed(2)} ${(A4.h - y - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
   }

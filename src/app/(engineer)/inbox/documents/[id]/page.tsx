@@ -5,6 +5,7 @@ import { getDocument, shareUrl } from '@/server/documents';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { correctAction } from '../../certificates/actions';
 import { revokeAction, sendAction, voidAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,10 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         {void_ && <p className="rounded-[12px] bg-white p-4 font-semibold text-alarm">This document is cancelled. It’s kept for your records.</p>}
         <a href={`/inbox/documents/${d.id}/pdf`} className={`${btn} bg-ochre text-van`}>Open the PDF</a>
+        {d.type === 'gas_safety_record' && d.status === 'draft' && <a href={`/inbox/certificates/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
+        {d.type === 'gas_safety_record' && d.status === 'sent' && isFeatureOn(eng, 'certificates') && (
+          <form action={correctAction.bind(null, d.id)}><button className={`${btn} border-2 border-van bg-white text-van`}>Correct it (makes a new version)</button></form>
+        )}
         {!void_ && (
           <>
             <form action={sendAction.bind(null, d.id, 'sms')}><button className={`${btn} bg-van text-white`}>{d.status === 'sent' ? 'Text it again' : 'Text it to the customer'}</button></form>

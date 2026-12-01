@@ -14,6 +14,8 @@ export interface PdfDocument {
   sections?: { heading: string; rows: [string, string][] }[];
   /** Show the bank details block (invoices only). */
   showBank?: boolean;
+  /** Hand-drawn signatures (strokes on a 0–1 grid), printed at the end with a label. */
+  signatures?: { label: string; name?: string; strokes: [number, number][][] }[];
 }
 
 const M = 48; // page margin
@@ -72,6 +74,21 @@ export function renderDocumentPdf(biz: BusinessDetails, doc: PdfDocument): Uint8
   };
   section('Customer', rows);
   for (const s of doc.sections ?? []) section(s.heading, s.rows);
+
+  if (doc.signatures?.length) {
+    need(110);
+    pg.rect(M, y, W, 18, 0.93);
+    pg.text(M + 6, y + 13, 'Signatures', 10.5, 'F2');
+    y += 26;
+    const colW = W / doc.signatures.length;
+    doc.signatures.forEach((s, i) => {
+      const x0 = M + i * colW + 6, bw = colW - 24, bh = 60;
+      for (const st of s.strokes) pg.stroke(st.map(([px, py]) => [x0 + px * bw, y + py * bh] as [number, number]));
+      pg.rule(x0, y + bh + 4, x0 + bw, 0.6, 0.4);
+      pg.text(x0, y + bh + 16, s.name ? `${s.label}: ${s.name}` : s.label, 9, 'F1', 0.25);
+    });
+    y += 90;
+  }
 
   if (doc.showBank && (biz.bankName || biz.sortCode || biz.accountNumber)) {
     section('How to pay (bank transfer)', [

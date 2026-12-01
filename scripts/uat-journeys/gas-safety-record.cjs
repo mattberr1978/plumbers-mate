@@ -1,0 +1,58 @@
+// Landlord gas safety record: fill in one appliance, installation checks, sign, send, open the PDF, correct it.
+module.exports = async ({ BASE, g, check }) => {
+  const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
+  // The business details go at the top of every record (journeys run in file-name order, so save them here).
+  await g.goto(`${BASE}/inbox/settings/business`);
+  await g.getByRole('button', { name: 'Save my details' }).click();
+  await wait(g.getByText('Saved ✓'));
+  await g.goto(`${BASE}/inbox/certificates`);
+  await g.getByRole('button', { name: 'Start a new record' }).click();
+  await g.getByRole('link', { name: /1 · Landlord/ }).click();
+  await g.getByLabel('Landlord or agent name').fill('Lena Landlord');
+  await g.getByLabel('Landlord or agent address').fill('1 High Street, London SE12 0AA');
+  await g.getByLabel('Their mobile').fill('07700 900321');
+  await g.getByLabel('Property address').fill('4 Elm Road, Flat A, SE12 9XX');
+  await g.getByRole('button', { name: 'Save' }).click();
+  await g.getByRole('link', { name: 'Add an appliance' }).click();
+  await g.getByLabel('Where is it?').fill('Kitchen');
+  await g.getByLabel('Type (e.g. Boiler').fill('Boiler');
+  await g.getByLabel('Make').fill('Demo Boilers');
+  await g.getByLabel('Model').fill('Z1');
+  await g.getByLabel('Flue type').fill('Room sealed');
+  await g.getByLabel('Pressure (mbar)').fill('20');
+  for (const [q, a] of [['Is it the landlord’s appliance?', 'Yes'], ['Inspected?', 'Yes'], ['Safety device operating correctly?', 'Yes'], ['Ventilation satisfactory?', 'Yes'], ['Flue visual check', 'Pass'], ['Spillage / flue flow test', 'Pass'], ['Appliance serviced?', 'No'], ['Safe to use?', 'Yes']]) {
+    await g.getByRole('group', { name: q }).getByText(a, { exact: true }).click();
+  }
+  await g.getByRole('button', { name: 'Save appliance' }).click();
+  const listed = await wait(g.getByTestId('appliances-list').getByText(/Kitchen/));
+  const blocked = await wait(g.getByTestId('problems'));
+  check('GS1', 'Gas safety record: one appliance added, and it can’t be sent while unfinished', listed && blocked);
+
+  await g.getByRole('link', { name: /3 · Installation/ }).click();
+  for (const [q, a] of [['Gas tightness test', 'Pass'], ['Emergency control valve accessible?', 'Yes'], ['Protective equipotential bonding satisfactory?', 'Yes'], ['Pipework visual check OK?', 'Yes'], ['CO alarm fitted and tested?', 'Yes'], ['Warning notice issued?', 'No']]) {
+    await g.getByRole('group', { name: q }).getByText(a, { exact: true }).click();
+  }
+  await g.getByRole('button', { name: 'Save' }).click();
+  await g.getByRole('link', { name: /4 · Sign/ }).click();
+  const pad = g.getByTestId('pad-engineer');
+  await pad.waitFor({ timeout: 10000 });
+  const box = await pad.boundingBox();
+  await g.mouse.move(box.x + 20, box.y + 40); await g.mouse.down();
+  await g.mouse.move(box.x + 100, box.y + 100, { steps: 5 }); await g.mouse.move(box.x + 180, box.y + 50, { steps: 5 }); await g.mouse.up();
+  await g.getByRole('button', { name: 'Save signatures' }).click();
+  const ready = await wait(g.getByRole('link', { name: 'Looks good – send it' }));
+  check('GS2', 'Gas safety record: finished and signed, next check due shown', ready && await g.getByText(/Next check due by/).isVisible());
+
+  await g.getByRole('link', { name: 'Looks good – send it' }).click();
+  await g.getByRole('button', { name: 'Text it to the customer' }).click();
+  const sent = await wait(g.getByText('Sent by text ✓'));
+  const link = (await g.getByTestId('share-link').innerText()).trim();
+  const pdf = await g.request.get(`${BASE}${new URL(link).pathname}/pdf`);
+  const head = (await pdf.body()).subarray(0, 5).toString();
+  check('GS3', 'Gas safety record: sent to the landlord, PDF opens from the private link', sent && pdf.ok() && head === '%PDF-', `${pdf.status()} ${head}`);
+
+  await g.getByRole('button', { name: /Correct it/ }).click();
+  const v2 = await wait(g.getByRole('link', { name: /1 · Landlord/ }));
+  const needsSign = await wait(g.getByTestId('problems'));
+  check('GS4', 'Gas safety record: “Correct it” makes a new draft that needs signing again', v2 && needsSign);
+};
