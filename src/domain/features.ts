@@ -69,6 +69,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  certificates: {
+    label: 'Gas certificates',
+    description: 'Gary fills in a landlord gas safety record on his phone one appliance at a time, signs on the screen, and sends the PDF to the landlord. Needs the business details and documents switch to be on too.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

@@ -66,3 +66,9 @@ export function nextMorning10(now: Date): Date {
   const ymd = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
   return fromZonedTime(`${ymd}T10:00:00`, TZ);
 }
+
+/** Today's date in London as YYYY-MM-DD. */
+export function londonDate(now: Date): string {
+  const p = londonParts(now);
+  return `${p.year}-${String(p.month + 1).padStart(2, '0')}-${String(p.date).padStart(2, '0')}`;
+}

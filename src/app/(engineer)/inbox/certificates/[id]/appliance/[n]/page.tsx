@@ -1,0 +1,61 @@
+import { notFound } from 'next/navigation';
+import { getDb } from '@/db/client';
+import { blankAppliance } from '@/domain/gsr';
+import { getRecord } from '@/server/certificates';
+import { isFeatureOn } from '@/server/features';
+import { requireEngineer } from '@/server/session';
+import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { applianceAction } from '../../../actions';
+import { Choice, PFN, Text, YN, bigBtn, input } from '../../../fields';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Appliance' };
+
+export default async function AppliancePage({ params, searchParams }: { params: Promise<{ id: string; n: string }>; searchParams: Promise<{ error?: string }> }) {
+  const [{ id, n }, { error }] = await Promise.all([params, searchParams]);
+  const eng = await requireEngineer();
+  if (!isFeatureOn(eng, 'certificates') || !isFeatureOn(eng, 'paperwork')) notFound();
+  const found = await getRecord(await getDb(), eng.id, id);
+  if (!found || found.doc.status !== 'draft') notFound();
+  const idx = n === 'new' ? -1 : Number(n);
+  const a = idx >= 0 ? found.record.appliances[idx] : blankAppliance();
+  if (!a) notFound();
+  const count = found.record.appliances.length;
+  return (
+    <main className="mx-auto min-h-dvh max-w-lg pb-28">
+      <AppHeader title={idx >= 0 ? `Appliance ${idx + 1}` : `Appliance ${count + 1}`} sub={found.doc.number} back={{ href: `/inbox/certificates/${id}`, label: 'Record' }} />
+      <form action={applianceAction.bind(null, id, n)} className="space-y-3 px-[18px] pt-4">
+        {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
+        <Text name="location" label="Where is it? (e.g. Kitchen)" value={a.location} />
+        <Text name="type" label="Type (e.g. Boiler, Hob, Fire)" value={a.type} />
+        <Text name="make" label="Make" value={a.make} />
+        <Text name="model" label="Model" value={a.model} />
+        <Choice name="landlordsAppliance" label="Is it the landlord’s appliance?" value={a.landlordsAppliance} options={YN} />
+        <Choice name="inspected" label="Inspected?" value={a.inspected} options={YN} />
+        <Text name="flueType" label="Flue type (e.g. Room sealed, Open flue)" value={a.flueType} />
+        <div className="grid grid-cols-2 gap-3">
+          <Text name="pressureMbar" label="Pressure (mbar)" value={a.pressureMbar} inputMode="decimal" />
+          <Text name="heatInputKw" label="Heat input (kW)" value={a.heatInputKw} inputMode="decimal" />
+        </div>
+        <p className="text-sm text-dim">Fill in one of those two.</p>
+        <details className="rounded-[12px] bg-white p-3" open={!!(a.co || a.co2 || a.ratio)}>
+          <summary className="min-h-12 cursor-pointer py-3 font-semibold">Combustion reading (optional)</summary>
+          <div className="grid grid-cols-3 gap-2">
+            <Text name="co" label="CO ppm" value={a.co} inputMode="decimal" />
+            <Text name="co2" label="CO₂ %" value={a.co2} inputMode="decimal" />
+            <Text name="ratio" label="Ratio" value={a.ratio} inputMode="decimal" />
+          </div>
+        </details>
+        <Choice name="safetyDeviceCorrect" label="Safety device operating correctly?" value={a.safetyDeviceCorrect} options={YN} />
+        <Choice name="ventilationSatisfactory" label="Ventilation satisfactory?" value={a.ventilationSatisfactory} options={YN} />
+        <Choice name="flueVisual" label="Flue visual check" value={a.flueVisual} options={PFN} />
+        <Choice name="flueFlow" label="Spillage / flue flow test" value={a.flueFlow} options={PFN} />
+        <Choice name="serviced" label="Appliance serviced?" value={a.serviced} options={YN} />
+        <Choice name="safeToUse" label="Safe to use?" value={a.safeToUse} options={YN} />
+        <label className="block"><span className="font-semibold">Defects and what you did about them</span><textarea name="defects" defaultValue={a.defects} rows={3} className={`${input} py-2`} /></label>
+        <button className={`${bigBtn} bg-van text-white`}>Save appliance</button>
+      </form>
+      <AppTabs eng={eng} active="hours" />
+    </main>
+  );
+}
