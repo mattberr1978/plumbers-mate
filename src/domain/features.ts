@@ -71,7 +71,7 @@ export const FEATURES = {
   },
   certificates: {
     label: 'Gas certificates',
-    description: 'Gary fills in a landlord gas safety record on his phone one appliance at a time, signs on the screen, and sends the PDF to the landlord. Needs the business details and documents switch to be on too.',
+    description: 'Gary fills in a landlord gas safety record on his phone one appliance at a time, signs on the screen, and sends the PDF to the landlord. Also a gas warning notice (Immediately Dangerous or At Risk) for unsafe appliances, linked from the record. Needs the business details and documents switch to be on too.',
     demo: true,
     live: false,
   },

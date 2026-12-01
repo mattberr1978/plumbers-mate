@@ -9,6 +9,7 @@ import { blankAppliance, recordProblems, type Appliance } from '@/domain/gsr';
 import { saveBusinessDetails } from '@/server/business';
 import { CertificateError, correctRecord, getRecord, listRecords, startRecord, updateRecord } from '@/server/certificates';
 import { addProperty, createCustomer } from '@/server/customers';
+import { getNotice, listNotices, noticesForRecord, startNotice, updateNotice } from '@/server/notices';
 import { documentPdf, getDocument, sendDocument } from '@/server/documents';
 import { insertEngineer } from '../helpers';
 
@@ -88,5 +89,51 @@ describe('landlord gas safety record', () => {
     const other = await make({ paperwork: true, certificates: true });
     expect(await getRecord(db, other.id, d.id)).toBeNull();
     expect(await listRecords(db, other.id)).toHaveLength(0);
+  });
+});
+
+describe('gas warning notice', () => {
+  const sign = [[[0.1, 0.2], [0.6, 0.5]]] as [number, number][][];
+  const unsafeRecord = async () => {
+    const d = await startRecord(db, eng, {}, clock);
+    await updateRecord(db, eng, d.id, (r) => { r.landlordName = 'Lena'; r.propertyAddress = '4 Elm Rd'; r.appliances = [{ ...done(), safeToUse: 'no', defects: 'Flue leaking' }]; }, { customerPhone: '+447700900321' });
+    return d;
+  };
+
+  it('starts from an unsafe appliance with what we already know, and links back to the record', async () => {
+    const rec = await unsafeRecord();
+    const n = await startNotice(db, eng, { recordId: rec.id, applianceIndex: 0 }, clock);
+    expect(n.number).toBe('WN-0001');
+    const { notice } = (await getNotice(db, eng.id, n.id))!;
+    expect(notice).toMatchObject({ classification: null, customerName: 'Lena', propertyAddress: '4 Elm Rd', location: 'Kitchen', appliance: 'Boiler Demo X1', whatsWrong: 'Flue leaking', recordNumber: 'GSR-0001', permissionRefused: null, action: null });
+    expect((await noticesForRecord(db, eng.id, rec.id)).map((x) => x.doc.id)).toEqual([n.id]);
+    expect(n.customerPhone).toBe('+447700900321');
+  });
+
+  it('works on its own, can’t be sent until finished, then sends and renders a PDF; sent can’t be edited', async () => {
+    const n = await startNotice(db, eng, {}, clock);
+    expect((await sendDocument(db, p, eng, n.id, 'sms', clock)).error).toMatch(/isn’t finished/);
+    await updateNotice(db, eng, n.id, (x) => {
+      Object.assign(x, { classification: 'ID', customerName: 'Sam', propertyAddress: '9 Oak Rd', appliance: 'Gas fire', whatsWrong: 'CO spillage', action: 'disconnected', permissionRefused: true, riddor: true, engineerSignature: sign });
+    }, { customerPhone: '+447700900123' });
+    expect((await sendDocument(db, p, eng, n.id, 'sms', clock)).ok).toBe(true);
+    const pdf = await documentPdf(db, eng.id, (await getDocument(db, eng.id, n.id))!);
+    expect(Buffer.from(pdf!.subarray(0, 5)).toString()).toBe('%PDF-');
+    await expect(updateNotice(db, eng, n.id, (x) => { x.whatsWrong = 'x'; })).rejects.toBeInstanceOf(CertificateError);
+  });
+
+  it('forgets the RIDDOR box unless it is Immediately Dangerous', async () => {
+    const n = await startNotice(db, eng, {}, clock);
+    const x = await updateNotice(db, eng, n.id, (y) => { y.classification = 'AR'; y.riddor = true; });
+    expect(x.riddor).toBe(false);
+  });
+
+  it('does nothing with the flag off, and other engineers can’t see it', async () => {
+    const off = await make({ paperwork: true, certificates: false });
+    await expect(startNotice(db, off, {}, clock)).rejects.toBeInstanceOf(CertificateError);
+    const n = await startNotice(db, eng, {}, clock);
+    const other = await make({ paperwork: true, certificates: true });
+    expect(await getNotice(db, other.id, n.id)).toBeNull();
+    expect(await listNotices(db, other.id)).toHaveLength(0);
   });
 });

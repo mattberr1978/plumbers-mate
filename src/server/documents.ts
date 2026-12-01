@@ -10,6 +10,7 @@ import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { renderDocumentPdf, type PdfDocument } from '@/lib/pdf/template';
 import { gsrFromContent, recordProblems, recordSections } from '@/domain/gsr';
+import { noticeFromContent, noticeProblems, noticeSections } from '@/domain/warning';
 import { isFeatureOn } from './features';
 import { isOptedOut, recordOutbound } from './enquiries';
 import { getBusinessDetails } from './business';
@@ -76,6 +77,11 @@ function toPdfDocument(d: Document): PdfDocument {
     const sig = (label: string, strokes: [number, number][][] | null, name?: string) => (strokes ? [{ label, name, strokes }] : []);
     return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: gsr.landlordName, propertyAddress: gsr.propertyAddress, sections: recordSections(gsr), signatures: [...sig('Engineer', gsr.engineerSignature, gsr.engineerName), ...sig('Customer (optional)', gsr.customerSignature)] };
   }
+  const wn = d.type === 'warning_notice' ? noticeFromContent(d.content) : null;
+  if (wn) {
+    const sig = (label: string, strokes: [number, number][][] | null, name?: string) => (strokes ? [{ label, name, strokes }] : []);
+    return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: wn.customerName, propertyAddress: wn.propertyAddress, sections: noticeSections(wn), signatures: [...sig('Engineer', wn.engineerSignature, wn.engineerName), ...sig('Customer (optional)', wn.customerSignature)] };
+  }
   return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: d.customerName, propertyAddress: d.propertyAddress, sections: c.sections, showBank: c.showBank };
 }
 
@@ -98,6 +104,8 @@ export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: stri
   if (d.status === 'void') return { ok: false, error: 'This document has been cancelled' };
   const gsr = d.type === 'gas_safety_record' ? gsrFromContent(d.content) : null;
   if (d.type === 'gas_safety_record' && (!gsr || recordProblems(gsr).length)) return { ok: false, error: 'This record isn’t finished yet' };
+  const wn = d.type === 'warning_notice' ? noticeFromContent(d.content) : null;
+  if (d.type === 'warning_notice' && (!wn || noticeProblems(wn).length)) return { ok: false, error: 'This notice isn’t finished yet' };
   if (!(await getBusinessDetails(db, eng.id))) return { ok: false, error: 'Fill in your business details first' };
   if (via === 'sms' && !d.customerPhone) return { ok: false, error: 'No mobile number for this customer' };
   if (via === 'email' && !d.customerEmail) return { ok: false, error: 'No email address for this customer' };
