@@ -11,7 +11,7 @@ import { bigBtn } from './fields';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Gas safety records' };
-const STATUS = { draft: 'Not finished', sent: 'Sent', void: 'Cancelled' } as const;
+const STATUS: Record<string, string> = { draft: 'Not finished', sent: 'Sent', paid: 'Sent', void: 'Cancelled' };
 
 export default async function CertificatesPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const eng = await requireEngineer();
