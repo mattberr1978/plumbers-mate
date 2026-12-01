@@ -157,7 +157,7 @@ export async function isOptedOut(db: Db, engId: string, phone: string): Promise<
   return rows.length > 0;
 }
 
-async function recordOutbound(db: Db, eng: Engineer, enquiryId: string | null, kind: MessageKind, to: string, body: string, sid: string) {
+export async function recordOutbound(db: Db, eng: Engineer, enquiryId: string | null, kind: MessageKind, to: string, body: string, sid: string) {
   await withTenant(db, eng.id, (tx) =>
     tx.insert(messages).values({ engineerId: eng.id, enquiryId, direction: 'out', kind, toNumber: to, fromNumber: eng.businessNumber, body, providerSid: sid }),
   );

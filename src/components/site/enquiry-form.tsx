@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
+import { HEARD_ABOUT } from '@/domain/heard-about';
 import InstallFields, { PhotoInputs } from '@/components/install-fields';
 import { sendEnquiry, type EnquiryFormState } from '@/app/site/[slug]/actions';
 
@@ -18,7 +19,7 @@ function Err({ msg, id }: { msg?: string; id: string }) {
   return msg ? <p id={id} className="mt-1 text-[15px] font-semibold text-[#991b1b]">{msg}</p> : null;
 }
 
-export default function EnquiryForm({ slug, first, callbackFrom }: { slug: string; first: string; callbackFrom: string }) {
+export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout = false }: { slug: string; first: string; callbackFrom: string; askHeardAbout?: boolean }) {
   const [state, action, pending] = useActionState<EnquiryFormState, FormData>(sendEnquiry.bind(null, slug), { ok: false, errors: {} });
   const [job, setJob] = useState('');
   const e = state.errors;
@@ -70,6 +71,14 @@ export default function EnquiryForm({ slug, first, callbackFrom }: { slug: strin
       <label className="block font-semibold text-ink">Anything else? <span className="font-normal text-slate-500">(optional)</span>
         <textarea name="message" rows={3} maxLength={2000} className={field} />
       </label>
+      {askHeardAbout && (
+        <label className="block font-semibold text-ink">How did you hear about us? <span className="font-normal text-slate-500">(optional)</span>
+          <select name="heardAbout" defaultValue="" className={field}>
+            <option value="">Choose…</option>
+            {HEARD_ABOUT.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
+          </select>
+        </label>
+      )}
       <Err id="err-form" msg={e.form} />
       <button disabled={pending} className="min-h-14 w-full rounded-md bg-primary px-6 text-lg font-bold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 sm:w-auto">
         {pending ? 'Sending…' : `Send to ${first}`}

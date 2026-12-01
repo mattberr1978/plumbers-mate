@@ -1,0 +1,49 @@
+import { z } from 'zod';
+
+/** Everything printed on every certificate and invoice. Bank details are for invoices only and are never logged. */
+export const BusinessDetailsSchema = z.object({
+  tradingName: z.string().trim().min(1, 'Add your trading name').max(100),
+  companyName: z.string().trim().max(100).default(''),
+  companyNumber: z.string().trim().max(20).default(''),
+  address: z.string().trim().min(1, 'Add your business address').max(300),
+  gasSafeNumber: z.string().trim().regex(/^\d{5,8}$/, 'Gas Safe registration number is 5 to 8 digits'),
+  engineerName: z.string().trim().min(1, 'Add your name').max(100),
+  licenceNumber: z.string().trim().max(30).default(''),
+  phone: z.string().trim().min(1, 'Add your phone number').max(30),
+  email: z.string().trim().max(120).refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'That email doesn’t look right').default(''),
+  bankName: z.string().trim().max(60).default(''),
+  sortCode: z.string().trim().refine((v) => v === '' || /^\d{2}-?\d{2}-?\d{2}$/.test(v), 'Sort code is six digits, like 00-00-00').default(''),
+  accountNumber: z.string().trim().refine((v) => v === '' || /^\d{8}$/.test(v), 'Account number is eight digits').default(''),
+  /** Assumed: 14 days. */
+  paymentTermsDays: z.coerce.number().int().min(0, 'Between 0 and 120 days').max(120, 'Between 0 and 120 days').default(14),
+  /** Assumed: off – no VAT is shown. */
+  vatRegistered: z.coerce.boolean().default(false),
+  vatNumber: z.string().trim().max(20).default(''),
+});
+export type BusinessDetails = z.infer<typeof BusinessDetailsSchema>;
+
+/** An obviously fake account for the demo (never a real one). */
+export function demoBusinessDetails(): BusinessDetails {
+  return {
+    tradingName: 'Gary Gas',
+    companyName: 'Gary Gas Heating Ltd',
+    companyNumber: '00000000',
+    address: '1 Demo Street, Lee, London SE12 0AA',
+    gasSafeNumber: '000000',
+    engineerName: 'Gary Gas',
+    licenceNumber: '0000000',
+    phone: '020 7946 0000',
+    email: 'gary@example.com',
+    bankName: 'Demo Bank (not real)',
+    sortCode: '00-00-00',
+    accountNumber: '00000000',
+    paymentTermsDays: 14,
+    vatRegistered: false,
+    vatNumber: '',
+  };
+}
+
+export const DEFAULT_BUSINESS: BusinessDetails = {
+  tradingName: '', companyName: '', companyNumber: '', address: '', gasSafeNumber: '', engineerName: '', licenceNumber: '', phone: '', email: '',
+  bankName: '', sortCode: '', accountNumber: '', paymentTermsDays: 14, vatRegistered: false, vatNumber: '',
+};

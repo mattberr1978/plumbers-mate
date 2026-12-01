@@ -57,6 +57,18 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  heardAbout: {
+    label: 'How did you hear about us?',
+    description: 'The website form asks customers how they heard about Gary (optional), the answer shows on the enquiry, and the metrics page counts them for the last 7 days.',
+    demo: true,
+    live: false,
+  },
+  paperwork: {
+    label: 'Business details and documents',
+    description: 'Gary fills in his business details once (name, Gas Safe number, bank details); they go on tidy PDF documents he can text or email to customers through a private link.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;
