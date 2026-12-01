@@ -9,6 +9,7 @@ import type { Outcome } from '@/domain/types';
 import type { BookingSlot } from '@/domain/booking';
 import { bookEnquiry, cancelBooking } from '@/server/bookings';
 import { callBack, closeEnquiry, declineEnquiry, reopenEnquiry, snoozeEnquiry } from '@/server/inbox';
+import { startDueJob } from '@/server/reminders';
 import { scheduleReviewRequest } from '@/server/reviews';
 import { requireEngineer } from '@/server/session';
 
@@ -85,4 +86,11 @@ export async function cancelBookingAction(id: string) {
   await cancelBooking(db, getProviders(db), eng, id, systemClock);
   revalidatePath('/inbox');
   redirect(`/inbox/${id}`);
+}
+
+/** Due soon list: start a service job for this landlord's property, then go to it (where Book it lives). */
+export async function bookInDueAction(documentId: string) {
+  const eng = await requireEngineer();
+  const id = await startDueJob(await getDb(), eng, documentId, systemClock);
+  redirect(id ? `/inbox/${id}` : '/inbox/jobs');
 }

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
+import { kindOf } from '@/domain/gsr';
 import { getRecord } from '@/server/certificates';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
@@ -17,17 +18,19 @@ export default async function DetailsPage({ params, searchParams }: { params: Pr
   const found = await getRecord(await getDb(), eng.id, id);
   if (!found || found.doc.status !== 'draft') notFound();
   const { doc, record: r } = found;
+  const kind = kindOf(r);
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Landlord and property" sub={doc.number} back={{ href: `/inbox/certificates/${id}`, label: 'Record' }} />
+      <AppHeader title={kind === 'landlord' ? 'Landlord and property' : 'Customer and property'} sub={doc.number} back={{ href: `/inbox/certificates/${id}`, label: 'Record' }} />
       <form action={detailsAction.bind(null, id)} className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
-        <Text name="landlordName" label="Landlord or agent name" value={r.landlordName} autoComplete="off" />
-        <Text name="landlordAddress" label="Landlord or agent address" value={r.landlordAddress} />
+        <Text name="landlordName" label={kind === 'landlord' ? 'Landlord or agent name' : kind === 'homeowner' ? 'Homeowner name' : 'Customer name'} value={r.landlordName} autoComplete="off" />
+        {kind === 'landlord' ? <Text name="landlordAddress" label="Landlord or agent address" value={r.landlordAddress} /> : <input type="hidden" name="landlordAddress" value={r.landlordAddress} />}
         <Text name="phone" label="Their mobile (to text the record)" value={doc.customerPhone ?? ''} inputMode="tel" />
         <Text name="email" label="Their email (optional)" value={doc.customerEmail ?? ''} type="email" />
         <Text name="propertyAddress" label="Property address" value={r.propertyAddress} />
-        <Text name="checkDate" label="Date of the check" value={r.checkDate} type="date" />
+        <Text name="checkDate" label={kind === 'service' ? 'Date of the service' : 'Date of the check'} value={r.checkDate} type="date" />
+        {kind !== 'landlord' && <Text name="nextDue" label={kind === 'service' ? 'Next service due (optional)' : 'Next check due (optional)'} value={r.nextDue ?? ''} type="date" />}
         <button className={`${bigBtn} bg-van text-white`}>Save</button>
       </form>
       <AppTabs eng={eng} active="hours" />

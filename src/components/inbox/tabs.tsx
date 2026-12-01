@@ -9,7 +9,7 @@ export type AppTab = 'inbox' | 'jobs' | 'hours' | 'ideas';
 export function AppTabs({ eng, active, newCount = 0 }: { eng: Engineer; active: AppTab; newCount?: number }) {
   const tabs = [
     { key: 'inbox', href: '/inbox', label: 'Inbox', Icon: Inbox, show: true },
-    { key: 'jobs', href: '/inbox/jobs', label: 'Jobs', Icon: CalendarDays, show: isFeatureOn(eng, 'bookIt') },
+    { key: 'jobs', href: '/inbox/jobs', label: 'Jobs', Icon: CalendarDays, show: isFeatureOn(eng, 'bookIt') || (isFeatureOn(eng, 'certReminders') && isFeatureOn(eng, 'certificates') && isFeatureOn(eng, 'paperwork')) },
     { key: 'hours', href: '/inbox/settings', label: 'Hours', Icon: Clock, show: true },
     { key: 'ideas', href: '/inbox/feedback', label: 'Ideas', Icon: MessageSquare, show: isFeatureOn(eng, 'feedback') },
   ].filter((t) => t.show);
