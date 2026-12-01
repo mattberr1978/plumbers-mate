@@ -75,6 +75,14 @@ describe('documents – on', () => {
     expect(pdf.trimEnd().endsWith('%%EOF')).toBe(true);
   });
 
+  it('still makes a PDF before the business details are saved, using the engineer’s name', async () => {
+    const fresh = await make(true);
+    const a = await createSampleDocument(db, fresh, clock);
+    const pdf = await documentPdf(db, fresh.id, a);
+    expect(pdf).toBeTruthy();
+    expect(Buffer.from(pdf!).toString('latin1')).toContain(fresh.businessName);
+  });
+
   it('shows bank details only when the document asks for them', async () => {
     const inv = await doc({ type: 'invoice', content: { showBank: true } });
     const pdf = Buffer.from((await documentPdf(db, eng.id, inv))!).toString('latin1');

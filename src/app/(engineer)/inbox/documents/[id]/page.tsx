@@ -13,6 +13,7 @@ import { markPaidAction, reissueAction, remindAction } from '../../invoices/acti
 import { correctAction } from '../../certificates/actions';
 import { noticesForRecord } from '@/server/notices';
 import { revokeAction, sendAction, voidAction } from '../actions';
+import { getBusinessDetails } from '@/server/business';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Document' };
@@ -27,6 +28,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const d = await getDocument(await getDb(), eng.id, id);
   if (!d) notFound();
   const void_ = d.status === 'void';
+  const hasBusiness = !!(await getBusinessDetails(await getDb(), eng.id));
   const notices = d.type === 'gas_safety_record' && isFeatureOn(eng, 'certificates') ? await noticesForRecord(await getDb(), eng.id, d.id) : [];
   const isInvoice = d.type === 'invoice' && isFeatureOn(eng, 'invoices');
   const inv = isInvoice ? invoiceContent(d) : null;
@@ -45,6 +47,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
             <span className="block text-dim">{d.status === 'paid' ? `Paid ${inv.paidAt ? longDate(inv.paidAt) : ''}` : `${d.status === 'draft' ? 'Not sent yet · ' : ''}Due ${longDate(inv.dueDate)}`}</span>
           </div>
         )}
+        {!hasBusiness && <p role="status" className="rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]"><b className="block">Add your business details</b>Your company name, address{d.type === 'invoice' ? ' and bank details' : ' and Gas Safe licence'} aren’t on this yet. <Link href="/inbox/settings/business" className="font-bold underline">Add them</Link> – they’ll print on every document.</p>}
         <a href={`/inbox/documents/${d.id}/pdf`} className={`${btn} bg-ochre text-van`}>Open the PDF</a>
         {inv && d.status === 'draft' && <Link href={`/inbox/invoices/${d.id}/edit`} className={`${btn} border-2 border-van bg-white text-van`}>Change the lines</Link>}
         {inv && d.status === 'sent' && isOverdue(inv.dueDate, systemClock.now()) && (
