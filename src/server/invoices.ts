@@ -1,11 +1,15 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
+import type { Providers } from '@/providers';
 import { withTenant } from '@/db/client';
-import { customers, documents, properties, type Document, type Engineer } from '@/db/schema';
+import { customers, documents, engineers, properties, type Document, type Engineer } from '@/db/schema';
 import { DEFAULT_BUSINESS } from '@/domain/business';
-import { DEFAULT_QUICK_ITEMS, dueDate, formatMoney, invoiceTotals, isOverdue, longDate, type InvoiceContent, type InvoiceLine, type QuickItem } from '@/domain/invoices';
+import { AUTO_REMINDER_DAYS, DEFAULT_QUICK_ITEMS, dueDate, formatMoney, invoiceTotals, isOverdue, longDate, type InvoiceContent, type InvoiceLine, type QuickItem } from '@/domain/invoices';
 import type { Clock } from '@/domain/time';
-import { createDocument, getDocument, voidDocument } from './documents';
+import { createDocument, getDocument, shareUrl, voidDocument } from './documents';
+import { isOptedOut, recordOutbound } from './enquiries';
+import { randomBytes } from 'node:crypto';
+import { render } from './templates';
 import { getBusinessDetails } from './business';
 import { isFeatureOn } from './features';
 import { mergeSettings } from './settings';
@@ -24,7 +28,7 @@ export async function quickItems(eng: Pick<Engineer, 'settings'>): Promise<Quick
 }
 
 /** The next invoice number to use is at least startNumber (to carry on from GasApp), else one more than the highest so far. */
-export async function saveInvoiceSettings(db: Db, engId: string, input: { startNumber?: number; quickItems?: QuickItem[] }) {
+export async function saveInvoiceSettings(db: Db, engId: string, input: { startNumber?: number; quickItems?: QuickItem[]; autoReminder?: boolean; reminderText?: string }) {
   const { findEngineerById } = await import('./enquiries');
   const eng = await findEngineerById(db, engId);
   if (!eng) throw new InvoiceError('Engineer not found');
@@ -34,7 +38,16 @@ export async function saveInvoiceSettings(db: Db, engId: string, input: { startN
     next.startNumber = input.startNumber;
   }
   if (input.quickItems) next.quickItems = input.quickItems.filter((q) => q.description.trim()).map((q) => ({ description: q.description.trim().slice(0, 80), pricePence: Math.max(0, Math.round(q.pricePence)) }));
-  await mergeSettings(db, engId, { invoice: next });
+  if (input.autoReminder !== undefined) next.autoReminder = input.autoReminder;
+  const patch: Parameters<typeof mergeSettings>[2] = { invoice: next };
+  if (input.reminderText !== undefined) {
+    const t = input.reminderText.trim().slice(0, 400);
+    const { DEFAULT_TEMPLATES } = await import('./templates');
+    const rest = { ...eng.settings.templates };
+    if (t && t !== DEFAULT_TEMPLATES.invoiceReminder) rest.invoiceReminder = t; else delete rest.invoiceReminder;
+    patch.templates = rest;
+  }
+  await mergeSettings(db, engId, patch);
 }
 
 function cleanLines(lines: InvoiceLine[]): InvoiceLine[] {
@@ -144,4 +157,55 @@ export async function listInvoices(db: Db, engId: string, clock: Clock): Promise
     paid: all.filter((d) => d.status === 'paid').sort(newest),
     owedPence: sent.reduce((s, d) => s + invoiceContent(d).totalPence, 0),
   };
+}
+
+/** Days between two London dates (YYYY-MM-DD). */
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+
+/**
+ * Text the customer a polite reminder with their private link to the invoice. Only for a sent, unpaid invoice that is
+ * past its due date. Wording is the editable `invoiceReminder` template.
+ */
+export async function sendInvoiceReminder(db: Db, p: Providers, eng: Engineer, id: string, clock: Clock, opts: { auto?: boolean } = {}): Promise<{ ok: boolean; error?: string }> {
+  mustBeOn(eng);
+  const d = await mustGetInvoice(db, eng, id);
+  const c = invoiceContent(d);
+  if (d.status !== 'sent') return { ok: false, error: d.status === 'paid' ? 'This invoice is already paid' : 'Send the invoice first' };
+  if (!isOverdue(c.dueDate, clock.now())) return { ok: false, error: `This invoice isn’t overdue yet (due ${longDate(c.dueDate)})` };
+  if (!d.customerPhone) return { ok: false, error: 'No mobile number for this customer' };
+  if (await isOptedOut(db, eng.id, d.customerPhone)) return { ok: false, error: 'This customer has asked not to get texts' };
+  const today = dueDate(clock.now(), 0);
+  const token = d.shareToken ?? randomBytes(24).toString('base64url');
+  const body = render(eng, 'invoiceReminder', { number: d.number, amount: formatMoney(c.totalPence), due: longDate(c.dueDate), link: shareUrl(token) });
+  try {
+    const { sid } = await p.messenger.send({ from: eng.businessNumber, to: d.customerPhone, body });
+    await recordOutbound(db, eng, null, 'invoice_reminder', d.customerPhone, body, sid);
+  } catch (e) {
+    console.error('Sending an invoice reminder failed:', (e as Error).message);
+    return { ok: false, error: 'It didn’t send. Please try again.' };
+  }
+  await save(db, eng, id, { ...c, remindedAt: today, ...(opts.auto ? { autoRemindedAt: today } : {}) }, d.shareToken ? {} : { shareToken: token });
+  return { ok: true };
+}
+
+/**
+ * Cron job: for engineers who switched on automatic reminders, text once for each invoice that is 7 days past its due date.
+ * At most one automatic reminder per invoice, however often this runs. Returns texts sent.
+ */
+export async function runInvoiceReminders(db: Db, p: Providers, clock: Clock): Promise<number> {
+  const today = dueDate(clock.now(), 0);
+  let sent = 0;
+  for (const eng of await db.select().from(engineers)) {
+    if (!eng.settings.invoice?.autoReminder || !isFeatureOn(eng, 'invoices') || !isFeatureOn(eng, 'paperwork')) continue;
+    const sentInvoices = await withTenant(db, eng.id, (tx) => tx.select().from(documents).where(and(eq(documents.type, 'invoice'), eq(documents.status, 'sent'))));
+    for (const d of sentInvoices) {
+      const c = invoiceContent(d);
+      if (c.autoRemindedAt || daysBetween(c.dueDate, today) < AUTO_REMINDER_DAYS) continue;
+      // Claim it first, so a failed text or an overlapping run can never send a second one.
+      await save(db, eng, d.id, { ...c, autoRemindedAt: today });
+      const r = await sendInvoiceReminder(db, p, eng, d.id, clock, { auto: true });
+      if (r.ok) sent++;
+    }
+  }
+  return sent;
 }
