@@ -234,5 +234,86 @@
     "question": "What would feel like a fair monthly price for this?",
     "why": "Helps set the price for other engineers.",
     "type": "text"
+  },
+  {
+    "id": "divert-ok",
+    "relatesTo": [
+      "go-live"
+    ],
+    "question": "Would you be happy for calls you miss on your O2 mobile to divert to Plumbers Mate (it answers, takes a message and texts the customer)?",
+    "why": "Decides how the phone side goes live.",
+    "type": "choice",
+    "options": [
+      "Yes",
+      "No",
+      "Not sure – talk to me"
+    ]
+  },
+  {
+    "id": "gasapp-forms",
+    "relatesTo": [
+      "R1",
+      "R2",
+      "R3"
+    ],
+    "question": "Which GasApp forms do you actually use?",
+    "why": "So we build the certificates you need and nothing else.",
+    "type": "text",
+    "hint": "e.g. landlord record, homeowner record, service record, warning notice, Benchmark…"
+  },
+  {
+    "id": "cis",
+    "relatesTo": [
+      "I1"
+    ],
+    "question": "When you invoice T Brown, do you take CIS off on your invoice, or do they pay you on their own statement?",
+    "why": "Decides whether invoices need a CIS line.",
+    "type": "choice",
+    "options": [
+      "I take CIS off on my invoice",
+      "They do it on their statement",
+      "Not sure"
+    ]
+  },
+  {
+    "id": "invoice-number",
+    "relatesTo": [
+      "I1",
+      "I3"
+    ],
+    "question": "What's your next invoice number in GasApp, and do you use different letters for different customers (like TBG for T Brown)?",
+    "why": "So your invoice numbers carry on without a gap.",
+    "type": "text",
+    "hint": "e.g. next is TBG0208; private jobs use INV…"
+  },
+  {
+    "id": "send-records",
+    "relatesTo": [
+      "R1",
+      "C8"
+    ],
+    "question": "How do you send gas safety records to landlords – and do tenants get a copy from you?",
+    "why": "Decides the send buttons and whether the tenant gets a text too.",
+    "type": "choice",
+    "options": [
+      "Email to landlord",
+      "Text to landlord",
+      "Both",
+      "Landlord and tenant both get one"
+    ]
+  },
+  {
+    "id": "photo-jobs",
+    "relatesTo": [
+      "G4"
+    ],
+    "question": "Which enquiries should get the 'send a photo of your boiler, data badge and pipework' text?",
+    "why": "Your idea – this decides when it's sent.",
+    "type": "choice",
+    "options": [
+      "Every boiler job",
+      "Breakdowns and new boilers only",
+      "New boilers only"
+    ]
   }
 ]

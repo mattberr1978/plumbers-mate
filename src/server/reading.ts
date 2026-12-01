@@ -5,24 +5,32 @@ import { enquiries, messages, type Engineer, type Enquiry } from '@/db/schema';
 import { extractPostcode, isFullPostcode } from '@/domain/postcode';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
-import { FLAGS } from '@/providers/types';
+import { FLAGS, type Flag, type Reading } from '@/providers/types';
 import { bigJobLabel } from '@/domain/bigjob';
+import { installSummary, type InstallAnswersLike } from '@/domain/install-summary';
 import { isFeatureOn } from './features';
 import { enrichEnquiry, getEnquiry, inboxLink, sendEngineerSms } from './enquiries';
 
 /**
  * Run the reader over an enquiry's text and store what it finds – for the engineer only.
  * Name, address and postcode are only filled in when missing; summary, boiler and flags follow the latest text.
+ * Boiler-quote answers (web form or photo link) feed the summary too, so a form with no message still gets one.
  */
 export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryId: string, clock: Clock): Promise<Enquiry> {
   const e = await getEnquiry(db, eng.id, enquiryId);
-  if (!e?.transcript?.trim()) return e!;
-  const r = await p.reader.read(e.transcript, { engineerFirstName: eng.branding.ownerFirstName });
+  const answers = (e?.installAnswers ?? null) as InstallAnswersLike | null;
+  if (!e || (!e.transcript?.trim() && !answers)) return e!;
+  const said = e.transcript?.trim() ?? '';
+  const r: Reading = said
+    ? await p.reader.read(said, { engineerFirstName: eng.branding.ownerFirstName })
+    : { customerName: null, address: null, postcode: null, summary: null, boilerMake: null, flags: [] };
   // Phone option 3 is "new boiler or anything else": treat it as a boiler quote when they say so.
-  const wantsBoiler = e.jobType === 'other' && /\b(new|replace(?:ment)?|install(?:ation)?|quote)\b[\w\s]{0,20}\b(boiler|combi)\b|\b(boiler|combi)\b[\w\s]{0,15}\b(replace(?:ment)?|quote|install(?:ation)?)\b/i.test(e.transcript);
+  const wantsBoiler = e.jobType === 'other' && !!said && /\b(new|replace(?:ment)?|install(?:ation)?|quote)\b[\w\s]{0,20}\b(boiler|combi)\b|\b(boiler|combi)\b[\w\s]{0,15}\b(replace(?:ment)?|quote|install(?:ation)?)\b/i.test(said);
   // Big jobs are only noticed while the feature is on, so with it off nothing changes.
   const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
-  const readFlags = bigJobsOn ? r.flags : r.flags.filter((f) => f !== 'big_job');
+  // Filling in the boiler-quote form is itself a big job.
+  const allFlags: Flag[] = answers ? [...r.flags, 'big_job'] : r.flags;
+  const readFlags = bigJobsOn ? allFlags : allFlags.filter((f) => f !== 'big_job');
   const needsPostcode = !e.postcode || !isFullPostcode(e.postcode);
   // Only a valid full postcode is trusted, so the customer is still asked when it's partial or garbled.
   const pc = r.postcode ? extractPostcode(r.postcode) : null;
@@ -33,7 +41,7 @@ export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryI
       .set({
         customerName: e.customerName ?? r.customerName,
         address: e.address ?? r.address,
-        summary: r.summary ?? e.summary,
+        summary: answers ? installSummary(r.summary ?? (said ? e.summary : null), answers) : r.summary ?? e.summary,
         boilerMake: r.boilerMake ?? e.boilerMake,
         flags: FLAGS.filter((f) => e.flags.includes(f) || readFlags.includes(f)),
         ...(newPostcode ? { postcode: newPostcode } : {}),
@@ -59,7 +67,7 @@ export async function applyReading(db: Db, p: Providers, eng: Engineer, enquiryI
     );
     if (!sent.length) {
       const where = updated.outcode ? [updated.outcode, updated.areaName].filter(Boolean).join(' ') : 'postcode ?';
-      await sendEngineerSms(db, p, eng, 'big_job_alert', `BIG JOB: ${bigJobLabel(e.transcript)}, ${where}. ${inboxLink(e.id)}`, e.id);
+      await sendEngineerSms(db, p, eng, 'big_job_alert', `BIG JOB: ${said ? bigJobLabel(said) : 'new boiler quote'}, ${where}. ${inboxLink(e.id)}`, e.id);
     }
   }
   void clock;

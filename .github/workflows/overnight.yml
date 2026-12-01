@@ -1,0 +1,38 @@
+name: Overnight builds
+
+# Starts one builder per job ID listed in docs/overnight-jobs.txt, just after midnight UK time.
+# Jobs that already have an open or merged agent PR are skipped, so the list can stay as it is.
+# Edit the list (one ID per line) to choose tomorrow night's jobs. Run it now from the Actions tab if you like.
+on:
+  schedule:
+    - cron: "7 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  pull-requests: read
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start a builder for each listed job
+        run: |
+          started=0
+          existing=$(gh pr list --state all --limit 200 --json headRefName -q '.[].headRefName')
+          while read -r id _; do
+            case "$id" in ''|\#*) continue ;; esac
+            if echo "$existing" | grep -q "^agent/${id}-"; then
+              echo "$id: already has a pull request – skipping"
+              continue
+            fi
+            echo "$id: starting a builder"
+            gh workflow run claude-builder.yml -f job="$id"
+            started=$((started + 1))
+            sleep 90   # spread them out a little
+          done < docs/overnight-jobs.txt
+          echo "Started $started builder(s)."
