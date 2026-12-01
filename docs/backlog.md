@@ -15,7 +15,49 @@ Theme: **never miss a big job – win the work – and do the paperwork in the s
 
 ## Ready
 
-> **Top priority (30 Nov 2026): certificates and invoices** – the P, R and I jobs below go first, in order. Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
+> **Top priority (30 Nov 2026): certificates and invoices** – the D, R and I jobs below go first, in order (D1, R5, I3 are the "look professional" jobs added 1 Dec; P1, P2, R1, I1, R2, R3 are built). Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
+
+### D1 · Proper PDF engine (shared by certificates and invoices)
+**Flag:** none (internal – same PDFs, better output)
+**Needs:** R2, R3 merged
+**Why:** the home-made PDF writer can't draw tables or coloured cells, mis-prints characters outside Windows-1252 (CO₂ comes out as "CO?"), and long labels overlap their values. Certificates and invoices need to look as good as GasApp's.
+**Done when:**
+- PDFs are drawn with a maintained pure-JavaScript library that runs in Render's 512 MB (e.g. `pdfkit` or `pdf-lib`; **not** headless Chrome) with an embedded open-licence font (e.g. Inter or Source Sans 3) so £, –, ₂ and ’ all print.
+- A small table helper: column widths, header row with fill colour, cell borders, text wrapping inside cells, row height grows with the text, repeats the header on a new page.
+- A4 portrait and A4 **landscape** pages; optional logo (Gary uploads it in Business details – PNG/JPG, max 1 MB) printed top right.
+- Existing document types still render; tests check the PDF opens, has the right page count/orientation, and that "CO₂" and "£" are in the text layer.
+**Touches:** `src/lib/pdf/`, Business details (logo upload), `package.json`.
+
+### R5 · Gas safety record that looks like the real thing
+**Flag:** `certificates`
+**Needs:** D1
+**What Gary gets:** a landlord/homeowner gas safety record on **one landscape A4 page** in the familiar grid layout landlords and agents expect – same blocks, same order as the GasApp record he issues now (layout only; Plumbers Mate's own colours, no GasApp branding).
+**Done when (PDF layout, top to bottom):**
+- **Title row:** "Domestic Landlord / Homeowner Gas Safety Record" (or Homeowner / Boiler service record), then a small 2×2 grid: Date · Ref (his own job ref, optional) / Gas Safe Reg No · Record no. Gary's logo top right.
+- **Three boxes side by side:** *Details of registered business* (name, address, postcode, contact number) · *Landlord / homeowner / agent* (name, address, postcode, contact number) · *Details of site* (occupier/tenant name, address, postcode, contact number) – coloured header band, label cells tinted, value cells white.
+- **Appliance details table** (one row per appliance, numbered): Location · Type · Manufacturer · Model · Owned by landlord · Inspected? · Flue type. Directly under it **Inspection details** (same row numbers): Operating pressure (mbar) or heat input (kW) · Safety devices operating correctly? · Satisfactory ventilation? · Visual condition of flue & termination · Flue operation checks · Combustion analyser reading (ratio) · Serviced? · **Safe to use?** · Visual inspection only?
+- **Right-hand column:** *Final check results* – gas tightness test, main protective equipotential bonding, emergency control accessible, pipework visual inspection, CO alarm fitted and working, smoke/fire alarm fitted and working; then **Notes** (free text).
+- **Defects table** (per appliance row): Defects identified · Remedial work details · Label & warning notice (Yes/No, with the warning notice number if R3 issued one) · **Combustion performance readings – Low: CO, CO₂, Ratio | High: CO, CO₂, Ratio**.
+- **Bottom row:** large "Next inspection is due before: {date}" panel · *Record issued by* (signature, engineer name, Gas Safe licence no, date) · *Received by* (signature, name, position – Tenant / Landlord / Agent / Homeowner, date).
+- **Footer:** short plain statement that the record documents the checks required by the Gas Safety (Installation and Use) Regulations 1998 (as amended), that some outcomes are from visual inspection only, that flue lining/integrity isn't inspected unless recorded, and that the business/engineer can be checked at gassaferegister.co.uk or 0800 408 5500. Builder writes this wording fresh – don't copy GasApp's text.
+- Unsafe answers (Safe to use = No, tightness Fail) print in red; "Yes/Pass" in normal ink. Up to **6 appliances** fit on the page; more spill to a second landscape page with the tables continued.
+**Form changes needed to fill it (add to the R1/R2 form, nothing pre-ticked):** site occupier name + contact number (separate from landlord); landlord/agent contact number; optional job Ref; per appliance "Visual inspection only?" and **low and high** combustion readings (CO ppm, CO₂ %, ratio – optional, both); smoke/fire alarm fitted and working (Yes/No/N/A); a Notes box; **Received by** name, position and optional signature. Old drafts open fine with the new fields blank.
+**Tests:** PDF is one landscape page for 1–6 appliances; two pages for 7; every required field appears in the text layer; unsafe row renders; a demo record matches a stored layout snapshot (text positions), and a screenshot is saved in `docs/screenshots/R5/`.
+**Touches:** `src/domain/gsr.ts`, certificate form pages, `src/lib/pdf/` (new GSR template), tests.
+
+### I3 · Invoice that looks like a proper invoice
+**Flag:** `invoices`
+**Needs:** D1
+**What Gary gets:** a clean one-page A4 invoice in the layout he sends now – and the **job address can differ from who pays** (e.g. a contractor pays for work at a tenant's flat).
+**Done when (PDF layout):**
+- **Header:** logo + business name, address, phone (left); big **INVOICE** (right).
+- **Three columns:** *Bill to* (customer name + address) · *Job address* (if different; hidden if the same) · *Invoice no.* and *Issue date* (and *Due date*).
+- **Lines table** with a dark header row: Description (wraps to several lines – e.g. his contractor job ref + "installation of new boiler and associated works, completed 26/11/26") · Qty · Unit price · Amount; then right-aligned **Subtotal**, VAT (only if VAT registered), **Total**.
+- **Payment terms & details** panel (light grey, rounded): "This invoice is due to be paid within {n} days." then Bank name · Account name · Account number · Sort code · VAT number (if any).
+- PAID invoices get a clear "PAID {date}" stamp; cancelled ones "CANCELLED".
+**Form changes:** "Job address is the same as the customer's address" switch (on by default) with a job address when off; account name in Business details; an invoice **number prefix** Gary can set (e.g. per contractor – Assumed: one prefix, set in invoice settings) as well as the start number.
+**Tests:** one page for up to ~15 lines; long descriptions wrap; job address shows only when different; VAT row only when registered; bank details only on invoices.
+**Touches:** `src/domain/invoices.ts`, invoice pages, Business details, `src/lib/pdf/` (invoice template), tests.
 
 ### P1 · Business details and documents
 **Flag:** `paperwork`
@@ -199,7 +241,7 @@ Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must
 - **Ballpark price by text** (was D1 "quote") – GasApp does formal quotes. Only worth building if Gary wants a fast "roughly £X, I'll confirm after a look" text for big jobs. Waiting on Gary ("Do you quote in GasApp?").
 - **CIS on invoices** – does Gary invoice T Brown (or any contractor) with a CIS deduction line, or does the contractor self-bill? If he needs it: a "CIS 20% on labour" option on I1. Waiting on Gary.
 - **Card payments on invoices** – pay links (Stripe/SumUp) once I1 is in use. Later.
-- **Accountant export** – CSV of invoices and payments per month/year. Small; after I1.
+- **Accountant export and monthly totals** – GasApp shows invoice totals per month (paid / unpaid), a CIS customer summary, invoices by customer and "Export to CSV". Small; after I1 – worth doing with the CIS answer.
 - **Other certificate types** – Benchmark/commissioning, installation/completion certificates, non-domestic: only if Gary does them (ask which GasApp forms he actually uses).
 - **Trade packs** – move gas-specific job types, flags and badges into per-trade settings. Waits until the name and second trade are decided.
 - **Real phone provider go-live** – Twilio number + call divert vs WhatsApp; needs Gary's answers (mobile network, happy to divert?). H1 can be built now.
