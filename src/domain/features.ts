@@ -51,6 +51,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  repeatCustomer: {
+    label: 'Seen before note',
+    description: 'When someone who has contacted Gary before gets in touch again, the inbox and the enquiry say “Seen before · 2 jobs · last: service, Mar 2026”, with a link to the last one.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

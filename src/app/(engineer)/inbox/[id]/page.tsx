@@ -6,6 +6,8 @@ import { JOB_LABELS } from '@/domain/jobs';
 import { travelBand } from '@/domain/travel';
 import { conversionNote } from '@/domain/bigjob';
 import { isFeatureOn } from '@/server/features';
+import { seenBefore } from '@/server/repeat';
+import { seenBeforeNote } from '@/domain/repeat';
 import { getEnquiry } from '@/server/enquiries';
 import { activeBooking, bookingText } from '@/server/bookings';
 import { requireEngineer } from '@/server/session';
@@ -39,6 +41,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
   const conversion = bigJobsOn && e.transcript ? conversionNote(e.transcript) : null;
   const bookItOn = isFeatureOn(eng, 'bookIt');
   const booking = bookItOn ? await activeBooking(db, eng.id, e.id) : null;
+  const repeat = isFeatureOn(eng, 'repeatCustomer') ? (await seenBefore(db, eng.id, [e])).get(e.id) ?? null : null;
   const closed = e.status === 'done' || e.status === 'declined';
 
   const band = travelBand(e.travelMinutes, eng.settings);
@@ -71,6 +74,9 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
         )}
         {closed && <p className="mt-4 rounded-[12px] bg-white px-3.5 py-2.5 font-bold">{e.status === 'done' ? 'Done' : 'Not for me'}{e.outcome === 'won' ? ' – got the job' : e.outcome === 'lost' ? ' – didn’t get it' : ''}</p>}
 
+        {repeat && (
+          <Link href={`/inbox/${repeat.lastId}`} className="mt-3 flex min-h-12 items-center rounded-[12px] border-l-4 border-ochre bg-white px-3.5 py-2 font-bold text-ochre-ink" data-testid="seen-before">{seenBeforeNote(repeat)} ›</Link>
+        )}
         {e.summary && <p className="mt-4 text-[22px] leading-[1.3] font-bold">{e.summary}</p>}
         {flags.length > 0 && <div className="mt-2.5"><FlagBadges flags={flags} large /></div>}
         {e.flags.includes('gas_smell') && <p className="mt-3 rounded-[12px] bg-alarm-soft px-3.5 py-2.5 font-bold text-alarm">They mentioned a gas smell – check they’ve rung 0800 111 999.</p>}
