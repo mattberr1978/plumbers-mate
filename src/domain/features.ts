@@ -59,7 +59,7 @@ export const FEATURES = {
   },
   paperwork: {
     label: 'Business details and documents',
-    description: 'Gary fills in his business details once (name, Gas Safe number, bank details); they go on tidy PDF documents he can text or email to customers through a private link.',
+    description: 'Gary fills in his business details once (name, Gas Safe number, bank details); they go on tidy PDF documents he can text or email to customers through a private link. Also a Customers list with their properties, and a Save as customer button on each enquiry.',
     demo: true,
     live: false,
   },
