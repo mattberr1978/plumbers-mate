@@ -77,7 +77,7 @@ Theme: **never miss a big job – win the work – and do the paperwork in the s
 ### A2 · Address finder (postcode lookup) and "same address"
 **Flag:** `addressFinder`
 **Needs:** P2 (merged); best after M1
-**What Gary gets:** type a postcode, tap **Find address**, pick the house from a list – no more typing addresses on a phone. And the property (or job address) can just be "the same as the customer's address".
+**What Gary gets:** type a postcode, tap **Find address**, pick the house from a list – no more typing addresses on a phone. Pairs with C8: picking an address for a new landlord/homeowner saves the customer and property together. And the property (or job address) can just be "the same as the customer's address".
 **Done when:**
 - A shared `AddressField` component: postcode box + **Find address** → list of addresses at that postcode → tap one to fill lines 1–3, town and postcode (still editable); "Enter it myself" for anything not listed. Used on: customer, property, gas safety record (landlord, site), invoice job address, Business details.
 - New `addresses` provider: **fake** in the demo (a handful of fictional streets for SE3/SE6/SE9/SE12/SE13 postcodes); **real** one picked at go-live (Assumed: getAddress.io or Ideal Postcodes – UK Royal Mail PAF data, pay-per-lookup; Matt adds the key in Render, never in code). postcodes.io (free) is kept for area/travel, it doesn't return house addresses.
