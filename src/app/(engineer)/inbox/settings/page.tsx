@@ -59,7 +59,7 @@ export default async function SettingsPage() {
         {isFeatureOn(eng, 'paperwork') && (
           <section className="mt-[22px] space-y-2">
             <h2 className="font-cond text-[22px] font-semibold">Paperwork</h2>
-            {[['/inbox/settings/business', 'Business details', 'Your name, Gas Safe number and bank details'], ['/inbox/customers', 'Customers', 'People you work for, and their properties'], ['/inbox/documents', 'Documents', 'Certificates and invoices to text or email']].map(([href, title, sub]) => (
+            {[...(isFeatureOn(eng, 'certificates') ? [['/inbox/certificates', 'Gas safety records', 'Landlord certificates: fill in, sign, send']] : []), ['/inbox/settings/business', 'Business details', 'Your name, Gas Safe number and bank details'], ['/inbox/customers', 'Customers', 'People you work for, and their properties'], ['/inbox/documents', 'Documents', 'Certificates and invoices to text or email']].map(([href, title, sub]) => (
               <Link key={href} href={href} className="block min-h-[60px] rounded-[12px] bg-white px-4 py-3 text-[17px] font-bold">{title}<span className="block text-[14.5px] font-normal text-dim">{sub}</span></Link>
             ))}
             {isFeatureOn(eng, 'invoices') && <Link href="/inbox/invoices" className="block min-h-[60px] rounded-[12px] bg-white px-4 py-3 text-[17px] font-bold">Money<span className="block text-[14.5px] font-normal text-dim">Invoices: who owes you</span></Link>}
