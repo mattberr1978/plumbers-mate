@@ -1,6 +1,8 @@
-import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey, unique } from 'drizzle-orm/pg-core';
 import type { BookingSlot } from '@/domain/booking';
 import type { Flag } from '@/providers/types';
+import type { BusinessDetails } from '@/domain/business';
+import type { DocumentStatus } from '@/domain/documents';
 import type { Branding, EngineerSettings, BookingStatus, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
 
 export const engineers = pgTable('engineers', {
@@ -49,7 +51,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -89,6 +91,30 @@ export const reviewRequests = pgTable('review_requests', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.engineerId, t.phone] })]);
 
+export const businessDetails = pgTable('business_details', {
+  engineerId: uuid('engineer_id').primaryKey().references(() => engineers.id),
+  details: jsonb('details').$type<BusinessDetails>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const documents = pgTable('documents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  type: text('type').notNull(),
+  number: text('number').notNull(),
+  customerName: text('customer_name').notNull(),
+  customerPhone: text('customer_phone'),
+  customerEmail: text('customer_email'),
+  propertyAddress: text('property_address'),
+  content: jsonb('content').$type<Record<string, unknown>>().notNull().default({}),
+  status: text('status').$type<DocumentStatus>().notNull().default('draft'),
+  shareToken: text('share_token').unique(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  voidedAt: timestamp('voided_at', { withTimezone: true }),
+  keepUntil: timestamp('keep_until', { withTimezone: true }).notNull(),
+}, (t) => [unique().on(t.engineerId, t.number)]);
+
 export const callLogs = pgTable('call_logs', {
   id: uuid('id').primaryKey().defaultRandom(),
   engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
@@ -122,11 +148,12 @@ export const loginCodes = pgTable('login_codes', {
 
 export const simOutbox = pgTable('sim_outbox', {
   id: uuid('id').primaryKey().defaultRandom(),
-  kind: text('kind').$type<'sms' | 'call'>().notNull(),
+  kind: text('kind').$type<'sms' | 'call' | 'email'>().notNull(),
   payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export type Engineer = typeof engineers.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
+export type Document = typeof documents.$inferSelect;
 export type Enquiry = typeof enquiries.$inferSelect;

@@ -1,0 +1,58 @@
+'use client';
+
+import { useActionState } from 'react';
+import type { BusinessDetails } from '@/domain/business';
+import { saveBusinessAction, type BusinessState } from './actions';
+
+const input = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base';
+
+export function BusinessForm({ initial }: { initial: BusinessDetails }) {
+  const [state, action, pending] = useActionState<BusinessState, FormData>(saveBusinessAction, { ok: true, errors: {} });
+  const field = (name: keyof BusinessDetails, label: string, opts: { hint?: string; type?: string; inputMode?: 'numeric' | 'tel' | 'email' } = {}) => (
+    <label className="block">
+      <span className="font-semibold">{label}</span>
+      {opts.hint && <span className="block text-sm text-dim">{opts.hint}</span>}
+      <input name={name} type={opts.type ?? 'text'} inputMode={opts.inputMode} defaultValue={String(initial[name] ?? '')} className={`${input} mt-1`} aria-invalid={!!state.errors[name]} />
+      {state.errors[name] && <span className="block text-sm font-semibold text-alarm">{state.errors[name]}</span>}
+    </label>
+  );
+  return (
+    <form action={action} className="space-y-6">
+      <fieldset className="space-y-3 rounded-[12px] bg-white p-4">
+        <legend className="font-cond text-[22px] font-semibold">Your business</legend>
+        {field('tradingName', 'Trading name')}
+        {field('companyName', 'Limited company name', { hint: 'Leave blank if you’re a sole trader' })}
+        {field('companyNumber', 'Company number', { inputMode: 'numeric' })}
+        {field('address', 'Business address')}
+        {field('phone', 'Phone', { inputMode: 'tel' })}
+        {field('email', 'Email', { inputMode: 'email', type: 'email' })}
+      </fieldset>
+      <fieldset className="space-y-3 rounded-[12px] bg-white p-4">
+        <legend className="font-cond text-[22px] font-semibold">Gas Safe</legend>
+        {field('gasSafeNumber', 'Gas Safe registration number', { inputMode: 'numeric' })}
+        {field('engineerName', 'Your name, as on your Gas Safe ID card')}
+        {field('licenceNumber', 'Licence number (on your ID card)', { inputMode: 'numeric' })}
+      </fieldset>
+      <fieldset className="space-y-3 rounded-[12px] bg-white p-4">
+        <legend className="font-cond text-[22px] font-semibold">Getting paid</legend>
+        <p className="text-sm text-dim">Only printed on invoices. Never sent in a text or email.</p>
+        {field('bankName', 'Bank')}
+        {field('sortCode', 'Sort code', { inputMode: 'numeric' })}
+        {field('accountNumber', 'Account number', { inputMode: 'numeric' })}
+        <label className="block">
+          <span className="font-semibold">Pay within (days)</span>
+          <input name="paymentTermsDays" type="number" inputMode="numeric" min={0} max={120} defaultValue={initial.paymentTermsDays} className={`${input} mt-1`} />
+          {state.errors.paymentTermsDays && <span className="block text-sm font-semibold text-alarm">{state.errors.paymentTermsDays}</span>}
+        </label>
+        <label className="flex min-h-12 items-center gap-3 font-semibold">
+          <input type="checkbox" name="vatRegistered" defaultChecked={initial.vatRegistered} className="size-6 accent-van" />
+          I’m VAT registered
+        </label>
+        {field('vatNumber', 'VAT number', { hint: 'Only shown if you’re VAT registered' })}
+      </fieldset>
+      {!state.ok && <p role="alert" className="font-semibold text-alarm">Please check the boxes marked above.</p>}
+      {state.saved && <p role="status" className="font-semibold text-van">Saved ✓</p>}
+      <button disabled={pending} className="min-h-14 w-full rounded-[12px] bg-van text-[17px] font-bold text-white">{pending ? 'Saving…' : 'Save my details'}</button>
+    </form>
+  );
+}

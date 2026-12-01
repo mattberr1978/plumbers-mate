@@ -51,6 +51,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  paperwork: {
+    label: 'Business details and documents',
+    description: 'Gary fills in his business details once (name, Gas Safe number, bank details); they go on tidy PDF documents he can text or email to customers through a private link.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

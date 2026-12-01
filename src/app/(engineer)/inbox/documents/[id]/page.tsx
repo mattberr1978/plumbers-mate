@@ -1,0 +1,51 @@
+import { notFound } from 'next/navigation';
+import { getDb } from '@/db/client';
+import { DOCUMENT_TYPES, type DocumentType } from '@/domain/documents';
+import { getDocument, shareUrl } from '@/server/documents';
+import { isFeatureOn } from '@/server/features';
+import { requireEngineer } from '@/server/session';
+import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { revokeAction, sendAction, voidAction } from '../actions';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Document' };
+
+const btn = 'flex min-h-14 w-full items-center justify-center rounded-[12px] text-[17px] font-bold';
+
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string }> }) {
+  const eng = await requireEngineer();
+  if (!isFeatureOn(eng, 'paperwork')) notFound();
+  const { id } = await params;
+  const { sent, error } = await searchParams;
+  const d = await getDocument(await getDb(), eng.id, id);
+  if (!d) notFound();
+  const void_ = d.status === 'void';
+  return (
+    <main className="mx-auto min-h-dvh max-w-lg pb-28">
+      <AppHeader title={d.number} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.customerName}`} back={{ href: '/inbox/documents', label: 'Documents' }} />
+      <div className="space-y-3 px-[18px] pt-4">
+        {sent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Sent by {sent === 'email' ? 'email' : 'text'} ✓</p>}
+        {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
+        {void_ && <p className="rounded-[12px] bg-white p-4 font-semibold text-alarm">This document is cancelled. It’s kept for your records.</p>}
+        <a href={`/inbox/documents/${d.id}/pdf`} className={`${btn} bg-ochre text-van`}>Open the PDF</a>
+        {!void_ && (
+          <>
+            <form action={sendAction.bind(null, d.id, 'sms')}><button className={`${btn} bg-van text-white`}>{d.status === 'sent' ? 'Text it again' : 'Text it to the customer'}</button></form>
+            <form action={sendAction.bind(null, d.id, 'email')}><button className={`${btn} border-2 border-van bg-white text-van`}>{d.status === 'sent' ? 'Email it again' : 'Email it to the customer'}</button></form>
+          </>
+        )}
+        {d.shareToken && (
+          <div className="rounded-[12px] bg-white p-4">
+            <p className="font-semibold">Customer’s private link</p>
+            <p className="break-all text-sm text-dim" data-testid="share-link">{shareUrl(d.shareToken)}</p>
+            <form action={revokeAction.bind(null, d.id)} className="mt-2"><button className="min-h-12 font-semibold underline">Stop this link working</button></form>
+          </div>
+        )}
+        {!void_ && (
+          <form action={voidAction.bind(null, d.id)}><button className="min-h-12 w-full font-semibold text-alarm underline">Cancel this document</button></form>
+        )}
+      </div>
+      <AppTabs eng={eng} active="hours" />
+    </main>
+  );
+}

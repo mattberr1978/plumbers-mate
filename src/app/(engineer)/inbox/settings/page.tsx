@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { toZonedTime } from 'date-fns-tz';
 import { PRESETS, currentPreset } from '@/domain/availability';
 import { hoursFormFrom } from '@/server/settings';
@@ -55,6 +56,14 @@ export default async function SettingsPage() {
             </details>
           </div>
         </section>
+        {isFeatureOn(eng, 'paperwork') && (
+          <section className="mt-[22px] space-y-2">
+            <h2 className="font-cond text-[22px] font-semibold">Paperwork</h2>
+            {[['/inbox/settings/business', 'Business details', 'Your name, Gas Safe number and bank details'], ['/inbox/documents', 'Documents', 'Certificates and invoices to text or email']].map(([href, title, sub]) => (
+              <Link key={href} href={href} className="block min-h-[60px] rounded-[12px] bg-white px-4 py-3 text-[17px] font-bold">{title}<span className="block text-[14.5px] font-normal text-dim">{sub}</span></Link>
+            ))}
+          </section>
+        )}
         <div className="mt-[22px]"><AwayFormView current={eng.settings.away?.until ?? null} options={backOnOptions()} /></div>
       </div>
       <AppTabs eng={eng} active="hours" />

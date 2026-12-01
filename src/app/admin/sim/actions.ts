@@ -75,7 +75,7 @@ export async function simAnswerBridge(enquiryId: string, callerId: string, now: 
   return simVoice(`/api/voice/bridge-answer?enquiry=${enquiryId}&engineer=${eng.id}`, { CallSid: `CAsim_${crypto.randomUUID()}` }, now);
 }
 
-export interface OutboxRow { id: string; kind: 'sms' | 'call'; payload: Record<string, unknown>; createdAt: string }
+export interface OutboxRow { id: string; kind: 'sms' | 'call' | 'email'; payload: Record<string, unknown>; createdAt: string }
 
 export async function listOutbox(): Promise<OutboxRow[]> {
   await requireAdmin();
