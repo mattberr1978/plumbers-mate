@@ -3,6 +3,10 @@ import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { systemClock } from '@/domain/time';
 import { isFeatureOn } from '@/server/features';
+import { listDueSoon, remindersOn } from '@/server/reminders';
+import { dueLabel } from '@/domain/reminders';
+import { longDate } from '@/domain/gsr';
+import { bookInDueAction } from '../actions';
 import { listJobs } from '@/server/jobs';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
@@ -14,14 +18,16 @@ export const metadata = { title: 'Jobs' };
 
 export default async function JobsPage() {
   const eng = await requireEngineer();
-  if (!isFeatureOn(eng, 'bookIt')) redirect('/inbox');
+  const booking = isFeatureOn(eng, 'bookIt');
+  if (!booking && !remindersOn(eng)) redirect('/inbox');
   const db = await getDb();
   const days = await listJobs(db, eng, systemClock);
+  const dueSoon = await listDueSoon(db, eng, systemClock);
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Jobs" sub="Jobs this week" />
-      {days.length === 0 ? (
+      <AppHeader title="Jobs" sub={booking ? "Jobs this week" : "Coming up"} />
+      {booking && (days.length === 0 ? (
         <p className="px-8 py-12 text-center text-lg text-dim">Nothing booked yet</p>
       ) : (
         <div data-testid="jobs-list">
@@ -46,6 +52,27 @@ export default async function JobsPage() {
             </section>
           ))}
         </div>
+      ))}
+      {dueSoon.length > 0 && (
+        <section aria-labelledby="due-soon" data-testid="due-soon">
+          <h2 id="due-soon" className="px-[18px] pt-6 pb-1.5 font-cond text-[22px] font-semibold text-dim">Due soon</h2>
+          <ul className="bg-white">
+            {dueSoon.map((d) => (
+              <li key={d.documentId} className="flex items-center gap-3 border-b border-steel px-[18px] py-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-cond text-[23px] leading-[1.05] font-bold">{d.name}</span>
+                  <span className="mt-0.5 block truncate text-base text-van-2">{d.address}</span>
+                  <span className={`block text-sm ${d.days < 0 ? 'font-bold text-alarm' : 'text-dim'}`}>
+                    {dueLabel(d.days)} · {longDate(d.dueDate)}{d.asked ? ' · Said YES' : d.reminded ? ' · Reminder sent' : ''}
+                  </span>
+                </span>
+                <form action={bookInDueAction.bind(null, d.documentId)}>
+                  <button className="min-h-12 rounded-[12px] bg-van px-4 font-cond text-lg font-bold text-white">{d.enquiryId ? 'Open' : 'Book in'}</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <AppTabs eng={eng} active="jobs" />
     </main>

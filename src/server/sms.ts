@@ -4,9 +4,12 @@ import { messages, optOuts, type Engineer } from '@/db/schema';
 import { storedPhone } from '@/domain/phone';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
-import { acknowledge, createOrAttachEnquiry, enrichEnquiry, findEngineerByNumber, onceEvent } from './enquiries';
+import { acknowledge, createOrAttachEnquiry, enrichEnquiry, findEngineerByNumber, getEnquiry, onceEvent } from './enquiries';
 import { response } from './voice';
 import { applyReading } from './reading';
+import { claimReminderReply, linkReminderToEnquiry } from './reminders';
+import { isYes } from '@/domain/reminders';
+import { longDate } from '@/domain/gsr';
 
 const STOP_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
 
@@ -34,11 +37,17 @@ async function processSms(db: Db, p: Providers, eng: Engineer, form: URLSearchPa
     return;
   }
 
-  const { enquiry, created } = await createOrAttachEnquiry(db, eng, { source: 'sms', rawPhone: rawFrom, text: body }, clock);
+  // A YES to a "your gas safety check is due" text becomes a service job for that property (R4).
+  const reminder = isYes(body) ? await claimReminderReply(db, eng, from, clock) : null;
+  const { enquiry, created } = await createOrAttachEnquiry(db, eng, { source: 'sms', rawPhone: rawFrom, text: body, ...(reminder ? { jobType: 'service_cert' as const } : {}) }, clock);
   await withTenant(db, eng.id, (tx) =>
     tx.insert(messages).values({ engineerId: eng.id, enquiryId: enquiry.id, direction: 'in', kind: 'customer_reply', toNumber: eng.businessNumber, fromNumber: from, body, providerSid: sid, createdAt: now }),
   );
   await enrichEnquiry(db, p, eng, enquiry.id);
-  const read = await applyReading(db, p, eng, enquiry.id, clock);
+  let read = await applyReading(db, p, eng, enquiry.id, clock);
+  if (reminder) {
+    await linkReminderToEnquiry(db, eng, reminder.id, enquiry.id, reminder.propertyAddress, longDate(reminder.dueDate));
+    read = (await getEnquiry(db, eng.id, enquiry.id)) ?? read;
+  }
   if (created) await acknowledge(db, p, eng, read, clock);
 }
