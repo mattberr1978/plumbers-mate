@@ -26,13 +26,14 @@ export default async function JobsPage() {
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Jobs" sub={booking ? "Jobs this week" : "Coming up"} />
+      <AppHeader title="Jobs" sub={booking ? "Everything booked, soonest first" : "Coming up"} />
       {booking && (days.length === 0 ? (
         <p className="px-8 py-12 text-center text-lg text-dim">Nothing booked yet</p>
       ) : (
         <div data-testid="jobs-list">
-          {days.map((d) => (
+          {days.map((d, i) => (
             <section key={d.date} aria-labelledby={`day-${d.date}`}>
+              {d.later && !days[i - 1]?.later && <p className="mt-3 border-t-2 border-steel px-[18px] pt-3 text-[15px] font-bold text-dim">After this week</p>}
               <h2 id={`day-${d.date}`} className="px-[18px] pt-4 pb-1.5 font-cond text-[22px] font-semibold text-dim">{d.label}</h2>
               <ul className="bg-white">
                 {d.jobs.map((j) => (

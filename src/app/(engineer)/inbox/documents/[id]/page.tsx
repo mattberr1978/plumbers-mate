@@ -1,14 +1,15 @@
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { DOCUMENT_TYPES, type DocumentType } from '@/domain/documents';
+import { systemClock } from '@/domain/time';
 import { getDocument, shareUrl } from '@/server/documents';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import Link from 'next/link';
-import { formatMoney, longDate } from '@/domain/invoices';
+import { formatMoney, isOverdue, longDate } from '@/domain/invoices';
 import { invoiceContent } from '@/server/invoices';
-import { markPaidAction, reissueAction } from '../../invoices/actions';
+import { markPaidAction, reissueAction, remindAction } from '../../invoices/actions';
 import { correctAction } from '../../certificates/actions';
 import { noticesForRecord } from '@/server/notices';
 import { revokeAction, sendAction, voidAction } from '../actions';
@@ -19,11 +20,11 @@ export const metadata = { title: 'Document' };
 
 const btn = 'flex min-h-14 w-full items-center justify-center rounded-[12px] text-[17px] font-bold';
 
-export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; paid?: string }> }) {
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; paid?: string; reminded?: string }> }) {
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'paperwork')) notFound();
   const { id } = await params;
-  const { sent, error, paid } = await searchParams;
+  const { sent, error, paid, reminded } = await searchParams;
   const d = await getDocument(await getDb(), eng.id, id);
   if (!d) notFound();
   const void_ = d.status === 'void';
@@ -37,6 +38,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       <div className="space-y-3 px-[18px] pt-4">
         {sent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Sent by {sent === 'email' ? 'email' : 'text'} ✓</p>}
         {paid && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Marked as paid ✓</p>}
+        {reminded && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Reminder sent by text ✓</p>}
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         {void_ && <p className="rounded-[12px] bg-white p-4 font-semibold text-alarm">This document is cancelled. It’s kept for your records.</p>}
         {inv && (
@@ -48,6 +50,12 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         {!hasBusiness && <p role="status" className="rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]"><b className="block">Add your business details</b>Your company name, address{d.type === 'invoice' ? ' and bank details' : ' and Gas Safe licence'} aren’t on this yet. <Link href="/inbox/settings/business" className="font-bold underline">Add them</Link> – they’ll print on every document.</p>}
         <a href={`/inbox/documents/${d.id}/pdf`} className={`${btn} bg-ochre text-van`}>Open the PDF</a>
         {inv && d.status === 'draft' && <Link href={`/inbox/invoices/${d.id}/edit`} className={`${btn} border-2 border-van bg-white text-van`}>Change the lines</Link>}
+        {inv && d.status === 'sent' && isOverdue(inv.dueDate, systemClock.now()) && (
+          <div>
+            <form action={remindAction.bind(null, d.id)}><button className={`${btn} bg-van text-white`}>Send a reminder</button></form>
+            {inv.remindedAt && <p className="mt-1 text-sm text-dim">Last reminder: {longDate(inv.remindedAt)}</p>}
+          </div>
+        )}
         {inv && (d.status === 'draft' || d.status === 'sent') && <form action={markPaidAction.bind(null, d.id)}><button className={`${btn} bg-ochre text-van`}>Mark paid</button></form>}
         {(d.type === 'gas_safety_record' || d.type === 'service_record') && d.status === 'draft' && <a href={`/inbox/certificates/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
         {(d.type === 'gas_safety_record' || d.type === 'service_record') && d.status === 'sent' && isFeatureOn(eng, 'certificates') && (

@@ -5,6 +5,8 @@ import { withTenant } from '@/db/client';
 import { enquiries, type Enquiry } from '@/db/schema';
 import type { Providers } from '@/providers';
 import { findEngineerById } from './enquiries';
+import { applyReading } from './reading';
+import { systemClock } from '@/domain/time';
 
 export const MAX_PHOTOS = 6;
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -66,6 +68,9 @@ export async function saveInstallDetails(db: Db, p: Providers, token: string, an
       .set({ installAnswers: parsed.data, photoKeys: [...enquiry.photoKeys, ...keys], updatedAt: new Date() })
       .where(eq(enquiries.id, enquiry.id)),
   );
+  // Refresh the summary (and big-job flag) now the boiler details are in.
+  const eng = await findEngineerById(db, enquiry.engineerId);
+  if (eng) await applyReading(db, p, eng, enquiry.id, systemClock);
 }
 
 export async function getInstallPage(db: Db, token: string) {

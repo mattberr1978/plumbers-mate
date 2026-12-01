@@ -65,4 +65,23 @@ describe('website enquiry form', () => {
     expect(!res.ok && res.errors.install).toBeTruthy();
     expect(await rows()).toHaveLength(0);
   });
+
+  it('a boiler quote with no message still gets a summary, a big-job flag and a cylinder note', async () => {
+    const install = { propertyType: 'house', bedrooms: 3, bathrooms: 1, boilerType: 'regular', boilerLocation: 'Airing cupboard', timescale: 'within_month' };
+    expect(await submitWebEnquiry(db, p, eng, { ...valid, message: '', jobType: 'install', install }, WED_10)).toEqual({ ok: true });
+    const [row] = await rows();
+    expect(row.summary).toBe('New boiler quote: 3-bed house, 1 bathroom, regular boiler now (airing cupboard), within a month');
+    expect(row.flags).toContain('big_job');
+    const bodies = (await db.select().from(simOutbox)).map((r) => (r.payload as { body: string }).body);
+    expect(bodies.some((b) => b.startsWith('BIG JOB: new boiler quote'))).toBe(true);
+  });
+
+  it('a boiler quote with a message keeps what they said and adds the key facts once', async () => {
+    const install = { propertyType: 'flat', bedrooms: 2, bathrooms: 1, boilerType: 'combi', boilerLocation: '', timescale: 'asap' };
+    await submitWebEnquiry(db, p, eng, { ...valid, jobType: 'install', install, message: 'Old Baxi keeps losing pressure, want a new one' }, WED_10);
+    const [row] = await rows();
+    expect(row.summary).toMatch(/– 2-bed flat, 1 bathroom, combi now, wants it ASAP$/);
+    expect(row.summary!.split('2-bed flat').length).toBe(2);
+  });
 });
+

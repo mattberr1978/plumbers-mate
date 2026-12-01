@@ -80,14 +80,16 @@ describe('book it – on', () => {
     expect(await texts()).toHaveLength(0);
   });
 
-  it('refuses days outside the next 14, bad slots, bad times and times already gone', async () => {
+  it('books months ahead but refuses past days, beyond six months, bad slots, bad times and times already gone', async () => {
     const e = await add();
     const go = (i: Parameters<typeof bookEnquiry>[4]) => bookEnquiry(db, p, eng, e.id, i, WED);
     await expect(go({ date: '2026-12-01', slot: 'morning' })).rejects.toThrow();
-    await expect(go({ date: '2026-12-16', slot: 'morning' })).rejects.toThrow(/14 days/);
+    await expect(go({ date: '2027-06-30', slot: 'morning' })).rejects.toThrow(/six months/);
+    await expect(go({ date: '2027-02-30', slot: 'morning' })).rejects.toThrow();
     await expect(go({ date: '2026-12-03', slot: 'night' as never })).rejects.toThrow();
     await expect(go({ date: '2026-12-03', slot: 'exact', time: '10:07' })).rejects.toThrow();
     await expect(go({ date: '2026-12-02', slot: 'exact', time: '09:00' })).rejects.toThrow(/gone/);
+    expect((await go({ date: '2027-02-15', slot: 'morning' })).bookedDate).toBe('2027-02-15');
   });
 
   it('uses London time on the day the clocks go back', async () => {

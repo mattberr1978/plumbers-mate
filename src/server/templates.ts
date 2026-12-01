@@ -10,6 +10,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, string> = {
   urgentAlert: 'URGENT no heat: {who}, {where}. {link}',
   digest: '{business}: {summary}. {link}',
   bookingConfirm: "{business}: you're booked for {day} {slot}. {first} will text when they're on their way. Reply here if you need to change it.",
+  invoiceReminder: '{business}: a friendly reminder that invoice {number} for {amount} was due on {due}. You can see it and how to pay here: {link} Thanks, {first}',
   bookingCancel: '{business}: sorry, we have had to cancel your booking for {day} {slot}. {first} will be in touch to sort a new time.',
 };
 
