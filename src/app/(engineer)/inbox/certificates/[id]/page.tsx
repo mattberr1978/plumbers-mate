@@ -4,10 +4,12 @@ import { getDb } from '@/db/client';
 import { KIND_LABEL, dueDate, kindOf, longDate, recordProblems } from '@/domain/gsr';
 import { getBusinessDetails } from '@/server/business';
 import { getRecord } from '@/server/certificates';
+import { noticesForRecord } from '@/server/notices';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { removeApplianceAction } from '../actions';
+import { startNoticeAction } from '../notice-actions';
 import { bigBtn } from '../fields';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +21,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'certificates') || !isFeatureOn(eng, 'paperwork')) notFound();
   const db = await getDb();
-  const [found, biz] = await Promise.all([getRecord(db, eng.id, id), getBusinessDetails(db, eng.id)]);
+  const [found, biz, notices] = await Promise.all([getRecord(db, eng.id, id), getBusinessDetails(db, eng.id), noticesForRecord(db, eng.id, id)]);
   if (!found) notFound();
   const { doc, record: r } = found;
   if (doc.status !== 'draft') redirect(`/inbox/documents/${doc.id}`); // sent records are only read, sent again, or corrected
@@ -61,6 +63,19 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
         </Link>
         {kind !== 'service' && r.warningNoticeIssued === null && r.appliances.some((a) => a.safeToUse === 'no') && (
           <p className="rounded-[12px] bg-white p-4 font-semibold text-alarm">An appliance is marked unsafe. Don’t forget the warning notice.</p>
+        )}
+        {(r.appliances.some((a) => a.safeToUse === 'no') || notices.length > 0) && (
+          <div className={card} data-testid="warning-notices">
+            <b className="text-[17px]">Gas warning notices</b>
+            <ul className="mt-2 space-y-2">
+              {notices.map(({ doc: nd, notice }) => (
+                <li key={nd.id}><Link href={nd.status === 'draft' ? `/inbox/certificates/notice/${nd.id}` : `/inbox/documents/${nd.id}`} className="block min-h-12 py-2 font-semibold underline">{nd.number}{notice.classification ? ` · ${notice.classification}` : ''} · {nd.status === 'draft' ? 'Not finished' : 'Sent'}</Link></li>
+              ))}
+              {r.appliances.map((a, i) => a.safeToUse === 'no' && (
+                <li key={i}><form action={startNoticeAction.bind(null, doc.id, i)}><button className={`${bigBtn} border-2 border-alarm text-alarm`}>Issue a warning notice for {a.location || `appliance ${i + 1}`}</button></form></li>
+              ))}
+            </ul>
+          </div>
         )}
         {problems.length > 0 ? (
           <div className="rounded-[12px] bg-white p-4" data-testid="problems">

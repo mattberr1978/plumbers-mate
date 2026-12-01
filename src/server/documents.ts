@@ -10,6 +10,7 @@ import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { renderDocumentPdf, type PdfDocument } from '@/lib/pdf/template';
 import { KIND_LABEL, kindOf, gsrFromContent, recordProblems, recordSections } from '@/domain/gsr';
+import { noticeFromContent, noticeProblems, noticeSections } from '@/domain/warning';
 import { isFeatureOn } from './features';
 import { isOptedOut, recordOutbound } from './enquiries';
 import { getBusinessDetails } from './business';
@@ -23,6 +24,8 @@ export interface NewDocument {
   customerEmail?: string | null;
   propertyAddress?: string | null;
   content?: Record<string, unknown>;
+  /** Never go below this number (e.g. to carry on from another system's invoice numbers). */
+  minNumber?: number;
 }
 
 function mustBeOn(eng: Engineer) {
@@ -43,7 +46,7 @@ export async function createDocument(db: Db, eng: Engineer, input: NewDocument, 
     const [row] = await tx.insert(documents).values({
       engineerId: eng.id,
       type: input.type,
-      number: documentNumber(def.prefix, highestNumber(used.map((u) => u.n)) + 1),
+      number: documentNumber(def.prefix, Math.max(highestNumber(used.map((u) => u.n)) + 1, input.minNumber ?? 0)),
       customerName: input.customerName.trim(),
       customerPhone: input.customerPhone ?? null,
       customerEmail: input.customerEmail?.trim() || null,
@@ -78,6 +81,11 @@ function toPdfDocument(d: Document): PdfDocument {
     const sig = (label: string, strokes: [number, number][][] | null, name?: string) => (strokes ? [{ label, name, strokes }] : []);
     return { type: d.type, title: KIND_LABEL[kindOf(gsr)], number: d.number, createdAt: d.createdAt, status: d.status, customerName: gsr.landlordName, propertyAddress: gsr.propertyAddress, sections: recordSections(gsr), signatures: [...sig('Engineer', gsr.engineerSignature, gsr.engineerName), ...sig('Customer (optional)', gsr.customerSignature)] };
   }
+  const wn = d.type === 'warning_notice' ? noticeFromContent(d.content) : null;
+  if (wn) {
+    const sig = (label: string, strokes: [number, number][][] | null, name?: string) => (strokes ? [{ label, name, strokes }] : []);
+    return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: wn.customerName, propertyAddress: wn.propertyAddress, sections: noticeSections(wn), signatures: [...sig('Engineer', wn.engineerSignature, wn.engineerName), ...sig('Customer (optional)', wn.customerSignature)] };
+  }
   return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: d.customerName, propertyAddress: d.propertyAddress, sections: c.sections, showBank: c.showBank };
 }
 
@@ -100,6 +108,8 @@ export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: stri
   if (d.status === 'void') return { ok: false, error: 'This document has been cancelled' };
   const gsr = isRecordType(d.type) ? gsrFromContent(d.content) : null;
   if (isRecordType(d.type) && (!gsr || recordProblems(gsr).length)) return { ok: false, error: 'This record isn’t finished yet' };
+  const wn = d.type === 'warning_notice' ? noticeFromContent(d.content) : null;
+  if (d.type === 'warning_notice' && (!wn || noticeProblems(wn).length)) return { ok: false, error: 'This notice isn’t finished yet' };
   if (!(await getBusinessDetails(db, eng.id))) return { ok: false, error: 'Fill in your business details first' };
   if (via === 'sms' && !d.customerPhone) return { ok: false, error: 'No mobile number for this customer' };
   if (via === 'email' && !d.customerEmail) return { ok: false, error: 'No email address for this customer' };
@@ -120,7 +130,7 @@ export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: stri
     console.error('Sending a document failed:', (e as Error).message);
     return { ok: false, error: 'It didn’t send. Please try again.' };
   }
-  await withTenant(db, eng.id, (tx) => tx.update(documents).set({ shareToken: token, status: 'sent', sentAt: clock.now() }).where(eq(documents.id, d.id)));
+  await withTenant(db, eng.id, (tx) => tx.update(documents).set({ shareToken: token, status: d.status === 'paid' ? 'paid' : 'sent', sentAt: clock.now() }).where(eq(documents.id, d.id)));
   return { ok: true };
 }
 

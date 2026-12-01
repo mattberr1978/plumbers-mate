@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { getCustomer, listProperties } from '@/server/customers';
@@ -26,6 +27,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         {(c.billingAddress || c.billingPostcode) && (
           <p className="rounded-[12px] bg-white p-4"><span className="block text-sm text-dim">Billing address</span>{[c.billingAddress, c.billingPostcode].filter(Boolean).join(', ')}</p>
         )}
+        {isFeatureOn(eng, 'invoices') && <Link href={`/inbox/invoices/new?customer=${c.id}`} className="flex min-h-14 w-full items-center justify-center rounded-[12px] bg-van text-[17px] font-bold text-white">New invoice</Link>}
         <h2 className="font-cond text-[22px] font-semibold">Properties</h2>
         <ul data-testid="properties-list" className="space-y-2">
           {props.length === 0 && <li className="text-dim">No properties yet.</li>}

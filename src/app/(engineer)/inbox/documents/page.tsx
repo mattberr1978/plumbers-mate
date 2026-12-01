@@ -12,7 +12,7 @@ import { sampleAction } from './actions';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Documents' };
 
-const STATUS = { draft: 'Not sent', sent: 'Sent', void: 'Cancelled' } as const;
+const STATUS = { paid: "Paid", draft: 'Not sent', sent: 'Sent', void: 'Cancelled' } as const;
 
 export default async function DocumentsPage() {
   const eng = await requireEngineer();

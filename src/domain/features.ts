@@ -69,9 +69,15 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  invoices: {
+    label: 'Invoices',
+    description: 'Gary makes an invoice in a few taps from a customer, texts or emails it, marks it paid, and sees what is unpaid and overdue on a Money page. Needs “Business details and documents” on too.',
+    demo: true,
+    live: false,
+  },
   certificates: {
     label: 'Gas certificates',
-    description: 'Gary fills in a landlord gas safety record on his phone one appliance at a time, signs on the screen, and sends the PDF to the landlord. Needs the business details and documents switch to be on too.',
+    description: 'Gary fills in a landlord gas safety record on his phone one appliance at a time, signs on the screen, and sends the PDF to the landlord. Also a gas warning notice (Immediately Dangerous or At Risk) for unsafe appliances, linked from the record. Needs the business details and documents switch to be on too.',
     demo: true,
     live: false,
   },

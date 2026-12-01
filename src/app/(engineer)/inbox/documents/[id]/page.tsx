@@ -5,7 +5,12 @@ import { getDocument, shareUrl } from '@/server/documents';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import Link from 'next/link';
+import { formatMoney, longDate } from '@/domain/invoices';
+import { invoiceContent } from '@/server/invoices';
+import { markPaidAction, reissueAction } from '../../invoices/actions';
 import { correctAction } from '../../certificates/actions';
+import { noticesForRecord } from '@/server/notices';
 import { revokeAction, sendAction, voidAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -13,25 +18,44 @@ export const metadata = { title: 'Document' };
 
 const btn = 'flex min-h-14 w-full items-center justify-center rounded-[12px] text-[17px] font-bold';
 
-export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string }> }) {
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; paid?: string }> }) {
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'paperwork')) notFound();
   const { id } = await params;
-  const { sent, error } = await searchParams;
+  const { sent, error, paid } = await searchParams;
   const d = await getDocument(await getDb(), eng.id, id);
   if (!d) notFound();
   const void_ = d.status === 'void';
+  const notices = d.type === 'gas_safety_record' && isFeatureOn(eng, 'certificates') ? await noticesForRecord(await getDb(), eng.id, d.id) : [];
+  const isInvoice = d.type === 'invoice' && isFeatureOn(eng, 'invoices');
+  const inv = isInvoice ? invoiceContent(d) : null;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={d.number} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.customerName}`} back={{ href: '/inbox/documents', label: 'Documents' }} />
       <div className="space-y-3 px-[18px] pt-4">
         {sent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Sent by {sent === 'email' ? 'email' : 'text'} ✓</p>}
+        {paid && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Marked as paid ✓</p>}
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         {void_ && <p className="rounded-[12px] bg-white p-4 font-semibold text-alarm">This document is cancelled. It’s kept for your records.</p>}
+        {inv && (
+          <div data-testid="invoice-summary" className="rounded-[12px] bg-white p-4">
+            <b className="text-[22px]">{formatMoney(inv.totalPence)}</b>
+            <span className="block text-dim">{d.status === 'paid' ? `Paid ${inv.paidAt ? longDate(inv.paidAt) : ''}` : `${d.status === 'draft' ? 'Not sent yet · ' : ''}Due ${longDate(inv.dueDate)}`}</span>
+          </div>
+        )}
         <a href={`/inbox/documents/${d.id}/pdf`} className={`${btn} bg-ochre text-van`}>Open the PDF</a>
+        {inv && d.status === 'draft' && <Link href={`/inbox/invoices/${d.id}/edit`} className={`${btn} border-2 border-van bg-white text-van`}>Change the lines</Link>}
+        {inv && (d.status === 'draft' || d.status === 'sent') && <form action={markPaidAction.bind(null, d.id)}><button className={`${btn} bg-ochre text-van`}>Mark paid</button></form>}
         {(d.type === 'gas_safety_record' || d.type === 'service_record') && d.status === 'draft' && <a href={`/inbox/certificates/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
         {(d.type === 'gas_safety_record' || d.type === 'service_record') && d.status === 'sent' && isFeatureOn(eng, 'certificates') && (
           <form action={correctAction.bind(null, d.id)}><button className={`${btn} border-2 border-van bg-white text-van`}>Correct it (makes a new version)</button></form>
+        )}
+        {d.type === 'warning_notice' && d.status === 'draft' && <a href={`/inbox/certificates/notice/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
+        {notices.length > 0 && (
+          <div className="rounded-[12px] bg-white p-4" data-testid="linked-notices">
+            <p className="font-semibold">Gas warning notices for this record</p>
+            <ul className="mt-1">{notices.map(({ doc: nd, notice }) => <li key={nd.id}><a href={`/inbox/documents/${nd.id}`} className="block min-h-12 py-2 font-semibold underline">{nd.number}{notice.classification ? ` · ${notice.classification}` : ''}</a></li>)}</ul>
+          </div>
         )}
         {!void_ && (
           <>
@@ -46,8 +70,9 @@ export default async function DocumentPage({ params, searchParams }: { params: P
             <form action={revokeAction.bind(null, d.id)} className="mt-2"><button className="min-h-12 font-semibold underline">Stop this link working</button></form>
           </div>
         )}
+        {inv && (d.status === 'sent' || d.status === 'paid') && <form action={reissueAction.bind(null, d.id)}><button className="min-h-12 w-full font-semibold underline">Sent by mistake? Cancel it and make a new one</button></form>}
         {!void_ && (
-          <form action={voidAction.bind(null, d.id)}><button className="min-h-12 w-full font-semibold text-alarm underline">Cancel this document</button></form>
+          <form action={voidAction.bind(null, d.id)}><button className="min-h-12 w-full font-semibold text-alarm underline">Cancel this {isInvoice ? 'invoice' : 'document'}</button></form>
         )}
       </div>
       <AppTabs eng={eng} active="hours" />

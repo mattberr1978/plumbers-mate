@@ -1,4 +1,4 @@
-export type DocumentStatus = 'draft' | 'sent' | 'void';
+export type DocumentStatus = 'draft' | 'sent' | 'paid' | 'void';
 
 /** Kinds of document and the prefix of their number sequence. Later jobs (certificates, invoices) add their own. */
 export const DOCUMENT_TYPES = {
