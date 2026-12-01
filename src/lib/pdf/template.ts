@@ -7,7 +7,7 @@ export interface PdfDocument {
   type: string;
   number: string;
   createdAt: Date;
-  status: 'draft' | 'sent' | 'void';
+  status: 'draft' | 'sent' | 'paid' | 'void';
   customerName: string;
   propertyAddress: string | null;
   /** Free-form sections: a heading and label/value rows (the certificate and invoice jobs fill these in). */

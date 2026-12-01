@@ -1,0 +1,84 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { getDb } from '@/db/client';
+import { parseMoney } from '@/domain/invoices';
+import { systemClock } from '@/domain/time';
+import { CustomerError } from '@/server/customers';
+import { InvoiceError, createInvoice, markPaid, reissueInvoice, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
+import { requireEngineer } from '@/server/session';
+
+const text = (f: FormData, k: string) => (typeof f.get(k) === 'string' ? (f.get(k) as string).trim() : '');
+const fail = (path: string, error: string) => redirect(`${path}${path.includes('?') ? '&' : '?'}error=${encodeURIComponent(error)}`);
+
+/** Rows d0/q0/p0, d1/q1/p1 … A row counts when it has a quantity or a description. */
+function readLines(f: FormData) {
+  const lines = [];
+  for (let i = 0; i < 30 && f.has(`d${i}`); i++) {
+    const description = text(f, `d${i}`), q = text(f, `q${i}`), p = text(f, `p${i}`);
+    if (!q && !(description && p && !f.has(`quick${i}`))) continue;
+    const unitPence = p === '' ? 0 : parseMoney(p);
+    if (unitPence === null) throw new InvoiceError(`“${description || 'A line'}” has a price that doesn’t look right`);
+    const quantity = q === '' ? 1 : Number(q);
+    if (!Number.isFinite(quantity)) throw new InvoiceError(`“${description}” has a quantity that doesn’t look right`);
+    lines.push({ description, quantity, unitPence });
+  }
+  return lines;
+}
+
+export async function createInvoiceAction(customerId: string, form: FormData) {
+  const eng = await requireEngineer();
+  const back = `/inbox/invoices/new?customer=${customerId}`;
+  let id: string;
+  try {
+    id = (await createInvoice(await getDb(), eng, { customerId, propertyId: text(form, 'propertyId') || null, lines: readLines(form) }, systemClock)).id;
+  } catch (e) {
+    if (e instanceof InvoiceError || e instanceof CustomerError) return fail(back, e.message);
+    throw e;
+  }
+  redirect(`/inbox/documents/${id}`);
+}
+
+export async function updateInvoiceAction(id: string, form: FormData) {
+  const eng = await requireEngineer();
+  try { await updateInvoiceDraft(await getDb(), eng, id, readLines(form)); }
+  catch (e) { if (e instanceof InvoiceError) return fail(`/inbox/invoices/${id}/edit`, e.message); throw e; }
+  revalidatePath(`/inbox/documents/${id}`);
+  redirect(`/inbox/documents/${id}`);
+}
+
+export async function markPaidAction(id: string) {
+  const eng = await requireEngineer();
+  try { await markPaid(await getDb(), eng, id, systemClock); }
+  catch (e) { if (e instanceof InvoiceError) return fail(`/inbox/documents/${id}`, e.message); throw e; }
+  revalidatePath(`/inbox/documents/${id}`);
+  revalidatePath('/inbox/invoices');
+  redirect(`/inbox/documents/${id}?paid=1`);
+}
+
+export async function reissueAction(id: string) {
+  const eng = await requireEngineer();
+  let nid: string;
+  try { nid = (await reissueInvoice(await getDb(), eng, id, systemClock)).id; }
+  catch (e) { if (e instanceof InvoiceError) return fail(`/inbox/documents/${id}`, e.message); throw e; }
+  redirect(`/inbox/invoices/${nid}/edit`);
+}
+
+export async function saveInvoiceSettingsAction(form: FormData) {
+  const eng = await requireEngineer();
+  try {
+    const start = text(form, 'startNumber');
+    const quickItems = [];
+    for (let i = 0; i < 12; i++) {
+      const description = text(form, `d${i}`);
+      if (!description) continue;
+      const p = text(form, `p${i}`);
+      const pricePence = p === '' ? 0 : parseMoney(p);
+      if (pricePence === null) throw new InvoiceError(`“${description}” has a price that doesn’t look right`);
+      quickItems.push({ description, pricePence });
+    }
+    await saveInvoiceSettings(await getDb(), eng.id, { startNumber: start ? Number(start) : undefined, quickItems });
+  } catch (e) { if (e instanceof InvoiceError) return fail('/inbox/invoices/settings', e.message); throw e; }
+  redirect('/inbox/invoices/settings?saved=1');
+}
