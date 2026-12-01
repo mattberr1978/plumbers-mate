@@ -237,7 +237,12 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const extraDir = require('node:path').join(__dirname, 'uat-journeys');
   const extras = require('node:fs').existsSync(extraDir) ? require('node:fs').readdirSync(extraDir).filter((f) => f.endsWith('.cjs')).sort() : [];
   for (const f of extras) {
-    await require(require('node:path').join(extraDir, f))({ BASE, b, sim, g, check, outbox, textsTo, setCaller, setTime, call, press, say, hang, text });
+    // One journey crashing is recorded as a failure, and the rest still run.
+    try {
+      await require(require('node:path').join(extraDir, f))({ BASE, b, sim, g, check, outbox, textsTo, setCaller, setTime, call, press, say, hang, text });
+    } catch (e) {
+      check(f.replace(/\.cjs$/, ''), `Journey ${f} stopped with an error`, false, e.message.split('\n')[0]);
+    }
   }
 
   check('X', 'No browser errors on the simulator page', errors.length === 0, errors.join(' | '));
