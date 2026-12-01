@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getDb } from '@/db/client';
 import { systemClock } from '@/domain/time';
+import { seenBeforeNote } from '@/domain/repeat';
 import { listInbox, markSeen } from '@/server/inbox';
 import { requireEngineer } from '@/server/session';
 import { FlagBadges, PIPE_BG, TravelMinutes, pipeTone, whenLabel } from '@/components/inbox/bits';
@@ -51,6 +52,7 @@ export default async function InboxPage() {
                       <span className="truncate">{r.name ?? (r.phoneKind === 'withheld' ? 'Number withheld' : r.jobLabel)}</span>
                     </span>
                     <span className="mt-[3px] block truncate text-base leading-snug text-van-2">{r.summary ?? (r.name ? r.jobLabel : 'Listen to the message')}</span>
+                    {r.seenBefore && <span className="mt-1 block truncate text-sm font-bold text-ochre-ink" data-testid="seen-before">{seenBeforeNote(r.seenBefore)}</span>}
                     <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
                       <FlagBadges flags={flags} />
                       {r.outcode && <span>{r.outcode}{r.areaName ? ` ${r.areaName}` : ''}</span>}

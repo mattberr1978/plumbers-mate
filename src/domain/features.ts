@@ -51,6 +51,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  repeatCustomer: {
+    label: 'Seen before note',
+    description: 'When someone who has contacted Gary before gets in touch again, the inbox and the enquiry say “Seen before · 2 jobs · last: service, Mar 2026”, with a link to the last one.',
+    demo: true,
+    live: false,
+  },
   heardAbout: {
     label: 'How did you hear about us?',
     description: 'The website form asks customers how they heard about Gary (optional), the answer shows on the enquiry, and the metrics page counts them for the last 7 days.',

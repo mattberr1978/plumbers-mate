@@ -3,6 +3,7 @@ import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { engineers, enquiries, type Engineer, type Enquiry } from '@/db/schema';
 import { conversionNote } from '@/domain/bigjob';
+import type { SeenBefore } from '@/domain/repeat';
 import { nextWorkdayAt, type Clock } from '@/domain/time';
 import { travelBand, type TravelBand } from '@/domain/travel';
 import type { EnquirySource, JobType, Outcome, PhoneKind } from '@/domain/types';
@@ -11,6 +12,7 @@ import type { Flag } from '@/providers/types';
 import { isFeatureOn } from './features';
 import { findEngineerById, getEnquiry, sendCustomerSms } from './enquiries';
 import { render } from './templates';
+import { seenBefore } from './repeat';
 
 export interface InboxRow {
   id: string;
@@ -35,6 +37,8 @@ export interface InboxRow {
   bigJob: boolean;
   /** Shown on the job card when an old tank or back boiler is mentioned. */
   conversionNote: string | null;
+  /** Earlier enquiries from the same number. Always null while the repeatCustomer feature is off. */
+  seenBefore: SeenBefore | null;
 }
 
 const SOURCE_LABELS: Record<EnquirySource, string> = { missed_call: 'Missed call', call: 'Voicemail', sms: 'Text message', web_form: 'Website enquiry' };
@@ -59,6 +63,7 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
   );
   const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
   const seen = eng.lastSeenAt;
+  const repeats = isFeatureOn(eng, 'repeatCustomer') ? await seenBefore(db, engId, rows) : new Map<string, SeenBefore>();
   const mapped = rows.map<InboxRow>((e) => ({
     id: e.id,
     isNew: !seen || e.createdAt > seen,
@@ -80,6 +85,7 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
     flags: bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job'),
     bigJob: bigJobsOn && e.flags.includes('big_job'),
     conversionNote: bigJobsOn && e.transcript ? conversionNote(e.transcript) : null,
+    seenBefore: repeats.get(e.id) ?? null,
   }));
   // A mentioned gas smell always goes to the top, whatever option they pressed.
   // With big jobs on: vulnerable / no-heat come next, then big jobs, so a boiler quote never pushes down someone with no heating.
