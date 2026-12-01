@@ -53,7 +53,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -116,6 +116,19 @@ export const documents = pgTable('documents', {
   voidedAt: timestamp('voided_at', { withTimezone: true }),
   keepUntil: timestamp('keep_until', { withTimezone: true }).notNull(),
 }, (t) => [unique().on(t.engineerId, t.number)]);
+
+export const certReminders = pgTable('cert_reminders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  documentId: uuid('document_id').notNull().unique().references(() => documents.id),
+  phone: text('phone').notNull(),
+  propertyAddress: text('property_address').notNull(),
+  dueDate: text('due_date').notNull(),
+  /** sent = waiting for a reply; replied = they said YES; skipped = couldn't text them. */
+  status: text('status').$type<'sent' | 'replied' | 'skipped'>().notNull().default('sent'),
+  enquiryId: uuid('enquiry_id').references(() => enquiries.id),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const customers = pgTable('customers', {
   id: uuid('id').primaryKey().defaultRandom(),
