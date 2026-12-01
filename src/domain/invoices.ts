@@ -60,4 +60,10 @@ export interface InvoiceContent {
   propertyId?: string | null;
   sections?: { heading: string; rows: [string, string][] }[];
   showBank?: boolean;
+  /** London dates (YYYY-MM-DD) of the last reminder text, and of the one automatic reminder. */
+  remindedAt?: string;
+  autoRemindedAt?: string;
 }
+
+/** Assumed: the automatic reminder goes out this many days after the due date. */
+export const AUTO_REMINDER_DAYS = 7;

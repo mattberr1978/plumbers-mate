@@ -37,7 +37,10 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               <span className="block text-dim">{[p.postcode, p.rented ? 'Rented' : 'Not rented'].filter(Boolean).join(' · ')}</span>
               {(p.tenantName || p.tenantPhone) && <span className="block text-dim">Tenant: {[p.tenantName, p.tenantPhone].filter(Boolean).join(', ')}</span>}
               {isFeatureOn(eng, 'certificates') && (
-                <form action={startAction.bind(null, c.id, p.id)} className="mt-2"><button className="min-h-12 rounded-[12px] border-2 border-van px-4 font-bold text-van">Start a gas safety record</button></form>
+                <div className="flex flex-wrap gap-x-3">
+                <form action={startAction.bind(null, c.id, p.id, p.rented ? 'landlord' : 'homeowner')} className="mt-2"><button className="min-h-12 rounded-[12px] border-2 border-van px-4 font-bold text-van">Start a gas safety record</button></form>
+                <form action={startAction.bind(null, c.id, p.id, 'service')} className="mt-2"><button className="min-h-12 rounded-[12px] border-2 border-van px-4 font-bold text-van">Start a boiler service record</button></form>
+                </div>
               )}
             </li>
           ))}
