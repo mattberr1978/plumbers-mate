@@ -15,7 +15,7 @@ Theme: **never miss a big job – win the work – and do the paperwork in the s
 
 ## Ready
 
-> **Top priority (30 Nov 2026): certificates and invoices** – the D, R and I jobs below go first, in order (D1, R5, I3 are the "look professional" jobs added 1 Dec; P1, P2, R1, I1, R2, R3 are built). Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
+> **Top priority (30 Nov 2026): certificates and invoices** – the D, R and I jobs below go first, in order (D1, R5, I3 are the "look professional" jobs and M1, A2 the menu and address jobs added 1 Dec; P1, P2, R1, I1, R2, R3 are built). Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
 
 ### D1 · Proper PDF engine (shared by certificates and invoices)
 **Flag:** none (internal – same PDFs, better output)
@@ -58,6 +58,34 @@ Theme: **never miss a big job – win the work – and do the paperwork in the s
 **Form changes:** "Job address is the same as the customer's address" switch (on by default) with a job address when off; account name in Business details; an invoice **number prefix** Gary can set (e.g. per contractor – Assumed: one prefix, set in invoice settings) as well as the start number.
 **Tests:** one page for up to ~15 lines; long descriptions wrap; job address shows only when different; VAT row only when registered; bank details only on invoices.
 **Touches:** `src/domain/invoices.ts`, invoice pages, Business details, `src/lib/pdf/` (invoice template), tests.
+
+### M1 · One "More" tab for Hours and paperwork
+**Flag:** none (navigation tidy-up; paperwork links still only show when their flags are on)
+**Needs:** R2, R3, R4, I2 merged (they all touch the settings page)
+**What Gary gets:** the bottom bar stays simple – **Inbox · Jobs · Ideas · More** – and everything that isn't today's work lives under **More**, grouped into short sub-pages.
+**Done when:**
+- Bottom tab **Hours** becomes **More** (icon: menu/grid). `/inbox/more` shows two big groups:
+  - **Calls** – Answerphone switch (as now) · Hours · Going away.
+  - **Paperwork** (if `paperwork` on) – Certificates (new record, list) · Invoices (new, Money / unpaid) · Customers & properties · Documents (everything sent) · Business details.
+  Then **Account** – Log out (moves here from the inbox header).
+- Each item opens its own page with a back link to **More** (not to Hours), and pages that are a step in a journey keep their own back step (e.g. appliance 2 → back to the record, not to More). Breadcrumb-style header titles: "More › Paperwork › Invoices".
+- Starting points stay one tap from where Gary is: an enquiry/customer still has "New gas safety record" and "New invoice" buttons; a certificate has **Turn into invoice** (adds the missing link from R1 → I1: customer, property and a "Landlord gas safety record" line pre-filled).
+- Old URLs keep working (redirect `/inbox/settings` → `/inbox/more/hours`, etc.) so UAT journeys and bookmarks don't break; update journeys that click "Hours".
+**Tests:** tab bar shows Inbox/Jobs/Ideas/More; More hides Paperwork when the flag is off; every sub-page back link goes to the right parent; Turn into invoice pre-fills; redirects.
+**Touches:** `src/components/inbox/tabs.tsx`, new `/inbox/more` pages, settings pages, certificate/document pages, UAT journeys.
+
+### A2 · Address finder (postcode lookup) and "same address"
+**Flag:** `addressFinder`
+**Needs:** P2 (merged); best after M1
+**What Gary gets:** type a postcode, tap **Find address**, pick the house from a list – no more typing addresses on a phone. And the property (or job address) can just be "the same as the customer's address".
+**Done when:**
+- A shared `AddressField` component: postcode box + **Find address** → list of addresses at that postcode → tap one to fill lines 1–3, town and postcode (still editable); "Enter it myself" for anything not listed. Used on: customer, property, gas safety record (landlord, site), invoice job address, Business details.
+- New `addresses` provider: **fake** in the demo (a handful of fictional streets for SE3/SE6/SE9/SE12/SE13 postcodes); **real** one picked at go-live (Assumed: getAddress.io or Ideal Postcodes – UK Royal Mail PAF data, pay-per-lookup; Matt adds the key in Render, never in code). postcodes.io (free) is kept for area/travel, it doesn't return house addresses.
+- Lookups cached per postcode for 30 days; limited per engineer per day (Assumed 200) so a bug can't run up a bill.
+- **Same address:** on a property – "Same as the customer's address" switch (on by default for homeowners, off for landlords' rentals); on an invoice – "Job address is the same as the customer's" (as I3). Stored as a real copy, so changing the customer later doesn't silently change past certificates.
+- Addresses stored in structured parts (line1, line2, town, postcode) everywhere they're entered, and printed in that order on PDFs.
+**Tests:** finder fills the parts; manual entry works with no provider; same-address copies; cache hit doesn't call the provider; daily limit; fake provider only returns fictional data.
+**Touches:** new `src/components/address-field.tsx`, `src/providers/` (addresses), customer/property/certificate/invoice/business forms, migration for structured address parts.
 
 ### P1 · Business details and documents
 **Flag:** `paperwork`
