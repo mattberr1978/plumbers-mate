@@ -81,6 +81,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  certReminders: {
+    label: 'Certificate due reminders',
+    description: 'A month before a landlord’s gas safety record is due, they get one text; replying YES puts a job in Gary’s inbox. A Due soon list on the Jobs tab shows what is coming up. Needs Gas certificates on too.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;
