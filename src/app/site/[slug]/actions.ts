@@ -27,6 +27,7 @@ export async function sendEnquiry(slug: string, _prev: EnquiryFormState, form: F
       message: String(form.get('message') ?? '') || undefined,
       install: jobType === 'install' ? answersFromForm(form) : undefined,
       photos: jobType === 'install' ? await photosFromForm(form) : [],
+      heardAbout: String(form.get('heardAbout') ?? '') || undefined,
       website: String(form.get('website') ?? ''),
     },
     systemClock,

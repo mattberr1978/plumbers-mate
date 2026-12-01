@@ -1,4 +1,5 @@
 import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey } from 'drizzle-orm/pg-core';
+import type { HeardAbout } from '@/domain/heard-about';
 import type { BookingSlot } from '@/domain/booking';
 import type { Flag } from '@/providers/types';
 import type { Branding, EngineerSettings, BookingStatus, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
@@ -35,6 +36,7 @@ export const enquiries = pgTable('enquiries', {
   address: text('address'),
   summary: text('summary'),
   boilerMake: text('boiler_make'),
+  heardAbout: text('heard_about').$type<HeardAbout>(),
   flags: text('flags').array().$type<Flag[]>().notNull().default([]),
   recordingKey: text('recording_key'),
   installToken: text('install_token').notNull().unique(),

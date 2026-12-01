@@ -1,6 +1,8 @@
 import { getDb } from '@/db/client';
 import { engineers } from '@/db/schema';
 import { JOB_LABELS } from '@/domain/jobs';
+import { HEARD_ABOUT } from '@/domain/heard-about';
+import { isFeatureOn } from '@/server/features';
 import { weeklyMetrics } from '@/server/metrics';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +24,7 @@ export default async function MetricsPage() {
           ['Enquiries', total],
           ...Object.entries(m.bySource).map(([k, v]) => [`  from ${SOURCE_LABELS[k] ?? k}`, v] as [string, number]),
           ...Object.entries(m.byJobType).map(([k, v]) => [`  ${k in JOB_LABELS ? JOB_LABELS[k as keyof typeof JOB_LABELS] : 'Job not given'}`, v] as [string, number]),
+          ...(isFeatureOn(eng, 'heardAbout') ? HEARD_ABOUT.filter((h) => m.byHeardAbout[h.value]).map((h) => [`  heard via ${h.label}`, m.byHeardAbout[h.value]] as [string, number]) : []),
           ['Calls answered live', m.callsLive],
           ['Calls captured (voicemail)', m.callsCaptured],
           ['Median time to call back', m.medianMinutesToCallback === null ? '–' : `${m.medianMinutesToCallback} min`],

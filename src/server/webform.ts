@@ -5,6 +5,8 @@ import { withTenant } from '@/db/client';
 import { enquiries, type Engineer } from '@/db/schema';
 import { normalisePhone } from '@/domain/phone';
 import { extractPostcode } from '@/domain/postcode';
+import { HEARD_ABOUT_VALUES, type HeardAbout } from '@/domain/heard-about';
+import { isFeatureOn } from './features';
 import { JOB_TYPES, type JobType } from '@/domain/types';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
@@ -20,6 +22,7 @@ export interface WebEnquiryInput {
   message?: string;
   install?: unknown;
   photos?: Photo[];
+  heardAbout?: string;
   website?: string; // honeypot
 }
 
@@ -56,12 +59,16 @@ export async function submitWebEnquiry(db: Db, p: Providers, eng: Engineer, inpu
   if (Object.keys(errors).length || !base.success) return { ok: false, errors };
 
   const data = base.data;
+  const heardAbout = isFeatureOn(eng, 'heardAbout') ? (HEARD_ABOUT_VALUES as string[]).find((v) => v === input.heardAbout) as HeardAbout | undefined : undefined;
   const { enquiry } = await createOrAttachEnquiry(
     db,
     eng,
     { source: 'web_form', rawPhone: data.phone, customerName: data.name, jobType: data.jobType, text: data.message, postcode: extractPostcode(data.postcode) ?? undefined },
     clock,
   );
+  if (heardAbout) {
+    await withTenant(db, eng.id, (tx) => tx.update(enquiries).set({ heardAbout }).where(eq(enquiries.id, enquiry.id)));
+  }
   if (install) {
     const keys = await storePhotos(db, p, enquiry, photos);
     await withTenant(db, eng.id, (tx) =>
