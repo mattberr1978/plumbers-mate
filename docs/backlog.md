@@ -9,11 +9,84 @@
 - **Touches** = the main areas a job changes, so parallel builders can pick jobs that don't overlap.
 - Database changes: use the next migration number with a descriptive name (`0007_bookings.sql`). Two PRs using the same number is fine as long as the names differ (they're applied by name, in order). Never edit a migration that's already merged.
 
-Theme: **never miss a big job – win the work; the paperwork stays in the engineer's own app.** Gary does certificates, quotes and invoices in **GasApp UK** (certificate → "Turn into invoice" → email), so Plumbers Mate doesn't rebuild those; it hands jobs over cleanly. Gary hates complexity: fewest taps, big buttons, plain words.
+Theme: **never miss a big job – win the work – and do the paperwork in the same app.** Gary only uses GasApp UK for **gas certificates and invoices**, so those are now top priority: once Plumbers Mate does both, he can drop GasApp. Gary hates complexity: fewest taps, big buttons, plain words.
 
 ---
 
 ## Ready
+
+> **Top priority (30 Nov 2026): certificates and invoices** – the P, R and I jobs below go first, in order. Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
+
+### P1 · Business details and documents
+**Flag:** `paperwork`
+**What Gary gets:** one place for the details that go on every certificate and invoice, and a tidy PDF of each document he can text or email.
+**Done when:**
+- Hours/settings gets a **Business details** page: trading name, limited company name and number, address, Gas Safe registration number, engineer name and Gas Safe licence (ID card) number, phone, email, logo (optional), bank name / sort code / account number for invoices, payment terms (Assumed: 14 days), "VAT registered" switch (Assumed: off – no VAT shown).
+- A document store: each document has a type, number, customer/property, JSON content, a PDF, status, created/sent dates. PDFs are generated server-side (one shared, print-friendly A4 template with Gary's details in the header).
+- **Send**: a private link (long random token, no login, can be revoked) texted to the customer, or emailed through an `email` provider (fake in the demo; outbox shows it). The PDF is also downloadable by Gary.
+- Bank details are never logged or shown in the simulator outbox; demo uses an obviously fake account.
+- Documents are kept at least 3 years and can't be hard-deleted by Gary (they can be voided).
+**Touches:** new `src/server/documents.ts`, `src/lib/pdf/`, settings pages, providers (email), migration `docs`.
+
+### P2 · Customers and properties
+**Flag:** `paperwork`
+**Needs:** P1
+**What Gary gets:** he types a customer once. Landlords keep a list of their properties, so next year's certificate is pre-filled.
+**Done when:** a customer (name, phone, email, billing address) can have one or more properties (address, postcode, tenant name/phone optional, "rented" yes/no); creating one from an enquiry copies name, phone, address and postcode; search by name/postcode; tests for RLS (one engineer can't see another's).
+**Touches:** `src/server/customers.ts`, new pages under `/inbox/customers`, migration.
+
+### R1 · Landlord gas safety record (CP12)
+**Flag:** `certificates`
+**Needs:** P1, P2
+**What Gary gets:** fill in the landlord gas safety record on his phone at the job, sign on the screen, send it to the landlord before he leaves.
+**Done when:**
+- Form, built for a phone, one appliance at a time: **landlord/agent** name and address; **property** address; **each appliance** – location, type, make, model, landlord's appliance Y/N, inspected Y/N, flue type, operating pressure (mbar) or heat input (kW), combustion reading (CO ppm / CO₂ % / ratio) optional, safety device correct Y/N, ventilation satisfactory Y/N, flue visual & spillage/flue flow test pass/fail/N/A, appliance serviced Y/N, **safe to use Y/N**; **installation** – gas tightness test pass/fail, emergency control valve accessible Y/N, protective equipotential bonding Y/N, pipework visual OK Y/N, CO alarm fitted/tested Y/N; **defects and remedial action** (free text per appliance); warning notice issued Y/N.
+- Must include what HSE lists for a gas safety check record: description and location of each appliance/flue checked, defects and remedial action, the date, the property address, landlord (or agent) name and address, the engineer's name, signature and Gas Safe registration number, and confirmation that the checks in reg 26(9) (a)–(d) were done (the form states it on the record).
+- Nothing is pre-ticked "safe" – each appliance must be answered; can't finish with blanks in required fields. Copying last year's record (P2) copies appliances and locations only, never the results.
+- Engineer signature drawn on screen; customer signature optional. Record number sequence (e.g. `GSR-0001`), **next check due** = date + 12 months shown on the record.
+- PDF + send (P1). The record can't be edited after sending – "Correct it" makes a new version that references the old.
+- Demo: a fictional landlord with two flats; UAT journey fills and sends one.
+**Touches:** `src/server/certificates.ts`, `/inbox/certificates`, PDF template, migration.
+
+### R3 · Gas warning notice
+**Flag:** `certificates`
+**Needs:** R1
+**Done when:** from an unsafe appliance on R1 (or on its own), Gary issues a warning notice: classification **Immediately Dangerous** or **At Risk**, what's wrong, action taken (turned off / disconnected / labelled), whether the customer refused permission to make safe, customer signature optional; RIDDOR-reportable box for ID with gas escape/CO; PDF + send; it's linked from the record. Wording follows the current Gas Safe "Gas Industry Unsafe Situations Procedure" categories – the builder must keep the labels exactly ID / AR and not invent new categories.
+**Touches:** `src/server/certificates.ts`, PDF template.
+
+### I1 · Invoices
+**Flag:** `invoices`
+**Needs:** P1, P2
+**What Gary gets:** an invoice in a few taps – from a job, a booking or a certificate ("Turn into invoice" like GasApp) – sent by text or email, and he can see what's unpaid.
+**Done when:**
+- Lines: description, quantity, unit price; quick-add buttons for his common items (Assumed: Landlord gas safety record, Boiler service, Call-out + first hour, Labour per hour, Parts) with prices he sets once.
+- Invoice number sequence that can **start from a number Gary chooses** (to carry on from GasApp), date, due date (payment terms), his Ltd details and bank details, customer and property, total. VAT only if the VAT switch is on (Assumed: off).
+- From a certificate: customer, property and a line for the certificate are filled in.
+- Statuses: Draft → Sent → Paid (tap "Mark paid", with the date) or Void. Unpaid and overdue list on a new **Money** view (tab or section).
+- PDF + send (P1); sent invoices can't be edited, only voided and re-issued.
+**Assumed:** no card payments yet (bank transfer only); no CIS deduction line yet (see Needs a decision).
+**Touches:** `src/server/invoices.ts`, `/inbox/invoices`, PDF template, migration.
+
+### R2 · Homeowner gas safety record and boiler service record
+**Flag:** `certificates`
+**Needs:** R1
+**Done when:** the R1 form is reused for a homeowner (no landlord section, "next check due" optional) and a **boiler service record** (one appliance, service checklist: cleaned, seals, burner, heat exchanger, condensate, readings, safe to use); same PDF/send/versioning; demo journey.
+**Touches:** `src/server/certificates.ts`, PDF templates.
+
+### R4 · Certificate due reminders
+**Flag:** `certReminders`
+**Needs:** R1, S7 (real timers) for go-live – builds and tests fine without it
+**What Gary gets:** repeat work. Landlords get a text a month before their gas safety record is due, and Gary sees "due next month" in a list he can book from.
+**Done when:** a daily job finds records due in 30 days (Assumed) and texts the landlord once ("Your gas safety check at 4 Elm Rd is due by 14 Jan – reply YES and Gary will book you in"); YES creates an enquiry linked to the property; opt-outs respected; a "Due soon" list on the Jobs tab.
+**Touches:** `src/server/reminders.ts`, `/api/cron/[job]`, jobs page.
+
+### I2 · Chase unpaid invoices
+**Flag:** `invoices`
+**Needs:** I1
+**Done when:** Gary can send a polite reminder for an overdue invoice in one tap (template editable); optional automatic reminder at 7 days overdue (Assumed: off); never more than one automatic reminder per invoice.
+**Touches:** `src/server/invoices.ts`, templates.
+
+---
 
 ### B2 · Website quick fixes
 **Flag:** none (visual fixes to the existing site)
@@ -124,17 +197,20 @@ Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must
 
 ## Needs a decision from Matt (or Gary)
 - **Ballpark price by text** (was D1 "quote") – GasApp does formal quotes. Only worth building if Gary wants a fast "roughly £X, I'll confirm after a look" text for big jobs. Waiting on Gary ("Do you quote in GasApp?").
-- **Service and certificate reminders** (was B4) – every certificate shows "Next inspection due before…". Build only if GasApp doesn't already remind customers (waiting on Gary). The due dates live in GasApp, so we'd need a way to get them (CSV, or Gary taps "Done – certificate" with the date).
+- **CIS on invoices** – does Gary invoice T Brown (or any contractor) with a CIS deduction line, or does the contractor self-bill? If he needs it: a "CIS 20% on labour" option on I1. Waiting on Gary.
+- **Card payments on invoices** – pay links (Stripe/SumUp) once I1 is in use. Later.
+- **Accountant export** – CSV of invoices and payments per month/year. Small; after I1.
+- **Other certificate types** – Benchmark/commissioning, installation/completion certificates, non-domestic: only if Gary does them (ask which GasApp forms he actually uses).
 - **Trade packs** – move gas-specific job types, flags and badges into per-trade settings. Waits until the name and second trade are decided.
 - **Real phone provider go-live** – Twilio number + call divert vs WhatsApp; needs Gary's answers (mobile network, happy to divert?). H1 can be built now.
-- **Scrap log** (`scrapLog`) – record scrap weight and amount paid against a job (for Gary's records; GasApp holds the invoice). Low priority.
+- **Scrap log** (`scrapLog`) – record scrap weight and amount paid against a job; could later show on the invoice as a credit. Low priority.
 - **Stock (Phase 3)** – van stock list, parts used on jobs, reorder suggestions. Later – check first what GasApp covers.
 
 ## In review
 (Open pull requests are the source of truth: see GitHub → Pull requests.)
 
 ## Not building (and why)
-- **Invoices, pay-by-card links, payment chasers, accountant export** (were D2–D5) – Gary does these in GasApp UK, linked to his certificates; he's not VAT registered and invoices through his limited company (CIS). Revisit only if engineers without a paperwork app sign up.
+- (Reversed 30 Nov 2026: invoices and gas certificates are now top priority – see P/R/I jobs in Ready.)
 
 ## Done
 - Phase 1 enquiry capture, working hours, voicemail reader, simplification quick wins, demo week of 30 example enquiries, one-engineer demo, CI checks, feature flags, agents in GitHub.
