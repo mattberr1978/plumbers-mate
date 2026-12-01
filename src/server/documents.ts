@@ -12,7 +12,7 @@ import { renderDocumentPdf, type PdfDocument } from '@/lib/pdf/template';
 import { KIND_LABEL, kindOf, gsrFromContent, recordProblems, recordSections } from '@/domain/gsr';
 import { noticeFromContent, noticeProblems, noticeSections } from '@/domain/warning';
 import { isFeatureOn } from './features';
-import { isOptedOut, recordOutbound } from './enquiries';
+import { findEngineerById, isOptedOut, recordOutbound } from './enquiries';
 import { getBusinessDetails } from './business';
 
 export class DocumentError extends Error {}
@@ -89,9 +89,17 @@ function toPdfDocument(d: Document): PdfDocument {
   return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: d.customerName, propertyAddress: d.propertyAddress, sections: c.sections, showBank: c.showBank };
 }
 
+/**
+ * The PDF Gary sees. If he hasn't saved his business details yet it still opens, using what we already know
+ * (business name, Gas Safe number, mobile) – the document page tells him to add the rest.
+ */
 export async function documentPdf(db: Db, engId: string, d: Document): Promise<Uint8Array | null> {
-  const biz = await getBusinessDetails(db, engId);
-  if (!biz) return null;
+  let biz = await getBusinessDetails(db, engId);
+  if (!biz) {
+    const eng = await findEngineerById(db, engId);
+    if (!eng) return null;
+    biz = { ...DEFAULT_BUSINESS, tradingName: eng.businessName, gasSafeNumber: eng.gasSafeNumber ?? '', engineerName: eng.branding.ownerFirstName ?? '', phone: eng.mobileNumber ?? '' };
+  }
   return renderDocumentPdf(biz, toPdfDocument(d));
 }
 
