@@ -23,6 +23,8 @@ export interface NewDocument {
   customerEmail?: string | null;
   propertyAddress?: string | null;
   content?: Record<string, unknown>;
+  /** Never go below this number (e.g. to carry on from another system's invoice numbers). */
+  minNumber?: number;
 }
 
 function mustBeOn(eng: Engineer) {
@@ -43,7 +45,7 @@ export async function createDocument(db: Db, eng: Engineer, input: NewDocument, 
     const [row] = await tx.insert(documents).values({
       engineerId: eng.id,
       type: input.type,
-      number: documentNumber(def.prefix, highestNumber(used.map((u) => u.n)) + 1),
+      number: documentNumber(def.prefix, Math.max(highestNumber(used.map((u) => u.n)) + 1, input.minNumber ?? 0)),
       customerName: input.customerName.trim(),
       customerPhone: input.customerPhone ?? null,
       customerEmail: input.customerEmail?.trim() || null,
@@ -118,7 +120,7 @@ export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: stri
     console.error('Sending a document failed:', (e as Error).message);
     return { ok: false, error: 'It didn’t send. Please try again.' };
   }
-  await withTenant(db, eng.id, (tx) => tx.update(documents).set({ shareToken: token, status: 'sent', sentAt: clock.now() }).where(eq(documents.id, d.id)));
+  await withTenant(db, eng.id, (tx) => tx.update(documents).set({ shareToken: token, status: d.status === 'paid' ? 'paid' : 'sent', sentAt: clock.now() }).where(eq(documents.id, d.id)));
   return { ok: true };
 }
 

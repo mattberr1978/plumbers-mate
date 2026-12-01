@@ -33,6 +33,8 @@ export interface EngineerSettings {
   away: { until: string } | null;
   /** Feature flags switched for this engineer (see src/domain/features.ts). Missing = use the default. */
   features?: Record<string, boolean>;
+  /** Invoice choices (feature invoices): the next invoice number to use, and the quick-add items. */
+  invoice?: { startNumber?: number; quickItems?: { description: string; pricePence: number }[] };
 }
 
 export interface Branding {
