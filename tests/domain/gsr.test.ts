@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applianceProblems, blankAppliance, blankRecord, copyForNextYear, nextDue, recordProblems, recordSections, type Appliance, type GasSafetyRecord } from '@/domain/gsr';
+import { applianceProblems, dueDate, blankService, serviceProblems, blankAppliance, blankRecord, copyForNextYear, nextDue, recordProblems, recordSections, type Appliance, type GasSafetyRecord } from '@/domain/gsr';
 
 const done = (): Appliance => ({ ...blankAppliance(), location: 'Kitchen', type: 'Boiler', make: 'Demo', model: 'X1', flueType: 'Room sealed', pressureMbar: '20', landlordsAppliance: 'yes', inspected: 'yes', safetyDeviceCorrect: 'yes', ventilationSatisfactory: 'yes', flueVisual: 'pass', flueFlow: 'pass', serviced: 'no', safeToUse: 'yes' });
 const full = (): GasSafetyRecord => ({
@@ -38,5 +38,43 @@ describe('gas safety record rules', () => {
   it('prints what HSE lists', () => {
     const text = JSON.stringify(recordSections(full()));
     for (const s of ['Lena Landlord', 'Kitchen', 'Defects and action taken', 'regulation 26(9)', 'Next check due by', '1 December 2027']) expect(text).toContain(s);
+  });
+});
+
+describe('homeowner record', () => {
+  const home = (): GasSafetyRecord => { const r = full(); r.kind = 'homeowner'; r.landlordAddress = ''; r.appliances[0].landlordsAppliance = null; return r; };
+  it('needs no landlord address or landlord’s-appliance answer', () => { expect(recordProblems(home())).toEqual([]); });
+  it('still needs a name and nothing pre-ticked', () => { const r = home(); r.landlordName = ''; r.installation.coAlarm = null; expect(recordProblems(r).join('|')).toMatch(/Homeowner name/); expect(recordProblems(r).join('|')).toMatch(/Installation/); });
+  it('next check due is optional and only printed when given', () => {
+    const r = home(); expect(dueDate(r)).toBeNull();
+    expect(JSON.stringify(recordSections(r))).not.toContain('Next check due');
+    r.nextDue = '2027-06-01'; expect(dueDate(r)).toBe('2027-06-01'); expect(JSON.stringify(recordSections(r))).toContain('1 June 2027');
+  });
+  it('has no landlord section when printed', () => { expect(JSON.stringify(recordSections(home()))).not.toContain('Landlord or agent'); });
+  it('landlord records still always show a due date', () => { expect(dueDate(full())).toBe('2027-12-01'); });
+});
+
+describe('boiler service record', () => {
+  const svc = (): GasSafetyRecord => ({
+    ...blankRecord('2026-12-01'), kind: 'service', landlordName: 'Sam Customer', propertyAddress: '9 Oak Rd',
+    appliances: [{ ...blankAppliance(), location: 'Kitchen', type: 'Boiler', make: 'Demo', model: 'X1', co: '8', safeToUse: 'yes' }],
+    service: { cleaned: 'yes', seals: 'yes', burner: 'yes', heatExchanger: 'yes', condensate: 'yes' }, engineerSignature: [[[0.1, 0.2], [0.5, 0.6]]],
+  });
+  it('starts with nothing answered', () => { expect(Object.values(blankService()).every((v) => v === null)).toBe(true); });
+  it('a complete service record has no problems and needs no installation checks', () => { expect(recordProblems(svc())).toEqual([]); expect(serviceProblems(svc().appliances[0], svc().service!)).toEqual([]); });
+  it('needs every checklist answer, a reading, a verdict and exactly one appliance', () => {
+    const r = svc(); r.service!.burner = null; r.appliances[0].co = ''; r.appliances[0].safeToUse = null;
+    const p = recordProblems(r).join('|'); expect(p).toMatch(/burner/); expect(p).toMatch(/reading/); expect(p).toMatch(/safe to use/);
+    const two = svc(); two.appliances.push(blankAppliance()); expect(recordProblems(two).join('|')).toMatch(/one appliance/);
+  });
+  it('an unsafe boiler must say what is wrong', () => { const r = svc(); r.appliances[0].safeToUse = 'no'; expect(recordProblems(r).join('|')).toMatch(/defect/); });
+  it('prints the checklist and no due date unless given', () => {
+    const t = JSON.stringify(recordSections(svc()));
+    for (const s of ['Heat exchanger', 'Condensate', 'SAFE TO USE']) expect(t).toContain(s);
+    expect(t).not.toContain('Next service due');
+  });
+  it('copying keeps the boiler, never the results', () => {
+    const c = copyForNextYear(svc(), '2027-12-01'); expect(c.kind).toBe('service');
+    expect(c.appliances[0]).toMatchObject({ make: 'Demo', co: '', safeToUse: null }); expect(c.service).toEqual(blankService());
   });
 });

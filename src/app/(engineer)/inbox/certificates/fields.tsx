@@ -4,7 +4,7 @@ export const input = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-wh
 export const bigBtn = 'flex min-h-14 w-full items-center justify-center rounded-[12px] text-[17px] font-bold';
 
 /** A question with big tap buttons. Nothing is pre-selected unless it was already answered. */
-export function Choice({ name, label, value, options }: { name: string; label: string; value: YesNo | PassFail; options: [string, string][] }) {
+export function Choice({ name, label, value, options }: { name: string; label: string; value: YesNo | PassFail | string | null; options: [string, string][] }) {
   return (
     <fieldset className="space-y-1">
       <legend className="font-semibold">{label}</legend>
