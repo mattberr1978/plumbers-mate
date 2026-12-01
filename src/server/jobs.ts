@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gte } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { bookings, enquiries, type Engineer } from '@/db/schema';
@@ -21,28 +21,31 @@ export interface JobRow {
   travelMinutes: number | null;
 }
 
-export interface JobDay { date: string; label: string; jobs: JobRow[] }
+export interface JobDay { date: string; label: string; later: boolean; jobs: JobRow[] }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Booked jobs from today to the end of the window, grouped by London day, earliest first. Needs the bookIt feature. */
+/** All booked jobs from today on, grouped by London day, earliest first. `later` marks days after this week. Needs the bookIt feature. */
 export async function listJobs(db: Db, eng: Engineer, clock: Clock): Promise<JobDay[]> {
   if (!isFeatureOn(eng, 'bookIt')) return [];
-  const days = bookingDays(clock.now()).slice(0, JOBS_DAYS);
+  const week = bookingDays(clock.now(), JOBS_DAYS);
+  const today = week[0].value;
   const rows = await withTenant(db, eng.id, (tx) =>
     tx
       .select({ b: bookings, e: enquiries })
       .from(bookings)
       .innerJoin(enquiries, eq(bookings.enquiryId, enquiries.id))
-      .where(and(eq(bookings.status, 'booked'), gte(bookings.bookedDate, days[0].value), lte(bookings.bookedDate, days[days.length - 1].value)))
-      .orderBy(asc(bookings.startAt), asc(bookings.createdAt)),
+      .where(and(eq(bookings.status, 'booked'), gte(bookings.bookedDate, today)))
+      .orderBy(asc(bookings.bookedDate), asc(bookings.startAt), asc(bookings.createdAt)),
   );
-  return days
-    .map<JobDay>((d, i) => ({
-      date: d.value,
-      label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayLabel(d.value),
+  const dates = [...new Set(rows.map((r) => r.b.bookedDate))];
+  return dates
+    .map<JobDay>((date) => ({
+      date,
+      label: date === today ? 'Today' : date === week[1].value ? 'Tomorrow' : dayLabel(date),
+      later: date > week[week.length - 1].value,
       jobs: rows
-        .filter((r) => r.b.bookedDate === d.value)
+        .filter((r) => r.b.bookedDate === date)
         .map<JobRow>(({ b, e }) => {
           const jobLabel = inboxLabel(e.jobType, e.source);
           return {

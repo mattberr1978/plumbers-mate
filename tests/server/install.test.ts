@@ -32,6 +32,12 @@ describe('install details', () => {
     expect((await p.files.get(row.photoKeys[0]))?.contentType).toBe('image/jpeg');
   });
 
+  it('the photo-link answers fill in the summary', async () => {
+    const e = await installEnquiry();
+    await saveInstallDetails(db, p, 'tok-install', answers, []);
+    expect((await reload(e.id)).summary).toBe('New boiler quote: 3-bed house, 1 bathroom, combi now (kitchen cupboard), within a month');
+  });
+
   it('caps photos at 6 in total', async () => {
     await installEnquiry();
     await saveInstallDetails(db, p, 'tok-install', answers, [jpg(), jpg(), jpg(), jpg(), jpg()]);

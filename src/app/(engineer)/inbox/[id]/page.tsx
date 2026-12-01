@@ -6,6 +6,7 @@ import { JOB_LABELS } from '@/domain/jobs';
 import { travelBand } from '@/domain/travel';
 import { conversionNote } from '@/domain/bigjob';
 import { HEARD_ABOUT_LABELS } from '@/domain/heard-about';
+import { installCylinderNote, type InstallAnswersLike } from '@/domain/install-summary';
 import { isFeatureOn } from '@/server/features';
 import { seenBefore } from '@/server/repeat';
 import { seenBeforeNote } from '@/domain/repeat';
@@ -40,7 +41,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
   const answers = (e.installAnswers ?? null) as Record<string, string | number> | null;
   const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
   const flags = bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job');
-  const conversion = bigJobsOn && e.transcript ? conversionNote(e.transcript) : null;
+  const conversion = bigJobsOn ? (e.transcript ? conversionNote(e.transcript) : null) ?? (answers ? installCylinderNote(answers as unknown as InstallAnswersLike) : null) : null;
   const heardAboutLabel = isFeatureOn(eng, 'heardAbout') && e.heardAbout ? HEARD_ABOUT_LABELS[e.heardAbout] : null;
   const bookItOn = isFeatureOn(eng, 'bookIt');
   const booking = bookItOn ? await activeBooking(db, eng.id, e.id) : null;
