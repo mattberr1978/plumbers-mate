@@ -9,7 +9,7 @@ import { DOCUMENT_TYPES, KEEP_YEARS, documentNumber, highestNumber, type Documen
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { renderDocumentPdf, type PdfDocument } from '@/lib/pdf/template';
-import { gsrFromContent, recordProblems, recordSections } from '@/domain/gsr';
+import { KIND_LABEL, kindOf, gsrFromContent, recordProblems, recordSections } from '@/domain/gsr';
 import { noticeFromContent, noticeProblems, noticeSections } from '@/domain/warning';
 import { isFeatureOn } from './features';
 import { isOptedOut, recordOutbound } from './enquiries';
@@ -71,13 +71,15 @@ export async function getDocument(db: Db, engId: string, id: string): Promise<Do
 
 export const shareUrl = (token: string) => `${config().APP_URL}/d/${token}`;
 
+const isRecordType = (t: string) => t === 'gas_safety_record' || t === 'service_record';
+
 /** Turn a stored document into what the PDF template prints. Content sections come from the certificate/invoice jobs. */
 function toPdfDocument(d: Document): PdfDocument {
   const c = d.content as { sections?: PdfDocument['sections']; showBank?: boolean };
-  const gsr = d.type === 'gas_safety_record' ? gsrFromContent(d.content) : null;
+  const gsr = isRecordType(d.type) ? gsrFromContent(d.content) : null;
   if (gsr) {
     const sig = (label: string, strokes: [number, number][][] | null, name?: string) => (strokes ? [{ label, name, strokes }] : []);
-    return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: gsr.landlordName, propertyAddress: gsr.propertyAddress, sections: recordSections(gsr), signatures: [...sig('Engineer', gsr.engineerSignature, gsr.engineerName), ...sig('Customer (optional)', gsr.customerSignature)] };
+    return { type: d.type, title: KIND_LABEL[kindOf(gsr)], number: d.number, createdAt: d.createdAt, status: d.status, customerName: gsr.landlordName, propertyAddress: gsr.propertyAddress, sections: recordSections(gsr), signatures: [...sig('Engineer', gsr.engineerSignature, gsr.engineerName), ...sig('Customer (optional)', gsr.customerSignature)] };
   }
   const wn = d.type === 'warning_notice' ? noticeFromContent(d.content) : null;
   if (wn) {
@@ -104,8 +106,8 @@ export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: stri
   const d = await getDocument(db, eng.id, id);
   if (!d) throw new DocumentError('Document not found');
   if (d.status === 'void') return { ok: false, error: 'This document has been cancelled' };
-  const gsr = d.type === 'gas_safety_record' ? gsrFromContent(d.content) : null;
-  if (d.type === 'gas_safety_record' && (!gsr || recordProblems(gsr).length)) return { ok: false, error: 'This record isn’t finished yet' };
+  const gsr = isRecordType(d.type) ? gsrFromContent(d.content) : null;
+  if (isRecordType(d.type) && (!gsr || recordProblems(gsr).length)) return { ok: false, error: 'This record isn’t finished yet' };
   const wn = d.type === 'warning_notice' ? noticeFromContent(d.content) : null;
   if (d.type === 'warning_notice' && (!wn || noticeProblems(wn).length)) return { ok: false, error: 'This notice isn’t finished yet' };
   if (!(await getBusinessDetails(db, eng.id))) return { ok: false, error: 'Fill in your business details first' };

@@ -16,7 +16,7 @@ export default async function InstallationPage({ params, searchParams }: { param
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'certificates') || !isFeatureOn(eng, 'paperwork')) notFound();
   const found = await getRecord(await getDb(), eng.id, id);
-  if (!found || found.doc.status !== 'draft') notFound();
+  if (!found || found.doc.status !== 'draft' || found.record.kind === 'service') notFound();
   const { record: r, doc } = found;
   const i = r.installation;
   return (

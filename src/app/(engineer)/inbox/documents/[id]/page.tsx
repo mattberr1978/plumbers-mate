@@ -46,8 +46,8 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         <a href={`/inbox/documents/${d.id}/pdf`} className={`${btn} bg-ochre text-van`}>Open the PDF</a>
         {inv && d.status === 'draft' && <Link href={`/inbox/invoices/${d.id}/edit`} className={`${btn} border-2 border-van bg-white text-van`}>Change the lines</Link>}
         {inv && (d.status === 'draft' || d.status === 'sent') && <form action={markPaidAction.bind(null, d.id)}><button className={`${btn} bg-ochre text-van`}>Mark paid</button></form>}
-        {d.type === 'gas_safety_record' && d.status === 'draft' && <a href={`/inbox/certificates/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
-        {d.type === 'gas_safety_record' && d.status === 'sent' && isFeatureOn(eng, 'certificates') && (
+        {(d.type === 'gas_safety_record' || d.type === 'service_record') && d.status === 'draft' && <a href={`/inbox/certificates/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
+        {(d.type === 'gas_safety_record' || d.type === 'service_record') && d.status === 'sent' && isFeatureOn(eng, 'certificates') && (
           <form action={correctAction.bind(null, d.id)}><button className={`${btn} border-2 border-van bg-white text-van`}>Correct it (makes a new version)</button></form>
         )}
         {d.type === 'warning_notice' && d.status === 'draft' && <a href={`/inbox/certificates/notice/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
