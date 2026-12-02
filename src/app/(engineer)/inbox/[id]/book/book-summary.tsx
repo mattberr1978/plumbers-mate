@@ -34,7 +34,7 @@ export default function BookSummary({ template, who, timeLabels, changing }: Pro
       const date = ((f.get('laterDate') as string | null) || (f.get('date') as string | null)) ?? null;
       const slot = f.get('slot') as string | null;
       const time = f.get('time') as string | null;
-      setPick({ day: date ? dayLabel(date) : null, slot: slot === 'exact' ? (time ? timeLabels[time] ?? null : null) : slot });
+      setPick({ day: date ? dayLabel(date) : null, slot: slot === 'exact' ? (time ? timeLabels[time] ?? null : null) : slot === 'allday' ? 'all day' : slot });
     };
     read();
     form.addEventListener('change', read);

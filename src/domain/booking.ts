@@ -2,7 +2,7 @@ import { fromZonedTime } from 'date-fns-tz';
 import { formatHour, TZ, londonParts } from './time';
 import type { JobType } from './types';
 
-export const BOOKING_SLOTS = ['morning', 'afternoon', 'evening', 'exact'] as const;
+export const BOOKING_SLOTS = ['morning', 'afternoon', 'evening', 'allday', 'exact'] as const;
 export type BookingSlot = (typeof BOOKING_SLOTS)[number];
 
 /** Assumed until Gary says otherwise: the hours each named slot covers. */
@@ -10,12 +10,23 @@ export const SLOT_HOURS: Record<Exclude<BookingSlot, 'exact'>, { from: string; t
   morning: { from: '08:00', to: '12:00', label: 'Morning 8–12' },
   afternoon: { from: '12:00', to: '17:00', label: 'Afternoon 12–5' },
   evening: { from: '17:00', to: '20:00', label: 'Evening 5–8' },
+  allday: { from: '08:00', to: '17:00', label: 'All day 8–5' },
 };
 
 /** Assumed default length of a visit, in minutes. */
-const DEFAULT_MINUTES: Record<JobType, number> = { service_cert: 60, no_heat: 90, plumbing: 60, install: 480, other: 60 };
+const DEFAULT_MINUTES: Record<JobType, number> = { service_cert: 60, no_heat: 60, plumbing: 60, install: 300, other: 60 };
 export function defaultMinutes(j: JobType | null | undefined): number {
   return j ? DEFAULT_MINUTES[j] : 60;
+}
+
+/** The slot pre-selected on Book it: installs take all day. */
+export function defaultSlot(j: JobType | null | undefined): BookingSlot | null {
+  return j === 'install' ? 'allday' : null;
+}
+
+/** Shown beside installs so Gary knows what the 5 hours means. */
+export function installLengthNote(j: JobType | null | undefined): string | null {
+  return j === 'install' ? 'about 4–6 hours' : null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -72,6 +83,7 @@ export function bookingWindow(date: string, slot: BookingSlot, jobType: JobType 
 
 /** "morning", "afternoon", "evening" or "2:15pm". */
 export function slotWord(slot: BookingSlot, time?: string | null): string {
+  if (slot === 'allday') return 'all day';
   return slot === 'exact' ? formatHour(time ?? '00:00') : slot;
 }
 

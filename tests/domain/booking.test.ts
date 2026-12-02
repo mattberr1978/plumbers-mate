@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bookingDays, bookingWindow, bookingWhen, defaultMinutes, exactTimeOptions } from '@/domain/booking';
+import { slotWord, defaultSlot, installLengthNote, bookingDays, bookingWindow, bookingWhen, defaultMinutes, exactTimeOptions } from '@/domain/booking';
 
 const NOW = new Date('2026-12-02T10:00:00Z'); // Wed 2 Dec
 
@@ -24,9 +24,10 @@ describe('bookingWindow', () => {
   it('gives exact times a default length by job type', () => {
     const hour = (j: Parameters<typeof bookingWindow>[2]) => { const w = bookingWindow('2026-12-03', 'exact', j, '09:15'); return (w.end.getTime() - w.start.getTime()) / 60000; };
     expect(hour('service_cert')).toBe(60);
-    expect(hour('no_heat')).toBe(90);
+    expect(hour('no_heat')).toBe(60);
     expect(hour('plumbing')).toBe(60);
-    expect(hour('install')).toBe(480);
+    expect(hour('install')).toBe(300);
+    expect(hour('other')).toBe(60);
     expect(bookingWindow('2026-12-03', 'exact', 'plumbing', '09:15').start).toEqual(new Date('2026-12-03T09:15:00Z'));
     expect(defaultMinutes(null)).toBe(60);
   });
@@ -41,6 +42,27 @@ describe('bookingWindow', () => {
     expect(() => bookingWindow('2026-12-03', 'night' as never, null)).toThrow();
     expect(() => bookingWindow('2026-12-03', 'exact', null, '09:10')).toThrow(/15/);
     expect(() => bookingWindow('2026-12-03', 'exact', null)).toThrow();
+  });
+});
+
+describe('all-day slot', () => {
+  it('runs 8am to 5pm London time', () => {
+    const w = bookingWindow('2026-12-03', 'allday', 'install');
+    expect(w.start).toEqual(new Date('2026-12-03T08:00:00Z'));
+    expect(w.end).toEqual(new Date('2026-12-03T17:00:00Z'));
+  });
+  it('is worded "all day"', () => {
+    expect(slotWord('allday')).toBe('all day');
+    expect(bookingWhen('2026-12-03', 'allday', null)).toBe('Thu 3 Dec, all day');
+  });
+  it('is pre-selected for installs only', () => {
+    expect(defaultSlot('install')).toBe('allday');
+    expect(defaultSlot('service_cert')).toBeNull();
+    expect(defaultSlot(null)).toBeNull();
+  });
+  it('says installs take about 4–6 hours', () => {
+    expect(installLengthNote('install')).toBe('about 4–6 hours');
+    expect(installLengthNote('no_heat')).toBeNull();
   });
 });
 
