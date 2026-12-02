@@ -13,6 +13,45 @@ Theme: **never miss a big job – win the work – and do the paperwork in the s
 
 ---
 
+## MVP – Gary live on real phones (top priority, 1 Dec 2026)
+Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** – most callers hang up without a voicemail and ring the next engineer. The MVP is "good enough" when **Gary's real missed calls get an instant text back and land in his inbox, and he can do a landlord record and an invoice as well as in GasApp**. Pipeline is why they sign up; paperwork is why they stay.
+
+**MVP order** (builders: take these first, in this order, when their Needs are met):
+1. **T0 · Live environment** and **T1 · Real phones** (below) – the new work.
+2. Tonight's G2, G3, G4, C8, then **A2** (address finder), **D1 → R5 + I3** (paperwork to GasApp standard).
+3. **H2** (Gary's own voice on the greeting) and **T3** (weekly "calls you'd have missed" text).
+4. Minimum go-live hardening, moved up from Later: **S3** backups, **S4** limits and spend caps, **S6** error tracking and uptime, **S7** real timers, **S9** privacy basics.
+**Parked until the pilot has run 2 weeks:** M1, I4, X1, F1 (WhatsApp), K1–K7 (admin), C3–C7, more certificate types.
+**Pilot success (2 weeks):** missed calls caught, % that became enquiries, big jobs among them, average time to call back, and Gary still using it at the end.
+
+### T0 · A live copy of the app for real engineers
+**Flag:** none (setup)
+**Done when:**
+- `render.yaml` (or `docs/runbook.md` steps Matt follows) describes a **second** Render service, `plumbers-mate-live`, with its own disk, `NODE_ENV=production`, **not** in demo mode (no demo inbox buttons, no simulator, no demo data); log-in by a code texted to the engineer's mobile (already built for non-demo).
+- `npm run add-engineer` script (reads values from prompts/flags, never from the repo) creates an engineer: business name, owner first name, mobile, business number, base postcode, Gas Safe number, hours. Nothing personal is committed.
+- Feature flags on the live copy: on for Gary only via `/admin/features` (bookIt, bigJobAlert, paperwork, certificates, invoices, boilerPhotos); reviewRequest **off**.
+- The demo site carries on exactly as now.
+**Touches:** `render.yaml`, `scripts/add-engineer.ts`, `docs/runbook.md`, config.
+
+### T1 · Real phones (Twilio) for one engineer
+**Flag:** none – used when `PROVIDERS=twilio` (live copy only)
+**Needs:** T0
+**Done when:**
+- Real providers behind the existing interfaces: **texts** sent from the engineer's business number; **calls** use the existing voice webhooks; **call-back bridge** (rings Gary, then connects the customer showing the business number); **recordings** fetched with the account credentials and stored by the files provider; **transcription** (Assumed: Twilio's own recording transcription for the pilot, behind the `Transcriber` interface so it can be swapped later); postcodes via postcodes.io; **travel** (Assumed for the pilot: estimate from postcode distance – no Google key needed – behind the `TravelTime` interface).
+- **Divert mode** – an engineer setting "Missed calls divert from my mobile": a diverted call goes straight to the greeting/menu (never rings his mobile again – no loop); answerphone hours still decide what the text says.
+- **Missed-call text-back on every hang-up**, including no voicemail and withheld-but-mobile numbers where possible; landline callers get the voicemail/greeting only (no text). One text per caller per day.
+- Config only from Render environment: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMBER` (names in `src/config.ts`, values never in the repo). H1 signature check stays on.
+- **Spend guard:** max texts per engineer per day (Assumed 60) and per caller per day (3); alert Matt when hit.
+- Tests use a fake HTTP layer – **CI never calls Twilio**. A `docs/runbook.md` "first live test" checklist: ring the number, hang up, leave a message, text it, call back from the inbox.
+**Touches:** `src/providers/twilio/`, `src/providers/index.ts`, `src/server/voice.ts`, settings (divert mode), `src/config.ts`, docs.
+
+### T3 · "Calls you'd have missed" – weekly text to the engineer
+**Flag:** `weeklyReport`
+**Done when:** every Monday 8am (cron via S7) the engineer gets one text, e.g. *"Last week: 6 calls you couldn't answer – 5 got your text back, 4 became enquiries, 1 new boiler. You called back in 22 min on average. {link}"*; the same numbers on a small **This week** card at the top of the inbox; Matt sees all engineers' numbers on `/admin/metrics`. Counts only real calls (not the simulator). Tests for the counting.
+**Touches:** `src/server/metrics.ts`, `/api/cron/[job]`, inbox page, templates.
+
+---
+
 ## Ready
 
 > **Top priority (30 Nov 2026): certificates and invoices** – the D, R and I jobs below go first, in order (D1, R5, I3 are the "look professional" jobs and M1, A2 the menu and address jobs added 1 Dec; P1, P2, R1, I1, R2, R3 are built). Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
