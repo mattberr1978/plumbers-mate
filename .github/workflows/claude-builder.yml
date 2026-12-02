@@ -11,6 +11,12 @@ on:
         description: "Backlog job ID to build, e.g. B1 (leave empty for the next Ready job). Run several at once for parallel builds."
         required: false
         default: ""
+      model:
+        description: "Model for this run: auto (from docs/agent-models.txt), sonnet, opus or fable"
+        required: false
+        default: "auto"
+        type: choice
+        options: [auto, sonnet, opus, fable]
 
 concurrency:
   group: agent-builder-${{ inputs.job || github.run_id }}
@@ -50,11 +56,28 @@ jobs:
       - run: |
           git config user.name "Plumbers Mate builder"
           git config user.email "builder@users.noreply.github.com"
+      - name: Pick the model (input, else docs/agent-models.txt, else opus)
+        id: model
+        run: |
+          choice="${{ inputs.model }}"
+          if [ -z "$choice" ] || [ "$choice" = "auto" ]; then
+            choice=$(awk -v id="${{ inputs.job }}" '$1 == id { print $2; exit }' docs/agent-models.txt 2>/dev/null)
+          fi
+          [ -n "$choice" ] || choice=$(awk '$1 == "default" { print $2; exit }' docs/agent-models.txt 2>/dev/null)
+          [ -n "$choice" ] || choice=opus
+          case "$choice" in
+            sonnet) id=claude-sonnet-5-5 ;;
+            opus) id=claude-opus-5-5 ;;
+            fable) id=claude-fable-5-2 ;;
+            *) echo "Unknown model '$choice' – use sonnet, opus or fable"; exit 1 ;;
+          esac
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Job ${{ inputs.job || '(next Ready job)' }} → $id"
       - uses: anthropics/claude-code-action@v1
         id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          claude_args: '--max-turns 250 --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep,WebFetch,TodoWrite"'
+          claude_args: '--model ${{ steps.model.outputs.id }} --max-turns 250 --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep,WebFetch,TodoWrite"'
           prompt: |
             You are a builder agent for Plumbers Mate (this repository), a Next.js app that helps one-man-band gas engineers never miss a big job (pilot customer: Gary Gas). Each run you build ONE backlog job and open ONE pull request for Matt to review. Other builders may be running at the same time on other jobs. You never merge, push to main, deploy, touch secrets, edit .github/workflows, use real customer data, or contact anyone. Dependencies and the Playwright browser are already installed.
 
@@ -71,7 +94,8 @@ jobs:
                - Otherwise: if 3 or more agent PRs (not specs) are already open, finish with "Waiting for Matt – N pull requests to review". Else take the first job under "## Ready" with no open or merged PR for its ID; if there is none, take the first job under "## Ready once its Needs are merged" whose Needs all have merged PRs. If nothing qualifies, finish saying so.
                - If the job is unclear or needs a money, legal or security decision that isn't covered by an "Assumed" note, don't build it: open an issue (`gh issue create --label needs-decision`, creating the label if missing) with the exact question, and finish.
             5. `git checkout -b agent/<ID>-<short-name> origin/main`. Build it the house way: its feature flag first (src/domain/features.ts, demo: true, live: false) unless the job says no flag; failing tests first, then code; with the flag off the app behaves exactly as before. Follow every "Assumed" default and keep it easy to change. Keep it small and in the existing style (DESIGN.md for anything visual). Do NOT edit docs/backlog.md. Put any new demo journey in its own file in scripts/uat-journeys/.
-            6. Run every check listed in CLAUDE.md, including the demo-journey run on a production build exactly as in .github/workflows/ci.yml (same environment variables; stop the server afterwards with `pkill -f next-server`). Fix until all pass. Never weaken a test or threshold. For visual changes save screenshots at 375px and 1440px under docs/screenshots/<ID>/ and reference them in the PR.
+            5b. Stay inside the areas listed under the job's **Touches**. If the job truly needs a change elsewhere, keep it minimal and call it out in the PR – other builders may be working there.
+            6. Run every check listed in CLAUDE.md, including the demo-journey run on a production build exactly as in .github/workflows/ci.yml (same environment variables; stop the server afterwards with `pkill -f next-server`). Fix until all pass. Never weaken a test or threshold. If the same check still fails after two honest attempts at a fix, stop going round in circles: push, open the PR as a **draft**, and explain exactly what fails and what you tried. For visual changes save screenshots at 375px and 1440px under docs/screenshots/<ID>/ and reference them in the PR.
             7. Commit, `git push -u origin HEAD`, then `gh pr create --base main --title "<ID>: <job title>"` using .github/pull_request_template.md: plain English for Matt, how to try it in the demo (on in the demo, off for real engineers until switched at /admin/features), screenshots, every assumption you made, risks, and the checks you ran with their results.
             8. Finish with at most 3 lines: the PR link and what Matt should try.
       - name: Show why Claude stopped (only on failure; prints just the error message)
