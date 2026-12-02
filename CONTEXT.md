@@ -1,37 +1,39 @@
 # Plumbers Mate – context
 
-_Last updated 29 Nov 2026. Read this first in any new chat or agent session. This repo is public: business-private details (ownership, pricing, Gary's own business set-up) live in Matt's Claude project, not here._
+_Last updated 2 Dec 2026. Read this first in any new chat or agent session. This repo is public: business-private details (ownership, pricing, Gary's own business set-up) live in Matt's Claude project, not here._
 
 ## What it is
-**Plumbers Mate is a work planner for one-man-band gas engineers.** It makes sure they **never miss a big job**: it catches missed calls and texts, reads voicemails, spots what matters (gas smells, vulnerable customers, boiler replacements), and gets the job booked. From 30 Nov 2026 it also does the paperwork Gary actually uses GasApp UK for – **gas certificates and invoices** – so he can drop GasApp. Positioning: *wins you the work, and does the paperwork.*
+**Plumbers Mate answers the calls one-man-band gas engineers can't, and does their paperwork.** Every missed call gets an instant text back and lands in the inbox read and sorted (gas smell, big job, no heat, vulnerable), so the engineer calls back first and books the job. The same app does the gas safety records and invoices the pilot engineer currently does in GasApp UK.
+Positioning: *"Every call answered, even when you're under a boiler – and the paperwork's done too."* Pipeline is why engineers sign up; paperwork is why they stay. **Current goal (MVP): the pilot engineer live on real phones** – see the "MVP" section at the top of `docs/backlog.md`.
 
 ## People
 - **Matt** – builds and runs Plumbers Mate with Claude; reviews and merges everything.
 - **Gary** (Gary Gas, Lee SE12, south-east London) – pilot customer and co-founder. Gas Safe registered engineer; busy on other work until ~3pm on weekdays and wants more private work. Uses **GasApp UK** only for gas certificates and invoices – the two things we're now building.
 
 ## Market
-- ~80k Gas Safe businesses in the UK, mostly 1–2 people. The pain that sells: **missing big jobs** (boiler replacements – the first callback usually wins).
-- Competitors: TradeMore (Checkatrade), TradeHalo, TextBack Pro, CallMate, AI receptionists; job/paperwork apps (Tradify, Powered Now, ServiceM8, Fergus, Gas Engineer Software, GasApp UK) – we sit alongside these, not against them.
+- ~80k Gas Safe businesses in the UK, mostly 1–2 people. The dread that sells: **missing a boiler install** – mostly calls they don't answer (callers hang up without a voicemail and ring the next engineer).
+- Competitors: missed-call text-back (TextBack Pro, Checkatrade TradeMore, CallMate, AI receptionists); paperwork apps (GasApp UK, Gas Engineer Software, Tradify, Powered Now, ServiceM8). Our edge: gas-specific reading, boiler photos, and the paperwork in one app.
 - Expansion later: heat pumps → electricians → roofers/kitchens via "trade packs". Gas first.
 
 ## Product decisions
-- **Top priority (30 Nov 2026): gas certificates and invoices** (backlog P1, P2, R1, R3, I1, R2, R4, I2). Reverses the earlier "no paperwork" decision. Certificates must meet the HSE minimum for gas safety records; nothing is pre-ticked "safe"; sent documents can't be edited, only corrected as a new version. Still not building: quotes, card payments (later), stock.
-- Inbox order: gas smell → vulnerable / no heat → big job → the rest.
+- **MVP (1 Dec 2026):** T0 live copy for real engineers + T1 real phones (Twilio, divert mode, text-back on every hang-up, daily text cap) → G2, G3, G4, C8 → A2 address finder → D1 → R5 + I3 professional PDFs → H2 own voice + T3 weekly "calls you'd have missed" → S3/S4/S6/S7/S9 hardening. Parked until a 2-week pilot: M1, I4, X1, WhatsApp, admin, C3–C7, other certificate types.
+- Inbox order: **gas smell → big job → vulnerable / no heat → rest** (the engineer's choice); vulnerable / no heat still send an instant alert. Big job = new boiler installation.
+- Certificates meet the HSE minimum content for gas safety records; nothing is pre-ticked "safe"; sent documents can't be edited, only corrected as a new version; kept 3 years. Not building: formal quotes.
+- No automated Google review texts for the pilot engineer (feature stays for others).
 - Every new feature behind a **feature flag**: on in the demo, off for real engineers until Matt switches it on at `/admin/features`.
-- Gary wants **simplicity**: one Answerphone switch, ready-made hours, 3-option phone menu, one combined customer text, Done / Later / Not for me.
+- **Simplicity**: big buttons, plain words, fewest taps.
 
 ## What's built (demo, live on Render)
-- Gary's website (`/site/gary-gas`), enquiry form with boiler details/photos.
-- Calls: ring-through in his free hours, otherwise answerphone menu (1 no heat, 2 service/certificate, 3 new boiler/anything else) → voicemail → instant text to the customer.
-- Voicemail reader (rules, optional Claude Haiku): name, address, postcode, summary, boiler make, flags (gas smell, no heat, leak, vulnerable, big job). Eval: 30 labelled examples + 10 unseen holdout.
-- Texts to Gary: GAS SMELL and BIG JOB straight away; everything else in the 3pm summary.
-- Inbox, enquiry, one-tap call back via business number, **Book it** (day + morning/afternoon/evening or exact time, confirmation text), **Google review request** next morning after Done, Hours/Away settings, **Questions & ideas** page for Gary (`/inbox/feedback`), admin: phone simulator, feature switches, feedback, metrics.
-- Demo data: one engineer (Gary Gas), 30 example enquiries; demo resets on deploy only if sample data changed. Gary's feedback survives resets.
-- Checks (all green on main): 301 tests, 2 e2e, 48 demo journeys, reader thresholds (examples ≥95%, holdout ≥85%).
+- **Win the work:** website + enquiry form, answerphone menu + voicemail, instant text back (incl. hang-ups), voicemail reader with flags (gas smell, no heat, leak, vulnerable, big job), alerts, 3pm summary, priority inbox, one-tap call back via the business number, Book it (up to 6 months ahead), Jobs tab, "seen before", "how did you hear", Questions & ideas page.
+- **Do the paperwork:** business details, customers & properties, landlord / homeowner / service gas safety records (signed, PDF, private link), warning notices, invoices (numbering carries on, mark paid, Money page), certificate due reminders, invoice chasers.
+- Redesigned engineer app ("built for the van": coloured pipe tag per job, bottom tab bar, fixed action dock).
+- Demo data: one engineer (Gary Gas), 30 example enquiries; demo resets on deploy only if sample data changed. Feedback survives resets.
+- Checks (all green on main): ~450 tests, e2e, ~85 demo journeys, reader thresholds (examples ≥95%, holdout ≥85%).
 
 ## Architecture
 - Next.js 15 + React 19 + TypeScript + Tailwind v4 + Drizzle; **PGlite** (embedded Postgres) on the Render disk `/var/data` with per-engineer row-level security; files on disk; feedback in `feedback/feedback.jsonl`.
-- Pluggable providers (fake in demo → real at go-live): calls, texts, speech-to-text, reader, travel, postcodes, files.
+- Pluggable providers (fake in demo → real at go-live): texts, calls, recordings, transcription, reader, travel, postcodes, address finder, email, files.
+- Two Render services from the same code: the **demo** (now) and a **live** copy for real engineers (T0, coming).
 - Hosting: **Render** (starter, Frankfurt), deploys automatically from GitHub **main** on every merge. URL: https://plumbers-mate.onrender.com
 - Design: `DESIGN.md` – trusted local tradesman (navy #14213d, cream #fbf8f3, orange #c2410c, amber #f2b544; Bricolage Grotesque + Public Sans; Lucide icons).
 - Diagrams of the flow, architecture and agents are kept in Matt's Claude project.
@@ -49,20 +51,18 @@ In **GitHub Actions** (`.github/workflows/claude-*.yml`, Claude Code action, sec
 - **@claude** – Matt (repo owner only) comments `@claude …` on a PR/issue.
 - Agent PRs start CI with `gh workflow run ci.yml`; new demo journeys go in `scripts/uat-journeys/`; agents can't edit `.github/workflows`.
 
-Outside GitHub, scheduled Claude tasks run a nightly QA, a weekly market-research report and a Monday digest for Matt.
+- **Overnight builds** (`.github/workflows/overnight.yml`, 01:37 UTC) start one builder per job in `docs/overnight-jobs.txt`, skipping jobs that already have a PR.
+
+Outside GitHub, scheduled Claude tasks run a nightly QA, a weekly market-research report, a Monday digest and (when overnight builds run) a morning digest for Matt.
 
 Safety rails: agents never merge, deploy, touch secrets or contact anyone; flags off for real engineers; nothing goes live without green checks and Matt's merge.
 
 ## Backlog snapshot
-- **Ready (top first):** P1 business details + documents · P2 customers/properties · R1 landlord gas safety record · R3 warning notice · I1 invoices · R2 homeowner/service record · R4 certificate due reminders · I2 chase unpaid · then E1, B3, F1, H2.
-- **After C1 (merged):** C7 several properties one visit · C2 this week's jobs → C3 reminder day before · C4 "On my way" · C5 phone calendar feed · C6 today in order.
-- **Needs a decision:** ballpark price by text (if Gary quotes outside GasApp) · CIS on invoices · card payments · accountant export · other certificate types · trade packs · real phone go-live route · scrap log · stock.
-- **Later / low priority:** S1–S9 go-live hardening (managed Postgres, object storage, backups, rate limits + spend caps, security headers, error tracking, real cron timers, Dependabot, data-protection pack) · K1–K7 admin (admin accounts with 2FA, sign-up, approval queue, engineers list, engineer page with export/delete + audit log, onboarding checklist, billing status).
-- **Not building:** formal quotes (for now).
+See `docs/backlog.md` – the **MVP** section at the top is the order. Overnight builds take the job IDs in `docs/overnight-jobs.txt`.
 
 ## Open items
-- Waiting on **Gary's answers** on the Ideas page (big job definition, interrupt texts, booking slots, job lengths, calendar, start point, review timing, GasApp reminders/quotes, Copy to GasApp, payment chasing, landlord visits, prices, WhatsApp, phone network/divert, most useful, fair price). When in, Matt wants to **refactor the backlog with Claude and build on it**.
-- Go-live (later): Twilio number + call divert (or WhatsApp), H1, S-series hardening, daily cron jobs, Gary's real Gas Safe number/reviews/photos/domain, Google Business Profile, ICO registration, data-processing agreement.
+- Still to hear from the pilot engineer: happy to divert?, which GasApp forms, CIS on contractor invoices, next invoice number/prefix, how records are sent and tenant copies.
+- Go-live (Matt): Twilio account + spend cap + UK number, live Render service, divert set-up, ICO registration and privacy notice, first live test call.
 
 ## Working rules
 - Plain English, short, decisions first.
