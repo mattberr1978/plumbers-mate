@@ -5,20 +5,27 @@ module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox/settings/business`);
   await g.getByRole('button', { name: 'Save my details' }).click();
   await wait(g.getByText('Saved ✓'));
+  // "Who's it for?" – a new landlord and their first property, saved as a customer in the same step.
   await g.goto(`${BASE}/inbox/certificates`);
-  await g.getByRole('button', { name: 'Start a new record' }).click();
-  await g.getByRole('link', { name: /1 · Landlord/ }).click();
-  await g.getByLabel('Landlord or agent name').fill('Lena Landlord');
-  await g.getByLabel('Landlord or agent address').fill('1 High Street, London SE12 0AA');
-  await g.getByLabel('Their mobile').fill('07700 900321');
-  await g.getByLabel('Property address').fill('4 Elm Road, Flat A, SE12 9XX');
-  await g.getByRole('button', { name: 'Save' }).click();
+  await g.getByRole('link', { name: 'New gas safety record' }).click();
+  await g.getByRole('link', { name: 'New landlord' }).click();
+  await g.getByLabel('First name').fill('Lena');
+  await g.getByLabel('Surname (optional)').fill('Landlord');
+  await g.getByLabel('Mobile', { exact: true }).fill('07700 900321');
+  await g.locator('[name=bill_line1]').fill('1 High Street');
+  await g.locator('[name=bill_town]').fill('London');
+  await g.locator('[name=bill_postcode]').fill('SE12 0AA');
+  await g.locator('[name=prop_line1]').fill('4 Elm Road');
+  await g.locator('[name=prop_line2]').fill('Flat A');
+  await g.locator('[name=prop_postcode]').fill('SE12 9XX');
+  await g.getByRole('button', { name: 'Save customer' }).click();
+  await g.getByRole('button', { name: 'Landlord gas safety record' }).click();
   await g.getByRole('link', { name: 'Add an appliance' }).click();
   await g.getByLabel('Where is it?').fill('Kitchen');
-  await g.getByLabel('Type (e.g. Boiler').fill('Boiler');
-  await g.getByLabel('Make').fill('Demo Boilers');
-  await g.getByLabel('Model').fill('Z1');
-  await g.getByLabel('Flue type').fill('Room sealed');
+  await g.getByLabel('Type', { exact: true }).fill('Boiler');
+  await g.getByLabel('Make', { exact: true }).fill('Demo Boilers');
+  await g.getByLabel('Model', { exact: true }).fill('Z1');
+  await g.getByLabel('Flue type', { exact: true }).fill('Room sealed');
   await g.getByLabel('Pressure (mbar)').fill('20');
   for (const [q, a] of [['Is it the landlord’s appliance?', 'Yes'], ['Inspected?', 'Yes'], ['Safety device operating correctly?', 'Yes'], ['Ventilation satisfactory?', 'Yes'], ['Flue visual check', 'Pass'], ['Spillage / flue flow test', 'Pass'], ['Appliance serviced?', 'No'], ['Safe to use?', 'Yes']]) {
     await g.getByRole('group', { name: q }).getByText(a, { exact: true }).click();

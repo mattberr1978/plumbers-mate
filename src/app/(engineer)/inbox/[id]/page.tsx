@@ -15,7 +15,8 @@ import { activeBooking, bookingText } from '@/server/bookings';
 import { requireEngineer } from '@/server/session';
 import { FlagBadges, PIPE_BG, pipeTone, travelText, whenLabel } from '@/components/inbox/bits';
 import { cancelBookingAction, declineAction, doneAction, outcomeAction, reopenAction, snoozeAction } from '../actions';
-import { saveAsCustomerAction } from '../customers/actions';
+import { customerForEnquiry } from '@/server/customers';
+import { PhoneLink } from '@/components/phone-link';
 import { gasAppText } from '@/server/gasapp';
 import CallBackButton from './call-back-button';
 import CopyToGasApp from './copy-to-gasapp';
@@ -47,6 +48,8 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
   const booking = bookItOn ? await activeBooking(db, eng.id, e.id) : null;
   const repeat = isFeatureOn(eng, 'repeatCustomer') ? (await seenBefore(db, eng.id, [e])).get(e.id) ?? null : null;
   const closed = e.status === 'done' || e.status === 'declined';
+  const paperworkOn = isFeatureOn(eng, 'paperwork');
+  const savedCustomer = paperworkOn ? await customerForEnquiry(db, eng.id, e.id) : null;
 
   const band = travelBand(e.travelMinutes, eng.settings);
   const away = travelText(band, e.travelMinutes);
@@ -88,10 +91,15 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
 
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[15.5px]">
           <dt className="text-dim">Got in touch</dt><dd>{whenLabel(e.createdAt)}, via {e.source.replace('_', ' ')}</dd>
-          {e.customerPhone && <><dt className="text-dim">Phone</dt><dd>{e.customerPhone} <span className="text-dim">({e.phoneKind})</span></dd></>}
+          {e.customerPhone && <><dt className="text-dim">Phone</dt><dd>{paperworkOn ? <PhoneLink phone={e.customerPhone} /> : e.customerPhone} <span className="text-dim">({e.phoneKind})</span></dd></>}
           {heardAboutLabel && <><dt className="text-dim">Heard about us</dt><dd>{heardAboutLabel}</dd></>}
           {e.boilerMake && <><dt className="text-dim">Boiler</dt><dd>{e.boilerMake}</dd></>}
         </dl>
+        {paperworkOn && (savedCustomer ? (
+          <Link href={`/inbox/customers/${savedCustomer.id}`} className="mt-4 flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel font-bold" data-testid="saved-customer">Customer: {savedCustomer.name} ›</Link>
+        ) : (
+          <Link href={`/inbox/customers/new?enquiry=${e.id}`} className="mt-4 flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel font-bold">Save as customer</Link>
+        ))}
 
         {e.recordingKey && (simulatedRecording !== null ? (
           <div className="mt-4 rounded-[12px] bg-white px-3.5 py-3 text-[15px]"><b className="mb-1 block text-sm text-dim">Voicemail (simulated)</b>{simulatedRecording}</div>
@@ -123,9 +131,6 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
         )}
         {isFeatureOn(eng, 'copyToGasApp') && (
           <div className="mt-4"><CopyToGasApp text={gasAppText({ ...e, booked: booking ? bookingText(booking) : null })} /></div>
-        )}
-        {isFeatureOn(eng, 'paperwork') && (
-          <form action={saveAsCustomerAction.bind(null, e.id)} className="mt-4"><button className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">Save as customer</button></form>
         )}
         {closed && e.status === 'done' && !e.outcome && (
           <div className="mt-4 rounded-[12px] bg-white px-3.5 py-3">

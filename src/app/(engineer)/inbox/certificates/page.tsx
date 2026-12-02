@@ -8,7 +8,6 @@ import { noticeFromContent } from '@/domain/warning';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
-import { startAction } from './actions';
 import { startNoticeAction } from './notice-actions';
 import { bigBtn } from './fields';
 
@@ -27,10 +26,8 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       <AppHeader title="Gas safety records" sub="Landlord (CP12), homeowner and boiler service records" back={{ href: '/inbox/settings', label: 'Hours' }} />
       <div className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
-        <form action={startAction.bind(null, null, null, 'landlord')}><button className={`${bigBtn} bg-van text-white`}>Start a new record</button></form>
-        <form action={startAction.bind(null, null, null, 'homeowner')}><button className={`${bigBtn} border-2 border-van text-van`}>Start a homeowner record</button></form>
-        <form action={startAction.bind(null, null, null, 'service')}><button className={`${bigBtn} border-2 border-van text-van`}>Start a boiler service record</button></form>
-        <p className="text-dim">Got the landlord saved? Start from their property on the <Link href="/inbox/customers" className="font-bold underline">Customers</Link> page and it fills in for you.</p>
+        <Link href="/inbox/certificates/new" className={`${bigBtn} bg-van text-white`}>New gas safety record</Link>
+        <p className="text-dim">Landlord, homeowner and boiler service records. You’ll pick who it’s for first, so their details fill in for you.</p>
         <ul data-testid="records-list" className="space-y-2">
           {docs.length === 0 && <li className="text-dim">No records yet.</li>}
           {docs.map((d) => (

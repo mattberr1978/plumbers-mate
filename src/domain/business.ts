@@ -1,11 +1,17 @@
 import { z } from 'zod';
+import { formatAddress } from './customer';
 
 /** Everything printed on every certificate and invoice. Bank details are for invoices only and are never logged. */
 export const BusinessDetailsSchema = z.object({
   tradingName: z.string().trim().min(1, 'Add your trading name').max(100),
   companyName: z.string().trim().max(100).default(''),
   companyNumber: z.string().trim().max(20).default(''),
+  /** The printed address, built from the boxes below (older saves only have this). */
   address: z.string().trim().min(1, 'Add your business address').max(300),
+  addressLine1: z.string().trim().max(100).default(''),
+  addressLine2: z.string().trim().max(100).default(''),
+  addressTown: z.string().trim().max(60).default(''),
+  addressPostcode: z.string().trim().max(10).default(''),
   gasSafeNumber: z.string().trim().regex(/^\d{5,8}$/, 'Gas Safe registration number is 5 to 8 digits'),
   engineerName: z.string().trim().min(1, 'Add your name').max(100),
   licenceNumber: z.string().trim().max(30).default(''),
@@ -28,7 +34,11 @@ export function demoBusinessDetails(): BusinessDetails {
     tradingName: 'Gary Gas',
     companyName: 'Gary Gas Heating Ltd',
     companyNumber: '00000000',
-    address: '1 Demo Street, Lee, London SE12 0AA',
+    address: '1 Demo Street, Lee, London, SE12 0AA',
+    addressLine1: '1 Demo Street',
+    addressLine2: 'Lee',
+    addressTown: 'London',
+    addressPostcode: 'SE12 0AA',
     gasSafeNumber: '000000',
     engineerName: 'Gary Gas',
     licenceNumber: '0000000',
@@ -44,6 +54,13 @@ export function demoBusinessDetails(): BusinessDetails {
 }
 
 export const DEFAULT_BUSINESS: BusinessDetails = {
-  tradingName: '', companyName: '', companyNumber: '', address: '', gasSafeNumber: '', engineerName: '', licenceNumber: '', phone: '', email: '',
+  tradingName: '', companyName: '', companyNumber: '', address: '', addressLine1: '', addressLine2: '', addressTown: '', addressPostcode: '', gasSafeNumber: '', engineerName: '', licenceNumber: '', phone: '', email: '',
   bankName: '', sortCode: '', accountNumber: '', paymentTermsDays: 14, vatRegistered: false, vatNumber: '',
 };
+
+/** When the form sent the address boxes, the printed address is made from them (house number and street first). */
+export function withAddressFromBoxes<T extends Record<string, unknown>>(input: T): T & { address?: unknown } {
+  if (!('addressLine1' in input)) return input;
+  const s = (k: string) => (typeof input[k] === 'string' ? (input[k] as string) : '');
+  return { ...input, address: formatAddress({ line1: s('addressLine1'), line2: s('addressLine2'), town: s('addressTown'), postcode: s('addressPostcode').toUpperCase() }) };
+}

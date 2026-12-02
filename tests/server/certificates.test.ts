@@ -7,7 +7,8 @@ import { demoBusinessDetails } from '@/domain/business';
 import { FEATURES } from '@/domain/features';
 import { blankAppliance, recordProblems, type Appliance } from '@/domain/gsr';
 import { saveBusinessDetails } from '@/server/business';
-import { CertificateError, correctRecord, getRecord, listRecords, startRecord, updateRecord } from '@/server/certificates';
+import { CertificateError, correctRecord, getRecord, invoiceLinkFor, listRecords, nextDueByProperty, recordLinks, sendTenantCopy, startRecord, updateRecord } from '@/server/certificates';
+import { simOutbox } from '@/db/schema';
 import { addProperty, createCustomer } from '@/server/customers';
 import { getNotice, listNotices, noticesForRecord, startNotice, updateNotice } from '@/server/notices';
 import { documentPdf, getDocument, sendDocument } from '@/server/documents';
@@ -184,5 +185,65 @@ describe('gas warning notice', () => {
     const other = await make({ paperwork: true, certificates: true });
     expect(await getNotice(db, other.id, n.id)).toBeNull();
     expect(await listNotices(db, other.id)).toHaveLength(0);
+  });
+});
+
+describe('records that fit the trade (C8)', () => {
+  const landlordWithFlat = async () => {
+    const c = await createCustomer(db, eng, { kind: 'landlord', firstName: 'Lena', surname: 'Landlord', phone: '07700 900321', billingAddress: '1 High St', billingTown: 'London', billingPostcode: 'SE12 8AA' });
+    const prop = await addProperty(db, eng, c.id, { address: '4 Elm Rd', line2: 'Flat A', postcode: 'SE12 9XX', rented: true, tenantName: 'Tom Tenant', tenantPhone: '07700 900322' });
+    return { c, prop };
+  };
+  it('a record started from a property remembers it, with the tenant and the address boxes', async () => {
+    const { c, prop } = await landlordWithFlat();
+    const d = await startRecord(db, eng, { customerId: c.id, propertyId: prop.id }, clock);
+    expect(recordLinks(d)).toEqual({ customerId: c.id, propertyId: prop.id });
+    const { record } = (await getRecord(db, eng.id, d.id))!;
+    expect(record).toMatchObject({
+      landlordAddress: '1 High St, London, SE12 8AA', propertyAddress: '4 Elm Rd, Flat A, SE12 9XX', tenantName: 'Tom Tenant', tenantPhone: '+447700900322',
+      propertyAddressParts: { line1: '4 Elm Rd', line2: 'Flat A', town: null, postcode: 'SE12 9XX' },
+    });
+    const v2 = await (async () => { await fill(d.id); await sendDocument(db, p, eng, d.id, 'sms', clock); return correctRecord(db, eng, d.id, clock); })();
+    expect(recordLinks(v2)).toEqual({ customerId: c.id, propertyId: prop.id });
+  });
+  it('a letting agent’s record prints the landlord they act for', async () => {
+    const a = await createCustomer(db, eng, { kind: 'agent', companyName: 'Demo Lettings', landlordName: 'Lena Landlord', billingAddress: '3 High St' });
+    const prop = await addProperty(db, eng, a.id, { address: '4 Elm Rd', rented: true });
+    const { record } = (await getRecord(db, eng.id, (await startRecord(db, eng, { customerId: a.id, propertyId: prop.id }, clock)).id))!;
+    expect(record).toMatchObject({ landlordName: 'Demo Lettings', ownerName: 'Lena Landlord' });
+  });
+  it('shows when each property’s next record is due, from the newest sent record', async () => {
+    const { c, prop } = await landlordWithFlat();
+    const d = await startRecord(db, eng, { customerId: c.id, propertyId: prop.id }, clock);
+    expect((await nextDueByProperty(db, eng.id)).get(prop.id)).toBeUndefined(); // drafts don't count
+    await fill(d.id);
+    await sendDocument(db, p, eng, d.id, 'sms', clock);
+    expect((await nextDueByProperty(db, eng.id)).get(prop.id)).toBe('2027-12-02');
+  });
+  it('texts the tenant a copy too, once the record is sent', async () => {
+    const { c, prop } = await landlordWithFlat();
+    const d = await startRecord(db, eng, { customerId: c.id, propertyId: prop.id }, clock);
+    await fill(d.id);
+    expect((await sendTenantCopy(db, p, eng, d.id)).ok).toBe(false); // not sent yet
+    await sendDocument(db, p, eng, d.id, 'sms', clock);
+    expect(await sendTenantCopy(db, p, eng, d.id)).toEqual({ ok: true });
+    const out = (await db.select().from(simOutbox)).map((r) => r.payload as { to: string; body: string });
+    const toTenant = out.filter((m) => m.to === '+447700900322');
+    expect(toTenant).toHaveLength(1);
+    expect(toTenant[0].body).toMatch(/gas safety record for 4 Elm Rd, Flat A, SE12 9XX.*\/d\//);
+  });
+  it('no tenant mobile, no tenant text', async () => {
+    const d = await startRecord(db, eng, {}, clock);
+    await updateRecord(db, eng, d.id, (r) => { r.landlordName = 'Lena'; r.landlordAddress = '1 High St'; r.propertyAddress = '4 Elm Rd'; }, { customerPhone: '+447700900321' });
+    await fill(d.id);
+    await sendDocument(db, p, eng, d.id, 'sms', clock);
+    expect((await sendTenantCopy(db, p, eng, d.id)).error).toMatch(/tenant’s mobile/);
+  });
+  it('“Turn into invoice” pre-fills the customer, property and a certificate line', async () => {
+    const { c, prop } = await landlordWithFlat();
+    const d = await startRecord(db, eng, { customerId: c.id, propertyId: prop.id }, clock);
+    expect(invoiceLinkFor(d)).toBe(`/inbox/invoices/new?customer=${c.id}&property=${prop.id}&line=${encodeURIComponent('Landlord gas safety record')}`);
+    const loose = await startRecord(db, eng, { kind: 'service' }, clock);
+    expect(invoiceLinkFor(loose)).toBe(`/inbox/invoices/new?line=${encodeURIComponent('Boiler service record')}`);
   });
 });

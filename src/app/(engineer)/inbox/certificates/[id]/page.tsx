@@ -8,7 +8,7 @@ import { noticesForRecord } from '@/server/notices';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
-import { removeApplianceAction } from '../actions';
+import { copyApplianceAction, removeApplianceAction } from '../actions';
 import { startNoticeAction } from '../notice-actions';
 import { bigBtn } from '../fields';
 
@@ -45,6 +45,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
             {r.appliances.map((a, i) => (
               <li key={i} className="flex items-center justify-between gap-2">
                 <Link href={`${base}/appliance/${i}`} className="min-h-12 flex-1 py-2 font-semibold underline">{a.location || 'Appliance'} · {a.type || '—'}{a.safeToUse === 'no' ? ' · UNSAFE' : ''}</Link>
+                {kind !== 'service' && <form action={copyApplianceAction.bind(null, doc.id, i)}><button className="min-h-12 px-2 text-sm font-semibold underline" aria-label={`Copy appliance ${i + 1}`}>Copy</button></form>}
                 <form action={removeApplianceAction.bind(null, doc.id, i)}><button className="min-h-12 px-2 text-sm font-semibold text-alarm underline" aria-label={`Remove appliance ${i + 1}`}>Remove</button></form>
               </li>
             ))}
