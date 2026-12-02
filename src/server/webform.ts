@@ -56,6 +56,16 @@ export async function submitWebEnquiry(db: Db, p: Providers, eng: Engineer, inpu
       else throw e;
     }
   }
+  // boilerPhotos: no-heat and service enquiries can send the labelled photos too (no boiler questions).
+  let extraPhotos: Photo[] = [];
+  if (!install && isFeatureOn(eng, 'boilerPhotos') && (input.jobType === 'no_heat' || input.jobType === 'service_cert')) {
+    try {
+      extraPhotos = validatePhotos(input.photos ?? [], 0);
+    } catch (e) {
+      if (e instanceof InstallError) errors.photos = e.message;
+      else throw e;
+    }
+  }
   if (Object.keys(errors).length || !base.success) return { ok: false, errors };
 
   const data = base.data;
@@ -74,6 +84,10 @@ export async function submitWebEnquiry(db: Db, p: Providers, eng: Engineer, inpu
     await withTenant(db, eng.id, (tx) =>
       tx.update(enquiries).set({ installAnswers: install, photoKeys: [...enquiry.photoKeys, ...keys] }).where(eq(enquiries.id, enquiry.id)),
     );
+  }
+  if (extraPhotos.length) {
+    const keys = await storePhotos(db, p, enquiry, extraPhotos);
+    await withTenant(db, eng.id, (tx) => tx.update(enquiries).set({ photoKeys: [...enquiry.photoKeys, ...keys] }).where(eq(enquiries.id, enquiry.id)));
   }
   await enrichEnquiry(db, p, eng, enquiry.id);
   await acknowledge(db, p, eng, await applyReading(db, p, eng, enquiry.id, clock), clock);
