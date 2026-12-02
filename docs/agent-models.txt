@@ -1,0 +1,36 @@
+# Which Claude model each builder job uses. One "<job ID> <model>" per line; # lines are ignored.
+# Models: sonnet (claude-sonnet-5-5) – quick, well-scoped jobs
+#         opus   (claude-opus-5-5)   – bigger jobs that touch several areas
+#         fable  (claude-fable-5-2)  – the hardest long-running jobs
+# Override for one run: gh workflow run claude-builder.yml -f job=G2 -f model=opus
+# If a fable run fails because the model isn't available on the Claude plan, change its line to opus.
+default opus
+
+# Quick, well-scoped
+G2 sonnet
+G3 sonnet
+G4 sonnet
+I4 sonnet
+X1 sonnet
+H2 sonnet
+T3 sonnet
+M1 sonnet
+F1 sonnet
+C3 sonnet
+C4 sonnet
+
+# Bigger, several areas
+C8 opus
+A2 opus
+R5 opus
+I3 opus
+T0 opus
+S3 opus
+S4 opus
+S6 opus
+S7 opus
+S9 opus
+
+# Hardest, long-running
+T1 fable
+D1 fable

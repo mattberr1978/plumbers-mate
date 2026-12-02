@@ -9,6 +9,11 @@ The people using it are busy tradespeople: plain words, big buttons, nothing cle
 ## Agents
 The builder, reviewer and planner run as GitHub workflows (`.github/workflows/claude-*.yml`, needs the `CLAUDE_CODE_OAUTH_TOKEN` repo secret). Matt can also type `@claude …` on any PR or issue.
 
+## Working alongside other builders
+- Stay inside the areas listed under your job's **Touches** in `docs/backlog.md`; other builders may be working elsewhere at the same time. If you truly need to change something outside them, keep it minimal and say so in the PR.
+- If the same check still fails after two honest attempts at a fix, stop: open the PR as a draft and explain what fails and what you tried. Never weaken the check.
+- Your model comes from `docs/agent-models.txt` (sonnet for quick scoped jobs, opus for bigger ones, fable for the hardest long-running ones).
+
 ## Never
 - Never push to `main`, merge a pull request, or deploy. Every change goes through a PR that Matt approves.
 - Never read, write, print or commit secret *values* (`.env`, `.env.local`, API keys, tokens, Render settings). Writing code that reads a secret by name through `src/config.ts` (e.g. `TWILIO_AUTH_TOKEN`), and listing that name with an empty value in `.env.example`, is fine – that's how secrets are meant to be used. If a job needs a secret value set, say so in the PR for Matt to add in Render.

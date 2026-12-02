@@ -157,8 +157,15 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const listText = listed ? await g.getByTestId('inbox-list').innerText() : '';
   check('I1', 'Demo login → inbox lists enquiries', listed && listText.includes('SE3 Blackheath'), '');
   check('I2', 'Postcode reply updated the tap enquiry (Sam, SE3 Blackheath, 14 min)', /Sam[\s\S]*SE3 Blackheath[\s\S]*14\s*min/.test(listText));
-  await g.getByTestId('inbox-list').locator('a', { hasText: 'Tom Reed' }).first().click();
-  await g.getByText('Boiler details').waitFor({ timeout: 10000 }).catch(() => {});
+  // The demo data has its own Tom Reed too, so open the one this run made: it's the one with the customer's photo.
+  const toms = g.getByTestId('inbox-list').locator('a', { hasText: 'Tom Reed' });
+  for (let i = 0, n = await toms.count(); i < n; i++) {
+    await toms.nth(i).click();
+    await g.getByText('Boiler details').waitFor({ timeout: 5000 }).catch(() => {});
+    if ((await g.locator('img[alt="Customer photo"]').count()) > 0) break;
+    await g.goto(`${BASE}/inbox`);
+    await g.getByTestId('inbox-list').waitFor({ timeout: 10000 });
+  }
   check('I3', 'Boiler enquiry shows boiler details + photo', (await g.getByText('combi', { exact: true }).count()) > 0 && (await g.locator('img[alt="Customer photo"]').count()) === 1);
   await g.getByRole('button', { name: /Call Tom Reed/ }).click();
   check('I4', 'Call back → "answer your phone, we’ll put you through"', await g.getByRole('status').waitFor({ timeout: 8000 }).then(() => true, () => false));
