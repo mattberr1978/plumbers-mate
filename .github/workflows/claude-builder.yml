@@ -77,6 +77,8 @@ jobs:
         id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The overnight workflow starts builders as the github-actions bot; let it.
+          allowed_bots: "github-actions[bot],github-actions"
           claude_args: '--model ${{ steps.model.outputs.id }} --max-turns 250 --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep,WebFetch,TodoWrite"'
           prompt: |
             You are a builder agent for Plumbers Mate (this repository), a Next.js app that helps one-man-band gas engineers never miss a big job (pilot customer: Gary Gas). Each run you build ONE backlog job and open ONE pull request for Matt to review. Other builders may be running at the same time on other jobs. You never merge, push to main, deploy, touch secrets, edit .github/workflows, use real customer data, or contact anyone. Dependencies and the Playwright browser are already installed.
