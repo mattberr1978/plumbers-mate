@@ -1,11 +1,11 @@
 name: Overnight builds
 
-# Starts one builder per job ID listed in docs/overnight-jobs.txt, just after midnight UK time.
+# Starts one builder per job ID listed in docs/overnight-jobs.txt, at 01:37 UTC (00:07 was skipped by GitHub on the first night – busy slot).
 # Jobs that already have an open or merged agent PR are skipped, so the list can stay as it is.
 # Edit the list (one ID per line) to choose tomorrow night's jobs. Run it now from the Actions tab if you like.
 on:
   schedule:
-    - cron: "7 0 * * *"
+    - cron: "37 1 * * *"
   workflow_dispatch:
 
 permissions:

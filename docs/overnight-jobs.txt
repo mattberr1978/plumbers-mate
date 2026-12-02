@@ -1,4 +1,4 @@
-# Backlog job IDs to build overnight (one per line). Read by .github/workflows/overnight.yml at 00:07 UK.
+# Backlog job IDs to build overnight (one per line). Read by .github/workflows/overnight.yml at 01:37 UTC.
 # Jobs that already have a pull request are skipped. Lines starting with # are ignored.
 G2
 G3
