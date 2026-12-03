@@ -5,8 +5,10 @@ import { withTenant } from '@/db/client';
 import { enquiries, type Enquiry } from '@/db/schema';
 import type { Providers } from '@/providers';
 import { findEngineerById } from './enquiries';
+import { isFeatureOn } from './features';
 import { applyReading } from './reading';
 import { systemClock } from '@/domain/time';
+import type { PhotoKind } from '@/domain/boiler-photos';
 
 export const MAX_PHOTOS = 6;
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -21,7 +23,7 @@ export const InstallAnswersSchema = z.object({
 });
 export type InstallAnswers = z.infer<typeof InstallAnswersSchema>;
 
-export interface Photo { name: string; type: string; data: Uint8Array }
+export interface Photo { name: string; type: string; data: Uint8Array; /** Which of the three boiler photos this is (only when the boilerPhotos feature asked for it). */ kind?: PhotoKind }
 
 export class InstallError extends Error {}
 export class NotFoundError extends Error {}
@@ -48,7 +50,7 @@ export function validatePhotos(photos: Photo[], existing: number) {
 export async function storePhotos(db: Db, p: Providers, enquiry: Enquiry, photos: Photo[]): Promise<string[]> {
   const keys: string[] = [];
   for (const ph of photos) {
-    const key = `${enquiry.engineerId}/${enquiry.id}/${crypto.randomUUID()}.${EXT[ph.type] ?? 'img'}`;
+    const key = `${enquiry.engineerId}/${enquiry.id}/${ph.kind ? `${ph.kind}-` : ''}${crypto.randomUUID()}.${EXT[ph.type] ?? 'img'}`;
     await p.files.put(key, ph.data, ph.type);
     keys.push(key);
   }
@@ -73,6 +75,17 @@ export async function saveInstallDetails(db: Db, p: Providers, token: string, an
   if (eng) await applyReading(db, p, eng, enquiry.id, systemClock);
 }
 
+/** Photos only, for boiler jobs that aren't a new-boiler quote (no questions to answer). */
+export async function saveBoilerPhotos(db: Db, p: Providers, token: string, photos: Photo[]): Promise<void> {
+  const enquiry = await byToken(db, token);
+  if (!enquiry) throw new NotFoundError('This link is not valid.');
+  const real = validatePhotos(photos, enquiry.photoKeys.length);
+  const keys = await storePhotos(db, p, enquiry, real);
+  await withTenant(db, enquiry.engineerId, (tx) =>
+    tx.update(enquiries).set({ photoKeys: [...enquiry.photoKeys, ...keys], updatedAt: new Date() }).where(eq(enquiries.id, enquiry.id)),
+  );
+}
+
 export async function getInstallPage(db: Db, token: string) {
   const enquiry = await byToken(db, token);
   if (!enquiry) return null;
@@ -82,6 +95,9 @@ export async function getInstallPage(db: Db, token: string) {
     businessName: eng.businessName,
     ownerFirstName: eng.branding.ownerFirstName,
     photoCount: enquiry.photoKeys.length,
+    isInstall: enquiry.jobType === 'install',
+    photosOnly: isFeatureOn(eng, 'boilerPhotos') && enquiry.jobType !== 'install',
+    boilerPhotos: isFeatureOn(eng, 'boilerPhotos'),
     answers: (enquiry.installAnswers as InstallAnswers | null) ?? null,
   };
 }

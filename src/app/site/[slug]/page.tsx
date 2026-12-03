@@ -238,7 +238,7 @@ export default async function EngineerSite({ params }: Props) {
               </div>
             </div>
             <div className="rounded-xl border border-line bg-paper p-6 shadow-card md:p-8">
-              <EnquiryForm slug={slug} first={first} callbackFrom={after} askHeardAbout={isFeatureOn(eng, 'heardAbout')} />
+              <EnquiryForm slug={slug} first={first} callbackFrom={after} askHeardAbout={isFeatureOn(eng, 'heardAbout')} boilerPhotos={isFeatureOn(eng, 'boilerPhotos')} />
             </div>
           </div>
         </section>

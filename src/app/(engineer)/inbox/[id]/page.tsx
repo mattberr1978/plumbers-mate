@@ -7,6 +7,7 @@ import { travelBand } from '@/domain/travel';
 import { conversionNote } from '@/domain/bigjob';
 import { HEARD_ABOUT_LABELS } from '@/domain/heard-about';
 import { installCylinderNote, type InstallAnswersLike } from '@/domain/install-summary';
+import { photoLabel } from '@/domain/boiler-photos';
 import { isFeatureOn } from '@/server/features';
 import { seenBefore } from '@/server/repeat';
 import { seenBeforeNote } from '@/domain/repeat';
@@ -116,9 +117,15 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
         )}
         {e.photoKeys.length > 0 && (
           <div className="mt-4 grid grid-cols-3 gap-2">
-            {e.photoKeys.map((k) => (
-              <a key={k} href={`/api/files/${k}`} target="_blank"><img src={`/api/files/${k}`} alt="Customer photo" className="aspect-square w-full rounded-[10px] object-cover" /></a>
-            ))}
+            {e.photoKeys.map((k) => {
+              const label = isFeatureOn(eng, 'boilerPhotos') ? photoLabel(k) : null;
+              return (
+                <a key={k} href={`/api/files/${k}`} target="_blank">
+                  <img src={`/api/files/${k}`} alt="Customer photo" className="aspect-square w-full rounded-[10px] object-cover" />
+                  {label && <span className="mt-1 block text-center text-sm font-bold text-dim">{label}</span>}
+                </a>
+              );
+            })}
           </div>
         )}
         {isFeatureOn(eng, 'copyToGasApp') && (

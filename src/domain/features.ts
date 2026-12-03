@@ -87,6 +87,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  boilerPhotos: {
+    label: 'Ask for boiler photos',
+    description: 'The first text to customers with a boiler job includes a link to send three photos (boiler, data badge, pipework). The photos show labelled on the enquiry, so Gary knows what he is dealing with before he rings back.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;
