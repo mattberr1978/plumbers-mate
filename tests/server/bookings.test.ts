@@ -62,6 +62,14 @@ describe('book it – on', () => {
     expect((await listInbox(db, eng.id, WED)).map((r) => r.id)).toContain(e.id);
   });
 
+  it('books an all-day install and tells the customer "all day"', async () => {
+    const e = await add({ jobType: 'install' });
+    const b = await bookEnquiry(db, p, eng, e.id, { date: '2026-12-03', slot: 'allday' }, WED);
+    expect(b.startAt).toEqual(new Date('2026-12-03T08:00:00Z'));
+    expect(b.endAt).toEqual(new Date('2026-12-03T17:00:00Z'));
+    expect((await texts()).pop()!.body).toMatch(/booked for Thu 3 Dec all day\./);
+  });
+
   it('can be booked again after a cancellation', async () => {
     const e = await add();
     await bookEnquiry(db, p, eng, e.id, { date: '2026-12-03', slot: 'morning' }, WED);
@@ -96,7 +104,7 @@ describe('book it – on', () => {
     const e = await add({ jobType: 'no_heat' });
     const b = await bookEnquiry(db, p, eng, e.id, { date: '2026-10-25', slot: 'exact', time: '09:00' }, fixedClock('2026-10-24T12:00:00Z'));
     expect(b.startAt).toEqual(new Date('2026-10-25T09:00:00Z'));
-    expect(b.endAt).toEqual(new Date('2026-10-25T10:30:00Z'));
+    expect(b.endAt).toEqual(new Date('2026-10-25T10:00:00Z'));
     const e2 = await add();
     const c = await bookEnquiry(db, p, eng, e2.id, { date: '2026-03-29', slot: 'afternoon' }, fixedClock('2026-03-27T12:00:00Z'));
     expect(c.startAt).toEqual(new Date('2026-03-29T11:00:00Z'));
