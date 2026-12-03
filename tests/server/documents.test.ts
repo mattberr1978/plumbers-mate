@@ -7,6 +7,7 @@ import { fixedClock } from '@/domain/time';
 import { demoBusinessDetails } from '@/domain/business';
 import { FEATURES } from '@/domain/features';
 import { getBusinessDetails, saveBusinessDetails } from '@/server/business';
+import { readPdf } from '../lib/pdf-helpers';
 import { createDocument, createSampleDocument, documentPdf, getDocument, getPublicDocument, listDocuments, revokeLink, sendDocument, voidDocument } from '@/server/documents';
 import { insertEngineer } from '../helpers';
 
@@ -66,13 +67,14 @@ describe('documents – on', () => {
 
   it('makes a PDF with the engineer’s details', async () => {
     const a = await createSampleDocument(db, eng, clock);
-    const pdf = Buffer.from((await documentPdf(db, eng.id, a))!).toString('latin1');
-    expect(pdf.startsWith('%PDF-1.4')).toBe(true);
+    const bytes = (await documentPdf(db, eng.id, a))!;
+    expect(Buffer.from(bytes).toString('latin1').startsWith('%PDF-')).toBe(true);
+    expect(Buffer.from(bytes).toString('latin1').trimEnd().endsWith('%%EOF')).toBe(true);
+    const pdf = (await readPdf(bytes)).text;
     expect(pdf).toContain('Gary Gas Heating Ltd');
     expect(pdf).toContain('Gas Safe registration no. 000000');
     expect(pdf).toContain('DOC-0001');
     expect(pdf).not.toContain('Sort code'); // no bank block on a non-invoice
-    expect(pdf.trimEnd().endsWith('%%EOF')).toBe(true);
   });
 
   it('still makes a PDF before the business details are saved, using the engineer’s name', async () => {
@@ -80,14 +82,14 @@ describe('documents – on', () => {
     const a = await createSampleDocument(db, fresh, clock);
     const pdf = await documentPdf(db, fresh.id, a);
     expect(pdf).toBeTruthy();
-    expect(Buffer.from(pdf!).toString('latin1')).toContain(fresh.businessName);
+    expect((await readPdf(pdf!)).text).toContain(fresh.businessName);
   });
 
   it('shows bank details only when the document asks for them', async () => {
     const inv = await doc({ type: 'invoice', content: { showBank: true } });
-    const pdf = Buffer.from((await documentPdf(db, eng.id, inv))!).toString('latin1');
+    const pdf = (await readPdf((await documentPdf(db, eng.id, inv))!)).text;
     expect(pdf).toContain('Sort code');
-    expect(pdf).toContain('Demo Bank \\(not real\\)');
+    expect(pdf).toContain('Demo Bank (not real)');
   });
 
   it('texts a private link (not the contents or bank details) and marks it sent', async () => {
