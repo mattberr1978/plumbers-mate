@@ -25,6 +25,8 @@ export const BusinessDetailsSchema = z.object({
   /** Assumed: off – no VAT is shown. */
   vatRegistered: z.coerce.boolean().default(false),
   vatNumber: z.string().trim().max(20).default(''),
+  /** Logo for the top right of documents: PNG or JPG (max 1 MB) kept as base64 text. Empty = no logo. */
+  logo: z.string().max(1_400_000).default(''),
 });
 export type BusinessDetails = z.infer<typeof BusinessDetailsSchema>;
 
@@ -50,12 +52,13 @@ export function demoBusinessDetails(): BusinessDetails {
     paymentTermsDays: 14,
     vatRegistered: false,
     vatNumber: '',
+    logo: '',
   };
 }
 
 export const DEFAULT_BUSINESS: BusinessDetails = {
   tradingName: '', companyName: '', companyNumber: '', address: '', addressLine1: '', addressLine2: '', addressTown: '', addressPostcode: '', gasSafeNumber: '', engineerName: '', licenceNumber: '', phone: '', email: '',
-  bankName: '', sortCode: '', accountNumber: '', paymentTermsDays: 14, vatRegistered: false, vatNumber: '',
+  bankName: '', sortCode: '', accountNumber: '', paymentTermsDays: 14, vatRegistered: false, vatNumber: '', logo: '',
 };
 
 /** When the form sent the address boxes, the printed address is made from them (house number and street first). */

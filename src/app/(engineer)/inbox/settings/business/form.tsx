@@ -36,6 +36,19 @@ export function BusinessForm({ initial }: { initial: BusinessDetails }) {
         </fieldset>
         {field('phone', 'Phone', { inputMode: 'tel' })}
         {field('email', 'Email', { inputMode: 'email', type: 'email' })}
+        <div className="block">
+          <label htmlFor="logoFile" className="font-semibold">Your logo (optional)</label>
+          <span className="block text-sm text-dim">A PNG or JPG picture under 1 MB. Printed top right on your documents.</span>
+          {initial.logo && (
+            <div className="mt-2 flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img alt="Your current logo" src={`data:image/${initial.logo.startsWith('/9j') ? 'jpeg' : 'png'};base64,${initial.logo}`} className="max-h-16 max-w-40 rounded border border-steel bg-white" />
+              <label className="flex min-h-12 items-center gap-2 font-semibold"><input type="checkbox" name="removeLogo" className="size-6 accent-van" /> Remove it</label>
+            </div>
+          )}
+          <input id="logoFile" name="logoFile" type="file" accept="image/png,image/jpeg" className={`${input} mt-1 py-2`} />
+          {state.errors.logoFile && <span className="block text-sm font-semibold text-alarm">{state.errors.logoFile}</span>}
+        </div>
       </fieldset>
       <fieldset className="space-y-3 rounded-[12px] bg-white p-4">
         <legend className="font-cond text-[22px] font-semibold">Gas Safe</legend>

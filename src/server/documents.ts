@@ -167,7 +167,7 @@ export async function getPublicDocument(db: Db, token: string): Promise<PublicDo
   const [biz] = await db.select().from(businessDetails).where(eq(businessDetails.engineerId, d.engineerId));
   const [eng] = await db.select({ businessName: engineers.businessName }).from(engineers).where(eq(engineers.id, d.engineerId));
   if (!biz || !eng) return null;
-  return { pdf: renderDocumentPdf({ ...DEFAULT_BUSINESS, ...biz.details }, toPdfDocument(d)), number: d.number, label: DOCUMENT_TYPES[d.type as DocumentType]?.label ?? 'Document', businessName: eng.businessName };
+  return { pdf: await renderDocumentPdf({ ...DEFAULT_BUSINESS, ...biz.details }, toPdfDocument(d)), number: d.number, label: DOCUMENT_TYPES[d.type as DocumentType]?.label ?? 'Document', businessName: eng.businessName };
 }
 
 /** A harmless example so Gary (and Matt) can see the layout and try sending before real certificates exist. */
