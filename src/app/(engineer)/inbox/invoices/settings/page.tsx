@@ -7,6 +7,7 @@ import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { saveInvoiceSettingsAction } from '../actions';
 import { DEFAULT_TEMPLATES } from '@/server/templates';
 import { highestNumber } from '@/domain/documents';
+import { DEFAULT_INVOICE_PREFIX } from '@/domain/invoices';
 import { withTenant } from '@/db/client';
 import { documents } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -23,6 +24,7 @@ export default async function InvoiceSettingsPage({ searchParams }: { searchPara
   const used = await withTenant(db, eng.id, (tx) => tx.select({ n: documents.number }).from(documents).where(eq(documents.type, 'invoice')));
   const next = Math.max(highestNumber(used.map((u) => u.n)) + 1, eng.settings.invoice?.startNumber ?? 0);
   const items = await quickItems(eng);
+  const prefix = eng.settings.invoice?.prefix ?? DEFAULT_INVOICE_PREFIX;
   const rows = [...items, ...Array.from({ length: 2 }, () => ({ description: '', pricePence: 0 }))];
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
@@ -30,10 +32,17 @@ export default async function InvoiceSettingsPage({ searchParams }: { searchPara
       <form action={saveInvoiceSettingsAction} className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
         {saved && <p role="status" className="font-semibold text-van">Saved ✓</p>}
-        <label className="block rounded-[12px] bg-white p-4"><span className="font-semibold">Next invoice number</span>
-          <span className="block text-sm text-dim">To carry on from GasApp, put the next number you’d use there. Your next one is INV-{String(next).padStart(4, '0')}.</span>
-          <input name="startNumber" inputMode="numeric" defaultValue={eng.settings.invoice?.startNumber ?? ''} placeholder={String(next)} className={input} />
-        </label>
+        <div className="space-y-3 rounded-[12px] bg-white p-4">
+          <p className="font-semibold">Your next invoice is <span data-testid="next-invoice-number">{prefix}-{String(next).padStart(4, '0')}</span></p>
+          <label className="block"><span className="font-semibold">Invoice number prefix</span>
+            <span className="block text-sm text-dim">The letters before the number, like INV or your initials. Letters and numbers only.</span>
+            <input name="prefix" autoCapitalize="characters" defaultValue={prefix} maxLength={10} className={input} />
+          </label>
+          <label className="block"><span className="font-semibold">Next invoice number</span>
+            <span className="block text-sm text-dim">To carry on from GasApp, put the next number you’d use there.</span>
+            <input name="startNumber" inputMode="numeric" defaultValue={eng.settings.invoice?.startNumber ?? ''} placeholder={String(next)} className={input} />
+          </label>
+        </div>
         <div className="space-y-3 rounded-[12px] bg-white p-4">
           <h2 className="font-cond text-[22px] font-semibold">Chasing unpaid invoices</h2>
           <label className="block"><span className="font-semibold">Reminder text</span>

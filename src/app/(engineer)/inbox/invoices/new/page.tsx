@@ -35,18 +35,33 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     );
   }
   const [props, quick] = await Promise.all([listProperties(db, eng.id, c.id), quickItems(eng)]);
+  const billTo = [c.billingAddress, c.billingPostcode].filter(Boolean).join(', ');
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title="New invoice" sub={c.name} back={{ href: '/inbox/invoices/new', label: 'Customers' }} />
       <form action={createInvoiceAction.bind(null, c.id)} className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
-        {props.length > 0 && (
-          <label className="block"><span className="font-semibold">Which property?</span>
-            <select name="propertyId" className="mt-1 min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base">
-              {props.map((p) => <option key={p.id} value={p.id}>{p.address}{p.postcode ? `, ${p.postcode}` : ''}</option>)}
-            </select>
+        <div className="group space-y-3 rounded-[12px] bg-white p-4" data-testid="job-address">
+          <input type="hidden" name="addressChoice" value="1" />
+          <p className="text-sm text-dim">Bill to: <b className="text-ink">{c.name}</b>{billTo ? `, ${billTo}` : ''}</p>
+          <label className="flex min-h-12 items-center gap-3 font-semibold">
+            <input id="sameAddress" type="checkbox" name="sameAddress" defaultChecked className="size-6 accent-van" />
+            Job address is the same as the customer’s address
           </label>
-        )}
+          <div className="space-y-3 group-has-[#sameAddress:checked]:hidden">
+            {props.length > 0 && (
+              <label className="block"><span className="font-semibold">Where was the job?</span>
+                <select name="propertyId" defaultValue={props[0].id} className="mt-1 min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base">
+                  {props.map((p) => <option key={p.id} value={p.id}>{p.address}{p.postcode ? `, ${p.postcode}` : ''}</option>)}
+                  <option value="other">Somewhere else – type it below</option>
+                </select>
+              </label>
+            )}
+            <label className="block"><span className="font-semibold">{props.length > 0 ? 'Or type the job address' : 'Job address'}</span>
+              <textarea name="jobAddress" rows={2} placeholder="e.g. Flat 2, 9 Elm Road, SE12 9XX" className="mt-1 w-full rounded-[12px] border-2 border-steel bg-white px-3 py-2 text-base" />
+            </label>
+          </div>
+        </div>
         <p className="text-dim">Type how many of each. Leave the rest blank.</p>
         <LineRows quick={quick} blanks={3} />
         <button className="min-h-14 w-full rounded-[12px] bg-van text-[17px] font-bold text-white">Make the invoice</button>

@@ -12,6 +12,8 @@ export const BusinessDetailsSchema = z.object({
   phone: z.string().trim().min(1, 'Add your phone number').max(30),
   email: z.string().trim().max(120).refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'That email doesn’t look right').default(''),
   bankName: z.string().trim().max(60).default(''),
+  /** The name on the bank account, printed on invoices. Blank = the company or trading name. */
+  accountName: z.string().trim().max(100).default(''),
   sortCode: z.string().trim().refine((v) => v === '' || /^\d{2}-?\d{2}-?\d{2}$/.test(v), 'Sort code is six digits, like 00-00-00').default(''),
   accountNumber: z.string().trim().refine((v) => v === '' || /^\d{8}$/.test(v), 'Account number is eight digits').default(''),
   /** Assumed: 14 days. */
@@ -37,6 +39,7 @@ export function demoBusinessDetails(): BusinessDetails {
     phone: '020 7946 0000',
     email: 'gary@example.com',
     bankName: 'Demo Bank (not real)',
+    accountName: 'Gary Gas Heating Ltd',
     sortCode: '00-00-00',
     accountNumber: '00000000',
     paymentTermsDays: 14,
@@ -48,5 +51,5 @@ export function demoBusinessDetails(): BusinessDetails {
 
 export const DEFAULT_BUSINESS: BusinessDetails = {
   tradingName: '', companyName: '', companyNumber: '', address: '', gasSafeNumber: '', engineerName: '', licenceNumber: '', phone: '', email: '',
-  bankName: '', sortCode: '', accountNumber: '', paymentTermsDays: 14, vatRegistered: false, vatNumber: '', logo: '',
+  bankName: '', accountName: '', sortCode: '', accountNumber: '', paymentTermsDays: 14, vatRegistered: false, vatNumber: '', logo: '',
 };
