@@ -32,7 +32,7 @@ export default async function EditCustomerPage({ params, searchParams }: { param
           <button className={`${bigBtn} bg-van text-white`}>Save changes</button>
         </form>
       </div>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

@@ -89,7 +89,7 @@ export default async function AppliancePage({ params, searchParams }: { params: 
         <label className="block"><span className="font-semibold">Defects and what you did about them</span><textarea name="defects" defaultValue={a.defects} rows={3} className={`${input} py-2`} /></label>
         <button className={`${bigBtn} bg-van text-white`}>{kind === 'service' ? 'Save the boiler' : 'Save appliance'}</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

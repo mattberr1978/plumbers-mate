@@ -27,7 +27,7 @@ export default async function SignPage({ params, searchParams }: { params: Promi
         <SignaturePad name="customer" label="Customer’s signature (optional)" />
         <button className={`${bigBtn} bg-van text-white`}>Save signatures</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

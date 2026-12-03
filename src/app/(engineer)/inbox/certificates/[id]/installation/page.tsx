@@ -33,7 +33,7 @@ export default async function InstallationPage({ params, searchParams }: { param
         <Choice name="warningNoticeIssued" label="Warning notice issued?" value={r.warningNoticeIssued} options={YN} />
         <button className={`${bigBtn} bg-van text-white`}>Save</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

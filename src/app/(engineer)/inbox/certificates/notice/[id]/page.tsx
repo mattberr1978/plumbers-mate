@@ -66,7 +66,7 @@ export default async function NoticePage({ params, searchParams }: { params: Pro
         {n.engineerSignature && <p className="text-dim">You’ve signed already – signing again replaces it.</p>}
         <button className={`${bigBtn} bg-van text-white`}>Save</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

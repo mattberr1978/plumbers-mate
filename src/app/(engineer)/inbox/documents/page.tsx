@@ -21,7 +21,7 @@ export default async function DocumentsPage() {
   const [docs, biz] = await Promise.all([listDocuments(db, eng.id), getBusinessDetails(db, eng.id)]);
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Documents" sub="Certificates and invoices you’ve made" back={{ href: '/inbox/settings', label: 'Hours' }} />
+      <AppHeader title="Documents" sub="Certificates and invoices you’ve made" back={{ href: '/inbox/paperwork', label: 'Paperwork' }} />
       <div className="space-y-4 px-[18px] pt-4">
         {!biz && (
           <p className="rounded-[12px] bg-white p-4">First, <Link href="/inbox/settings/business" className="font-bold underline">fill in your business details</Link>. They go at the top of every document.</p>
@@ -41,7 +41,7 @@ export default async function DocumentsPage() {
           ))}
         </ul>
       </div>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

@@ -90,7 +90,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
           </>
         )}
       </div>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

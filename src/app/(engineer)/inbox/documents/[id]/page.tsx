@@ -101,7 +101,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           <form action={voidAction.bind(null, d.id)}><button className="min-h-12 w-full font-semibold text-alarm underline">Cancel this {isInvoice ? 'invoice' : 'document'}</button></form>
         )}
       </div>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

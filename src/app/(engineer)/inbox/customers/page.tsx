@@ -17,7 +17,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const list = await listCustomers(await getDb(), eng.id, q);
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Customers" sub="People you do work for, and their properties" back={{ href: '/inbox/settings', label: 'Hours' }} />
+      <AppHeader title="Customers" sub="People you do work for, and their properties" back={{ href: '/inbox/paperwork', label: 'Paperwork' }} />
       <div className="space-y-4 px-[18px] pt-4">
         <form className="flex gap-2" role="search">
           <input name="q" defaultValue={q ?? ''} placeholder="Search name or postcode" aria-label="Search customers" className="min-h-12 min-w-0 flex-1 rounded-[12px] border-2 border-steel bg-white px-3 text-base" />
@@ -36,7 +36,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           ))}
         </ul>
       </div>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

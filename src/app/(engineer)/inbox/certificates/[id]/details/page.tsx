@@ -48,7 +48,7 @@ export default async function DetailsPage({ params, searchParams }: { params: Pr
         {kind !== 'landlord' && <Text name="nextDue" label={kind === 'service' ? 'Next service due (optional)' : 'Next check due (optional)'} value={r.nextDue ?? ''} type="date" />}
         <button className={`${bigBtn} bg-van text-white`}>Save</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

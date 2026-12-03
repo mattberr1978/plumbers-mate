@@ -41,7 +41,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
             ))}
           </ul>
         </div>
-        <AppTabs eng={eng} active="hours" />
+        <AppTabs eng={eng} active="paperwork" />
       </main>
     );
   }
@@ -80,7 +80,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         <LineRows quick={quick} lines={lineText ? [{ description: lineText, quantity: 1, unitPence: 0 }] : undefined} blanks={3} />
         <button className="min-h-14 w-full rounded-[12px] bg-van text-[17px] font-bold text-white">Make the invoice</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

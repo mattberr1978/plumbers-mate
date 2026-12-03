@@ -38,7 +38,7 @@ export default async function PropertyPage({ params, searchParams }: { params: P
         </div>
         <button className={`${bigBtn} bg-van text-white`}>Save property</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }
