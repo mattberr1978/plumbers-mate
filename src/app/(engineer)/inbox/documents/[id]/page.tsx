@@ -12,6 +12,9 @@ import { invoiceContent } from '@/server/invoices';
 import { markPaidAction, reissueAction, remindAction } from '../../invoices/actions';
 import { correctAction } from '../../certificates/actions';
 import { noticesForRecord } from '@/server/notices';
+import { invoiceLinkFor } from '@/server/certificates';
+import { gsrFromContent, kindOf } from '@/domain/gsr';
+import { formatPhone } from '@/domain/customer';
 import { revokeAction, sendAction, voidAction } from '../actions';
 import { getBusinessDetails } from '@/server/business';
 
@@ -20,11 +23,11 @@ export const metadata = { title: 'Document' };
 
 const btn = 'flex min-h-14 w-full items-center justify-center rounded-[12px] text-[17px] font-bold';
 
-export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; paid?: string; reminded?: string }> }) {
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; paid?: string; reminded?: string; tenant?: string }> }) {
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'paperwork')) notFound();
   const { id } = await params;
-  const { sent, error, paid, reminded } = await searchParams;
+  const { sent, error, paid, reminded, tenant: tenantSent } = await searchParams;
   const d = await getDocument(await getDb(), eng.id, id);
   if (!d) notFound();
   const void_ = d.status === 'void';
@@ -32,12 +35,16 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const notices = d.type === 'gas_safety_record' && isFeatureOn(eng, 'certificates') ? await noticesForRecord(await getDb(), eng.id, d.id) : [];
   const isInvoice = d.type === 'invoice' && isFeatureOn(eng, 'invoices');
   const inv = isInvoice ? invoiceContent(d) : null;
+  const isRecord = (d.type === 'gas_safety_record' || d.type === 'service_record') && isFeatureOn(eng, 'certificates');
+  const gsr = isRecord ? gsrFromContent(d.content) : null;
+  const tenant = gsr && kindOf(gsr) === 'landlord' && gsr.tenantPhone ? { name: gsr.tenantName ?? '', phone: gsr.tenantPhone } : null;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={d.number} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.customerName}`} back={{ href: '/inbox/documents', label: 'Documents' }} />
       <div className="space-y-3 px-[18px] pt-4">
         {sent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Sent by {sent === 'email' ? 'email' : 'text'} ✓</p>}
         {paid && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Marked as paid ✓</p>}
+        {tenantSent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Tenant’s copy sent by text ✓</p>}
         {reminded && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Reminder sent by text ✓</p>}
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         {void_ && <p className="rounded-[12px] bg-white p-4 font-semibold text-alarm">This document is cancelled. It’s kept for your records.</p>}
@@ -69,11 +76,18 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </div>
         )}
         {!void_ && (
-          <>
-            <form action={sendAction.bind(null, d.id, 'sms')}><button className={`${btn} bg-van text-white`}>{d.status === 'sent' ? 'Text it again' : 'Text it to the customer'}</button></form>
-            <form action={sendAction.bind(null, d.id, 'email')}><button className={`${btn} border-2 border-van bg-white text-van`}>{d.status === 'sent' ? 'Email it again' : 'Email it to the customer'}</button></form>
-          </>
+          <form className="space-y-3">
+            {tenant && (
+              <label className="flex min-h-12 items-center gap-3 rounded-[12px] bg-white px-4 py-2" data-testid="tenant-copy">
+                <input type="checkbox" name="tenant" value="yes" defaultChecked={d.status === 'draft'} className="size-6 accent-van" />
+                <span><b className="block">Text the tenant a copy too</b><span className="text-sm text-dim">{tenant.name ? `${tenant.name} · ` : ''}{formatPhone(tenant.phone)} – tenants must have a copy within 28 days</span></span>
+              </label>
+            )}
+            <button formAction={sendAction.bind(null, d.id, 'sms')} className={`${btn} bg-van text-white`}>{d.status === 'sent' ? 'Text it again' : 'Text it to the customer'}</button>
+            <button formAction={sendAction.bind(null, d.id, 'email')} className={`${btn} border-2 border-van bg-white text-van`}>{d.status === 'sent' ? 'Email it again' : 'Email it to the customer'}</button>
+          </form>
         )}
+        {isRecord && d.status === 'sent' && isFeatureOn(eng, 'invoices') && <Link href={invoiceLinkFor(d)} className={`${btn} border-2 border-van bg-white text-van`}>Turn into invoice</Link>}
         {d.shareToken && (
           <div className="rounded-[12px] bg-white p-4">
             <p className="font-semibold">Customer’s private link</p>

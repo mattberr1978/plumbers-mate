@@ -1,16 +1,34 @@
-import { asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { customers, enquiries, properties, type Customer, type Engineer, type Property } from '@/db/schema';
 import { normalisePhone } from '@/domain/phone';
+import { displayName, formatAddress, formatPhone, isCustomerKind, splitName, usesCompanyName, type CustomerKind } from '@/domain/customer';
 import { isFeatureOn } from './features';
 
 export class CustomerError extends Error {}
 
-export interface NewCustomer { name: string; phone?: string | null; email?: string | null; billingAddress?: string | null; billingPostcode?: string | null; enquiryId?: string | null }
-export interface NewProperty { address: string; postcode?: string | null; tenantName?: string | null; tenantPhone?: string | null; rented?: boolean }
+export interface NewCustomer {
+  /** Who they are. Missing = homeowner. */
+  kind?: CustomerKind;
+  /** Older callers pass one name: it is split into first name and surname. */
+  name?: string;
+  firstName?: string | null; surname?: string | null; companyName?: string | null; landlordName?: string | null;
+  phone?: string | null; email?: string | null;
+  /** Address for the bill: billingAddress is line 1 (house number and street). */
+  billingAddress?: string | null; billingLine2?: string | null; billingTown?: string | null; billingPostcode?: string | null;
+  enquiryId?: string | null;
+}
+export interface NewProperty {
+  /** Line 1: house number and street. */
+  address: string; line2?: string | null; town?: string | null; postcode?: string | null;
+  tenantName?: string | null; tenantPhone?: string | null; rented?: boolean;
+  /** "Same as their address": copy the customer's address boxes over (a real copy, not a link). */
+  sameAsCustomer?: boolean;
+}
 
+const UUID = /^[0-9a-f-]{36}$/i;
 const blank = (s?: string | null) => s?.trim() || null;
 const phone = (s?: string | null) => { const t = blank(s); return t ? normalisePhone(t) ?? t.replace(/[\s\-().]/g, '') : null; };
 /** "se129xx" and "SE12  9XX" both become "SE12 9XX". */
@@ -24,35 +42,83 @@ function mustBeOn(eng: Engineer) {
   if (!isFeatureOn(eng, 'paperwork')) throw new CustomerError('Customers are switched off');
 }
 
-export async function createCustomer(db: Db, eng: Engineer, input: NewCustomer): Promise<Customer> {
+/** The columns for a customer, checked: people need a first name, agents and contractors a company name. */
+function customerValues(input: NewCustomer) {
+  const kind: CustomerKind = isCustomerKind(input.kind) ? input.kind : 'homeowner';
+  const split = input.firstName === undefined && input.companyName === undefined ? splitName(input.name) : null;
+  const firstName = blank(split ? split.firstName : input.firstName);
+  const surname = blank(split ? split.surname : input.surname);
+  const companyName = usesCompanyName(kind) ? blank(input.companyName) : null;
+  const name = displayName({ kind, firstName, surname, companyName });
+  if (usesCompanyName(kind) ? !name : !firstName) throw new CustomerError(usesCompanyName(kind) ? 'Add the company name' : 'Add their first name');
+  return {
+    kind, name, firstName, surname, companyName, landlordName: kind === 'agent' ? blank(input.landlordName) : null,
+    phone: phone(input.phone), email: blank(input.email),
+    billingAddress: blank(input.billingAddress), billingLine2: blank(input.billingLine2), billingTown: blank(input.billingTown), billingPostcode: tidyPostcode(input.billingPostcode),
+  };
+}
+
+/**
+ * Save a new customer. With `property`, their first property is saved in the same step (for a homeowner that is
+ * usually "same as their address"). A same-as property is skipped if they have no address yet.
+ */
+export async function createCustomer(db: Db, eng: Engineer, input: NewCustomer, opts: { property?: NewProperty } = {}): Promise<Customer> {
   mustBeOn(eng);
-  const name = input.name.trim();
-  if (!name) throw new CustomerError('Add the customer’s name');
-  return withTenant(db, eng.id, async (tx) => {
-    const [row] = await tx.insert(customers).values({
-      engineerId: eng.id, name, phone: phone(input.phone), email: blank(input.email),
-      billingAddress: blank(input.billingAddress), billingPostcode: tidyPostcode(input.billingPostcode), enquiryId: input.enquiryId ?? null,
-    }).returning();
-    return row;
+  const values = customerValues(input);
+  const p = opts.property;
+  if (p && !p.sameAsCustomer && !p.address.trim() && (p.line2?.trim() || p.town?.trim() || p.postcode?.trim() || p.tenantName?.trim() || p.tenantPhone?.trim())) {
+    throw new CustomerError('Add the property’s house number and street');
+  }
+  const row = await withTenant(db, eng.id, async (tx) => {
+    const [r] = await tx.insert(customers).values({ engineerId: eng.id, ...values, enquiryId: input.enquiryId ?? null }).returning();
+    return r;
   });
+  if (p && (p.sameAsCustomer ? row.billingAddress : p.address.trim())) await addProperty(db, eng, row.id, p);
+  return row;
+}
+
+/** Change a customer's details. Documents already made keep the details they were made with. */
+export async function updateCustomer(db: Db, eng: Engineer, id: string, input: NewCustomer): Promise<Customer> {
+  mustBeOn(eng);
+  const values = customerValues(input);
+  if (!UUID.test(id)) throw new CustomerError('Customer not found');
+  const [row] = await withTenant(db, eng.id, (tx) => tx.update(customers).set(values).where(eq(customers.id, id)).returning());
+  if (!row) throw new CustomerError('Customer not found');
+  return row;
+}
+
+async function propertyValues(db: Db, engId: string, customerId: string, input: NewProperty) {
+  let parts = { address: input.address.trim(), line2: blank(input.line2), town: blank(input.town), postcode: tidyPostcode(input.postcode) };
+  if (input.sameAsCustomer) {
+    const c = await getCustomer(db, engId, customerId);
+    if (!c) throw new CustomerError('Customer not found');
+    parts = { address: c.billingAddress?.trim() ?? '', line2: c.billingLine2, town: c.billingTown, postcode: c.billingPostcode };
+    if (!parts.address) throw new CustomerError('Add their address first, or untick “Same as their address”');
+  }
+  if (!parts.address) throw new CustomerError('Add the property’s house number and street');
+  return { ...parts, tenantName: blank(input.tenantName), tenantPhone: phone(input.tenantPhone), rented: !!input.rented };
 }
 
 export async function addProperty(db: Db, eng: Engineer, customerId: string, input: NewProperty): Promise<Property> {
   mustBeOn(eng);
-  const address = input.address.trim();
-  if (!address) throw new CustomerError('Add the property’s address');
+  if (!UUID.test(customerId)) throw new CustomerError('Customer not found');
+  const values = await propertyValues(db, eng.id, customerId, input);
   return withTenant(db, eng.id, async (tx) => {
     const [c] = await tx.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId));
     if (!c) throw new CustomerError('Customer not found');
-    const [row] = await tx.insert(properties).values({
-      engineerId: eng.id, customerId, address, postcode: tidyPostcode(input.postcode),
-      tenantName: blank(input.tenantName), tenantPhone: phone(input.tenantPhone), rented: !!input.rented,
-    }).returning();
+    const [row] = await tx.insert(properties).values({ engineerId: eng.id, customerId, ...values }).returning();
     return row;
   });
 }
 
-const UUID = /^[0-9a-f-]{36}$/i;
+export async function updateProperty(db: Db, eng: Engineer, customerId: string, propertyId: string, input: NewProperty): Promise<Property> {
+  mustBeOn(eng);
+  if (!UUID.test(customerId) || !UUID.test(propertyId)) throw new CustomerError('Property not found');
+  const values = await propertyValues(db, eng.id, customerId, input);
+  const [row] = await withTenant(db, eng.id, (tx) => tx.update(properties).set(values).where(and(eq(properties.id, propertyId), eq(properties.customerId, customerId))).returning());
+  if (!row) throw new CustomerError('Property not found');
+  return row;
+}
 
 export async function getCustomer(db: Db, engId: string, id: string): Promise<Customer | null> {
   if (!UUID.test(id)) return null;
@@ -82,18 +148,39 @@ export async function listCustomers(db: Db, engId: string, search?: string): Pro
   });
 }
 
-/** Save the person behind an enquiry as a customer (once): name, phone, address and postcode are copied across. */
-export async function customerFromEnquiry(db: Db, eng: Engineer, enquiryId: string): Promise<Customer> {
-  mustBeOn(eng);
-  if (!UUID.test(enquiryId)) throw new CustomerError('Enquiry not found');
-  const existing = await withTenant(db, eng.id, (tx) => tx.select().from(customers).where(eq(customers.enquiryId, enquiryId)));
-  if (existing[0]) return existing[0];
-  const [e] = await withTenant(db, eng.id, (tx) => tx.select().from(enquiries).where(eq(enquiries.id, enquiryId)));
-  if (!e) throw new CustomerError('Enquiry not found');
-  const c = await createCustomer(db, eng, {
-    name: e.customerName?.trim() || e.customerPhone || 'Unnamed customer',
-    phone: e.customerPhone, billingAddress: e.address, billingPostcode: e.postcode, enquiryId: e.id,
-  });
-  await addProperty(db, eng, c.id, { address: e.address?.trim() || e.postcode || 'Address to add', postcode: e.postcode });
-  return c;
+export async function getProperty(db: Db, engId: string, customerId: string, propertyId: string): Promise<Property | null> {
+  return (await listProperties(db, engId, customerId)).find((p) => p.id === propertyId) ?? null;
+}
+
+/** The address boxes of a property or a customer's bill, as one line. */
+export const propertyAddress = (p: Pick<Property, 'address' | 'line2' | 'town' | 'postcode'>) => formatAddress({ line1: p.address, line2: p.line2, town: p.town, postcode: p.postcode });
+export const billingAddress = (c: Pick<Customer, 'billingAddress' | 'billingLine2' | 'billingTown' | 'billingPostcode'>) => formatAddress({ line1: c.billingAddress, line2: c.billingLine2, town: c.billingTown, postcode: c.billingPostcode });
+
+/** "Who's it for?": customers matching the search (all if none), each with their properties. */
+export async function pickList(db: Db, engId: string, search?: string): Promise<{ customer: Customer; properties: Property[] }[]> {
+  const list = (await listCustomers(db, engId, search)).slice(0, 40);
+  if (!list.length) return [];
+  const props = await withTenant(db, engId, (tx) => tx.select().from(properties).where(inArray(properties.customerId, list.map((c) => c.id))).orderBy(asc(properties.createdAt)));
+  return list.map((customer) => ({ customer, properties: props.filter((p) => p.customerId === customer.id) }));
+}
+
+/** The customer already saved from this enquiry, if there is one. */
+export async function customerForEnquiry(db: Db, engId: string, enquiryId: string): Promise<Customer | null> {
+  if (!UUID.test(enquiryId)) return null;
+  const [row] = await withTenant(db, engId, (tx) => tx.select().from(customers).where(eq(customers.enquiryId, enquiryId)));
+  return row ?? null;
+}
+
+export interface CustomerPrefill { enquiryId: string; firstName: string; surname: string; phone: string; line1: string; town: string; postcode: string }
+
+/**
+ * "Save as customer" opens the Add customer form filled in from the enquiry – nothing is saved until Gary taps Save.
+ * The name heard on the call is split into first name and surname; the town is the area the postcode is in.
+ */
+export async function enquiryPrefill(db: Db, engId: string, enquiryId: string): Promise<CustomerPrefill | null> {
+  if (!UUID.test(enquiryId)) return null;
+  const [e] = await withTenant(db, engId, (tx) => tx.select().from(enquiries).where(eq(enquiries.id, enquiryId)));
+  if (!e) return null;
+  const { firstName, surname } = splitName(e.customerName);
+  return { enquiryId: e.id, firstName, surname, phone: formatPhone(e.customerPhone), line1: e.address?.trim() ?? '', town: e.areaName?.trim() ?? '', postcode: e.postcode ?? '' };
 }

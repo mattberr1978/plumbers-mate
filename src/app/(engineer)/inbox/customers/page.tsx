@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { listCustomers } from '@/server/customers';
+import { KIND_NAMES, formatPhone } from '@/domain/customer';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
@@ -29,7 +30,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             <li key={c.id}>
               <Link href={`/inbox/customers/${c.id}`} className="block rounded-[12px] bg-white p-4">
                 <b className="text-[17px]">{c.name}</b>
-                <span className="block text-dim">{[c.phone, c.billingPostcode].filter(Boolean).join(' · ') || 'No details yet'}</span>
+                <span className="block text-dim">{[KIND_NAMES[c.kind], formatPhone(c.phone), c.billingPostcode].filter(Boolean).join(' · ')}</span>
               </Link>
             </li>
           ))}
