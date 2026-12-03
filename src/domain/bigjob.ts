@@ -1,13 +1,12 @@
 /**
  * What counts as a "big job": a new boiler, a replacement, a back-boiler or regular-to-combi conversion,
- * a boiler quote, or a landlord with several properties. Gary hasn't confirmed the list yet, so it lives
+ * or a boiler quote (Gary: big job = new boiler installation). A landlord with several properties is
+ * just an ordinary enquiry. It lives
  * here in one place – add or remove a pattern and the reader, the text and the inbox all follow.
  */
 
 // A boiler or combi, but not "boiler service", "boiler pump", etc.
 const BOILER = '(?:boiler|combi)s?(?!\\s+(?:service|servicing|repair|cover|insurance|pump|valve|pcb|part|parts|filter|gauge|thermostat|fan|board|hose|pressure|flue|cert|certificate))';
-const COUNT = '(?:\\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|several|multiple|a few|a couple of)';
-const PROPERTIES = `${COUNT}\\s+(?:rental\\s+|rented\\s+|buy[- ]to[- ]let\\s+)?(?:properties|flats|houses|units|rentals)`;
 
 export const BIG_JOB_PATTERNS: RegExp[] = [
   // "new combi", "replace my boiler", "install a boiler"
@@ -19,16 +18,12 @@ export const BIG_JOB_PATTERNS: RegExp[] = [
   // back boiler, or regular to combi
   /\bback[- ]boiler\b/i,
   /\bconver(?:t|ting|sion)\b[\w\s-]{0,30}\bcombi\b|\bregular\b[\w\s-]{0,15}\bto (?:a )?combi\b/i,
-  // landlord with several properties, either way round
-  new RegExp(`\\blandlord\\b[^.!?]{0,80}?\\b${PROPERTIES}\\b`, 'i'),
-  new RegExp(`\\b${PROPERTIES}\\b[^.!?]{0,80}?\\blandlord\\b`, 'i'),
 ];
 
 export const isBigJob = (text: string): boolean => BIG_JOB_PATTERNS.some((re) => re.test(text));
 
 /** A few plain words for the alert text, e.g. "new combi quote". */
 export function bigJobLabel(text: string): string {
-  if (new RegExp(`\\blandlord\\b|\\b${PROPERTIES}\\b`, 'i').test(text) && !/\bback[- ]boiler\b/i.test(text)) return 'landlord, several properties';
   if (/\bback[- ]boiler\b|\bconver(?:t|ting|sion)\b|\bregular\b[\w\s-]{0,15}\bto (?:a )?combi\b/i.test(text)) return 'boiler conversion';
   if (/\bcombi\b/i.test(text)) return 'new combi quote';
   if (/\breplac/i.test(text) && !/\bquot/i.test(text)) return 'boiler replacement';

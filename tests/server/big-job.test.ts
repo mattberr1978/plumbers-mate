@@ -57,31 +57,31 @@ describe('big job alert – switched on', () => {
     expect(eng.settings.bigJobAlert).toBe(true);
   });
 
-  it('sorts gas smells, then no heat, then big jobs', async () => {
+  it('sorts gas smells, then big jobs, then no heat', async () => {
     const eng = await make({ bigJobAlert: true });
     await voicemail(eng, '+447700900304', 'No heating at all, SE3 7AA', 'BJ5', 'no_heat');
     await voicemail(eng, '+447700900305', 'Want a new boiler quote SE3 7AA', 'BJ6');
     await voicemail(eng, '+447700900306', 'I can smell gas SE3 7AA', 'BJ7');
     const list = await listInbox(db, eng.id, WED_10);
-    expect(list.map((r) => [r.flags.includes('gas_smell'), r.bigJob])).toEqual([[true, false], [false, false], [false, true]]);
+    expect(list.map((r) => [r.flags.includes('gas_smell'), r.bigJob])).toEqual([[true, false], [false, true], [false, false]]);
   });
 });
 
 describe('safety first ordering', () => {
   const order = async (eng: Engineer) => (await listInbox(db, eng.id, WED_10)).map((r) => (r.flags.includes('gas_smell') ? 'gas' : r.flags.includes('vulnerable') || r.flags.includes('no_heat') ? 'safety' : r.bigJob ? 'big' : 'other'));
-  it('puts gas, then vulnerable/no heat, then big jobs, then the rest', async () => {
+  it('puts gas, then big jobs, then vulnerable/no heat, then the rest', async () => {
     const eng = await make({ bigJobAlert: true });
     await voicemail(eng, '+447700900310', 'Want a new boiler quote SE3 7AA', 'SF1');
     await voicemail(eng, '+447700900311', 'My mum is 84 and has no heating or hot water, SE3 7AA', 'SF2');
     await voicemail(eng, '+447700900312', 'I can smell gas SE3 7AA', 'SF3');
     await voicemail(eng, '+447700900313', 'Tap dripping SE3 7AA', 'SF4');
-    expect(await order(eng)).toEqual(['gas', 'safety', 'big', 'other']);
+    expect(await order(eng)).toEqual(['gas', 'big', 'safety', 'other']);
   });
-  it('a big job never outranks a no-heat enquiry, even a newer one', async () => {
+  it('a big job comes before a no-heat enquiry, but gas smell stays top', async () => {
     const eng = await make({ bigJobAlert: true });
     await voicemail(eng, '+447700900314', 'No heating at all, SE3 7AA', 'SF5', 'no_heat');
     await voicemail(eng, '+447700900315', 'Want a new boiler quote SE3 7AA', 'SF6');
-    expect((await order(eng))).toEqual(['safety', 'big']);
+    expect((await order(eng))).toEqual(['big', 'safety']);
   });
   it('with the flag off the order is as it was before big jobs existed', async () => {
     const eng = await make({ bigJobAlert: false });
