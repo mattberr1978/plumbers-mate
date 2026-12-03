@@ -2,11 +2,12 @@
 
 import { useActionState } from 'react';
 import type { BusinessDetails } from '@/domain/business';
+import { AddressField } from '@/components/address-field';
 import { saveBusinessAction, type BusinessState } from './actions';
 
 const input = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base';
 
-export function BusinessForm({ initial }: { initial: BusinessDetails }) {
+export function BusinessForm({ initial, finder = false }: { initial: BusinessDetails; finder?: boolean }) {
   const [state, action, pending] = useActionState<BusinessState, FormData>(saveBusinessAction, { ok: true, errors: {} });
   const field = (name: keyof BusinessDetails, label: string, opts: { hint?: string; type?: string; inputMode?: 'numeric' | 'tel' | 'email' } = {}) => (
     <label className="block">
@@ -26,6 +27,14 @@ export function BusinessForm({ initial }: { initial: BusinessDetails }) {
         {field('tradingName', 'Trading name')}
         {field('companyName', 'Limited company name', { hint: 'Leave blank if you’re a sole trader' })}
         {field('companyNumber', 'Company number', { inputMode: 'numeric' })}
+        {finder ? (
+          <AddressField
+            names={{ line1: 'addressLine1', line2: 'addressLine2', town: 'addressTown', postcode: 'addressPostcode' }}
+            value={{ line1: initial.addressLine1 || (initial.addressPostcode ? '' : initial.address), line2: initial.addressLine2, town: initial.addressTown, postcode: initial.addressPostcode }}
+            legend="Business address"
+            error={state.errors.address && <span className="block text-sm font-semibold text-alarm">{state.errors.address}</span>}
+          />
+        ) : (
         <fieldset className="space-y-3">
           <legend className="font-semibold">Business address</legend>
           {box('addressLine1', 'House number and street', initial.addressLine1 || (initial.addressPostcode ? '' : initial.address))}
@@ -34,6 +43,7 @@ export function BusinessForm({ initial }: { initial: BusinessDetails }) {
           {box('addressTown', 'Town or city', initial.addressTown)}
           {box('addressPostcode', 'Postcode', initial.addressPostcode)}
         </fieldset>
+        )}
         {field('phone', 'Phone', { inputMode: 'tel' })}
         {field('email', 'Email', { inputMode: 'email', type: 'email' })}
         <div className="block">

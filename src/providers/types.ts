@@ -14,6 +14,11 @@ export interface TravelTime { minutesFrom(baseOutcode: string, destPostcode: str
 export interface PostcodeInfo { postcode: string; outcode: string; areaName: string | null }
 export interface PostcodeLookup { lookup(pc: string): Promise<PostcodeInfo | null> }
 
+/** One house or flat at a postcode, already split into the four address boxes. */
+export interface FoundAddress { line1: string; line2: string; town: string; postcode: string }
+/** Finds the houses at a postcode (Royal Mail PAF data in real life). postcodes.io can't do this – it has no house numbers. */
+export interface AddressFinder { find(postcode: string): Promise<FoundAddress[]> }
+
 export interface StoredFile { data: Uint8Array; contentType: string }
 export interface FileStore {
   put(key: string, data: Uint8Array, contentType: string): Promise<void>;
@@ -42,6 +47,7 @@ export interface Providers {
   transcriber: Transcriber;
   travel: TravelTime;
   postcodes: PostcodeLookup;
+  addresses: AddressFinder;
   files: FileStore;
   reader: Reader;
 }

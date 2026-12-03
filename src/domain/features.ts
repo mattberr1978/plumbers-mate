@@ -93,6 +93,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  addressFinder: {
+    label: 'Address finder',
+    description: 'Wherever Gary types an address (customers, properties, gas safety records, business details), he can type the postcode, tap Find address and pick the house from a list instead of typing it all on his phone.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

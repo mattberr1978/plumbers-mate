@@ -16,7 +16,7 @@ export default async function BusinessPage() {
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title="Business details" sub="Printed at the top of every certificate and invoice" back={{ href: '/inbox/settings', label: 'Hours' }} />
-      <div className="px-[18px] pt-4"><BusinessForm initial={initial} /></div>
+      <div className="px-[18px] pt-4"><BusinessForm initial={initial} finder={isFeatureOn(eng, 'addressFinder')} /></div>
       <AppTabs eng={eng} active="hours" />
     </main>
   );

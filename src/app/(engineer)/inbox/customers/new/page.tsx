@@ -25,6 +25,7 @@ export default async function NewCustomerPage({ searchParams }: { searchParams: 
   const keep = { ...(pre ? { enquiry: pre.enquiryId } : {}), ...(then === 'record' || then === 'invoice' ? { then } : {}) };
   const href = (k: CustomerKind) => `/inbox/customers/new?${new URLSearchParams({ kind: k, ...keep })}`;
   const k = isCustomerKind(kind) ? kind : null;
+  const finder = isFeatureOn(eng, 'addressFinder');
   const back = then === 'record' ? { href: '/inbox/certificates/new', label: 'Who’s it for?' } : then === 'invoice' ? { href: '/inbox/invoices/new', label: 'Who’s it for?' } : pre ? { href: `/inbox/${pre.enquiryId}`, label: 'Enquiry' } : { href: '/inbox/customers', label: 'Customers' };
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
@@ -37,7 +38,7 @@ export default async function NewCustomerPage({ searchParams }: { searchParams: 
           <form action={createCustomerAction} className="space-y-4">
             {pre && <input type="hidden" name="enquiry" value={pre.enquiryId} />}
             {keep.then && <input type="hidden" name="then" value={keep.then} />}
-            <CustomerFields kind={k} value={pre ? { firstName: pre.firstName, surname: pre.surname, phone: pre.phone, address: { line1: pre.line1, town: pre.town, postcode: pre.postcode } } : {}} />
+            <CustomerFields kind={k} value={pre ? { firstName: pre.firstName, surname: pre.surname, phone: pre.phone, address: { line1: pre.line1, town: pre.town, postcode: pre.postcode } } : {}} finder={finder} />
             {k === 'homeowner' ? (
               <div className={card}>
                 <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="same" value="yes" defaultChecked className="size-6 accent-van" /><span className="font-semibold">Same as their address – this is where the work is</span></label>
@@ -45,7 +46,7 @@ export default async function NewCustomerPage({ searchParams }: { searchParams: 
             ) : (
               <div className={card}>
                 <h3 className="font-cond text-[20px] font-semibold">{k === 'contractor' ? 'Where’s the job? (optional)' : 'Their first property (optional)'}</h3>
-                <PropertyFields same={false} rented={k !== 'contractor'} optional />
+                <PropertyFields same={false} rented={k !== 'contractor'} optional finder={finder} />
               </div>
             )}
             <button className={`${bigBtn} bg-van text-white`}>Save customer</button>
