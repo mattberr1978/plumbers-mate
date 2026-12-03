@@ -13,7 +13,10 @@
     "demo:reset": "node -e \"require('fs').rmSync('.data',{recursive:true,force:true})\" && tsx src/db/seed.ts",
     "e2e": "playwright test",
     "start:render": "sh scripts/start-demo.sh",
-    "build:demo-data": "tsx scripts/prepare-demo-data.ts"
+    "build:demo-data": "tsx scripts/prepare-demo-data.ts",
+    "start:live": "sh scripts/start-live.sh",
+    "build:live-data": "tsx scripts/prepare-live-data.ts",
+    "add-engineer": "tsx scripts/add-engineer.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
