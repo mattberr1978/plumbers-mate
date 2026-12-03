@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { BOOKING_SLOTS, SLOT_HOURS, bookingDays, bookingRange, exactTimeOptions } from '@/domain/booking';
+import { BOOKING_SLOTS, SLOT_HOURS, defaultSlot, installLengthNote, bookingDays, bookingRange, exactTimeOptions } from '@/domain/booking';
 import { formatHour } from '@/domain/time';
 import { activeBooking } from '@/server/bookings';
 import { getEnquiry } from '@/server/enquiries';
@@ -30,6 +30,8 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   const canText = e.phoneKind === 'mobile' && !!e.customerPhone;
 
   const timeLabels = Object.fromEntries(exactTimeOptions().map((t) => [t, formatHour(t)]));
+  const preSlot = current?.slot ?? defaultSlot(e.jobType);
+  const lengthNote = installLengthNote(e.jobType);
   const template = canText ? render(eng, 'bookingConfirm') : null;
 
   return (
@@ -64,12 +66,13 @@ export default async function BookPage({ params, searchParams }: { params: Promi
 
         <fieldset>
           <legend className="pt-3.5 pb-2 font-cond text-[22px] font-semibold">What time?</legend>
+          {lengthNote && <p className="pb-2 text-[15px] text-dim">An install takes {lengthNote}, so All day is picked for you.</p>}
           <div className="grid gap-2">
             {BOOKING_SLOTS.map((s) => {
-              const [name, hours] = s === 'exact' ? ['Exact time', 'pick below'] : [SLOT_HOURS[s].label.split(' ')[0], SLOT_HOURS[s].label.split(' ')[1]];
+              const [name, hours] = s === 'exact' ? ['Exact time', 'pick below'] : [SLOT_HOURS[s].label.replace(/ \S+$/, ''), SLOT_HOURS[s].label.split(' ').pop()];
               return (
                 <label key={s} className="block">
-                  <input type="radio" name="slot" value={s} required defaultChecked={current?.slot === s} className="peer sr-only" />
+                  <input type="radio" name="slot" value={s} required defaultChecked={preSlot === s} className="peer sr-only" />
                   <span className="flex h-[52px] items-center justify-between rounded-[12px] border-2 border-transparent bg-white px-4 peer-checked:border-van peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold">
                     <span className="text-lg font-bold">{name}</span> <span className="font-cond text-[22px] font-semibold text-dim">{hours}</span>
                   </span>

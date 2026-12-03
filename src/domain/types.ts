@@ -6,7 +6,7 @@ export type EnquiryStatus = 'open' | 'snoozed' | 'done' | 'declined' | 'booked';
 export type BookingStatus = 'booked' | 'cancelled' | 'done';
 export type Outcome = 'won' | 'lost' | 'not_suitable';
 export type PhoneKind = 'mobile' | 'landline' | 'withheld';
-export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel' | 'invoiceReminder';
+export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'photoLink' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel' | 'invoiceReminder';
 
 export interface AnsweringWindow { days: number[]; from: string; to: string }
 

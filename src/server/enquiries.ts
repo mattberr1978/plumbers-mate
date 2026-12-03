@@ -11,6 +11,8 @@ import { ackPhrase, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { config } from '@/config';
 import { render } from './templates';
+import { isFeatureOn } from './features';
+import { isBoilerJob } from '@/domain/boiler-photos';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -241,13 +243,18 @@ export async function acknowledge(
   if (enquiry.phoneKind !== 'mobile' || !enquiry.customerPhone) return;
 
   const askPostcode = variant === 'ack' && !enquiry.postcode && !(await hasMessage(db, eng.id, enquiry.id, 'postcode_request'));
-  const sendPhotoLink = enquiry.jobType === 'install' && !enquiry.installAnswers && !(await hasMessage(db, eng.id, enquiry.id, 'install_link'));
+  // boilerPhotos on: every boiler job gets the three-photo ask, unless photos are already in. Off: installs only, as before.
+  const boilerPhotos = isFeatureOn(eng, 'boilerPhotos');
+  const sendPhotoLink = boilerPhotos
+    ? isBoilerJob(enquiry) && enquiry.photoKeys.length === 0 && !(await hasMessage(db, eng.id, enquiry.id, 'install_link'))
+    : enquiry.jobType === 'install' && !enquiry.installAnswers && !(await hasMessage(db, eng.id, enquiry.id, 'install_link'));
+  const photoText = () => render(eng, boilerPhotos ? 'photoLink' : 'installLink', { link: installLink(enquiry.installToken) });
 
   if (!(await ackedRecently(db, eng.id, enquiry.customerPhone, now))) {
     // One text, not three: the thanks, plus the postcode request and photo link when needed.
     const parts = [render(eng, variant, { ackPhrase: ackPhrase(now, eng.settings) })];
     if (askPostcode) parts.push(render(eng, 'postcodeRequest'));
-    if (sendPhotoLink) parts.push(render(eng, 'installLink', { link: installLink(enquiry.installToken) }));
+    if (sendPhotoLink) parts.push(photoText());
     const sent = await sendCustomerSms(db, p, eng, enquiry, variant === 'ack' ? 'ack' : 'missed_call', parts.join(' '));
     if (sent) {
       await withTenant(db, eng.id, async (tx) => {
@@ -264,6 +271,6 @@ export async function acknowledge(
 
   // Already thanked recently: don't pester them again – only a newly needed photo link goes out.
   if (sendPhotoLink) {
-    await sendCustomerSms(db, p, eng, enquiry, 'install_link', render(eng, 'installLink', { link: installLink(enquiry.installToken) }));
+    await sendCustomerSms(db, p, eng, enquiry, 'install_link', photoText());
   }
 }

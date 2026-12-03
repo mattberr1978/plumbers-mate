@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { HEARD_ABOUT } from '@/domain/heard-about';
-import InstallFields, { PhotoInputs } from '@/components/install-fields';
+import InstallFields, { BoilerPhotoInputs, PhotoInputs } from '@/components/install-fields';
 import { sendEnquiry, type EnquiryFormState } from '@/app/site/[slug]/actions';
 
 const field = 'mt-1 w-full min-h-12 rounded-sm border border-line bg-paper px-3 py-3 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
@@ -19,7 +19,7 @@ function Err({ msg, id }: { msg?: string; id: string }) {
   return msg ? <p id={id} className="mt-1 text-[15px] font-semibold text-[#991b1b]">{msg}</p> : null;
 }
 
-export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout = false }: { slug: string; first: string; callbackFrom: string; askHeardAbout?: boolean }) {
+export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout = false, boilerPhotos = false }: { slug: string; first: string; callbackFrom: string; askHeardAbout?: boolean; boilerPhotos?: boolean }) {
   const [state, action, pending] = useActionState<EnquiryFormState, FormData>(sendEnquiry.bind(null, slug), { ok: false, errors: {} });
   const [job, setJob] = useState('');
   const e = state.errors;
@@ -64,8 +64,15 @@ export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout =
           <legend className="px-1 font-semibold">About your current boiler</legend>
           <InstallFields />
           <p className="font-medium">Photos help with an accurate quote (optional)</p>
-          <PhotoInputs remaining={6} />
+          {boilerPhotos ? <BoilerPhotoInputs remaining={6} /> : <PhotoInputs remaining={6} />}
           <Err id="err-install" msg={e.install ?? e.photos} />
+        </fieldset>
+      )}
+      {boilerPhotos && (job === 'no_heat' || job === 'service_cert') && (
+        <fieldset className="space-y-3 rounded-lg border border-[#f6d2b8] bg-primary-soft p-4">
+          <legend className="px-1 font-semibold">Photos of your boiler help (optional)</legend>
+          <BoilerPhotoInputs remaining={6} />
+          <Err id="err-photos" msg={e.photos} />
         </fieldset>
       )}
       <label className="block font-semibold text-ink">Anything else? <span className="font-normal text-slate-500">(optional)</span>

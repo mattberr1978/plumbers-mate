@@ -1,3 +1,5 @@
+import { Camera, Tag, Waypoints } from 'lucide-react';
+import { PHOTO_KINDS, PHOTO_KIND_HINTS, PHOTO_KIND_LABELS, type PhotoKind } from '@/domain/boiler-photos';
 import type { InstallAnswers } from '@/server/install';
 
 const field = 'mt-1 w-full min-h-12 rounded-sm border border-line bg-paper px-3 py-3 text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
@@ -54,6 +56,28 @@ export function PhotoInputs({ remaining }: { remaining: number }) {
           <input name="photos" type="file" accept="image/*" capture="environment" className="mt-2 block w-full text-xs" />
         </label>
       ))}
+    </div>
+  );
+}
+
+const KIND_ICON: Record<PhotoKind, typeof Camera> = { boiler: Camera, badge: Tag, pipework: Waypoints };
+
+/** The three labelled photo boxes (boilerPhotos on), each with a picture hint. All optional. */
+export function BoilerPhotoInputs({ remaining }: { remaining: number }) {
+  if (remaining <= 0) return <p className="text-sm text-slate-600">You’ve sent the maximum of 6 photos – thank you.</p>;
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {PHOTO_KINDS.map((kind) => {
+        const Icon = KIND_ICON[kind];
+        return (
+          <label key={kind} className="block rounded-sm border border-dashed border-line bg-paper p-3 text-center text-sm text-ink">
+            <Icon aria-hidden className="mx-auto h-8 w-8 text-primary" />
+            <span className="mt-1 block font-semibold">{PHOTO_KIND_LABELS[kind]} <span className="font-normal text-slate-500">(optional)</span></span>
+            <span className="block text-slate-600">{PHOTO_KIND_HINTS[kind]}</span>
+            <input name={`photo_${kind}`} type="file" accept="image/*" capture="environment" className="mt-2 block w-full text-xs" />
+          </label>
+        );
+      })}
     </div>
   );
 }
