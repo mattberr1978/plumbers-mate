@@ -4,11 +4,11 @@ export const input = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-wh
 export const bigBtn = 'flex min-h-14 w-full items-center justify-center rounded-[12px] text-[17px] font-bold';
 
 /** A question with big tap buttons. Nothing is pre-selected unless it was already answered. */
-export function Choice({ name, label, value, options }: { name: string; label: string; value: YesNo | PassFail | string | null; options: [string, string][] }) {
+export function Choice({ name, label, value, options, twoColumns }: { name: string; label: string; value: YesNo | PassFail | string | null | undefined; options: [string, string][]; twoColumns?: boolean }) {
   return (
     <fieldset className="space-y-1">
       <legend className="font-semibold">{label}</legend>
-      <div className="flex gap-2">
+      <div className={twoColumns ? 'grid grid-cols-2 gap-2' : 'flex gap-2'}>
         {options.map(([v, text]) => (
           <label key={v} className="flex-1">
             <input type="radio" name={name} value={v} defaultChecked={value === v} className="peer sr-only" />
@@ -21,6 +21,7 @@ export function Choice({ name, label, value, options }: { name: string; label: s
 }
 export const YN: [string, string][] = [['yes', 'Yes'], ['no', 'No']];
 export const PFN: [string, string][] = [['pass', 'Pass'], ['fail', 'Fail'], ['na', 'N/A']];
+export const YNN: [string, string][] = [['yes', 'Yes'], ['no', 'No'], ['na', 'N/A']];
 
 export const Text = ({ name, label, value, ...rest }: { name: string; label: string; value?: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
   <label className="block"><span className="font-semibold">{label}</span><input name={name} defaultValue={value ?? ''} className={input} {...rest} /></label>

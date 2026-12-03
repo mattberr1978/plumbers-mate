@@ -29,6 +29,13 @@ export default async function DetailsPage({ params, searchParams }: { params: Pr
         <Text name="phone" label="Their mobile (to text the record)" value={doc.customerPhone ?? ''} inputMode="tel" />
         <Text name="email" label="Their email (optional)" value={doc.customerEmail ?? ''} type="email" />
         <Text name="propertyAddress" label="Property address" value={r.propertyAddress} />
+        {kind !== 'service' && (
+          <>
+            <Text name="siteName" label={kind === 'landlord' ? 'Occupier or tenant name (optional)' : 'Occupier name, if not the homeowner (optional)'} value={r.siteName ?? ''} autoComplete="off" />
+            <Text name="sitePhone" label={kind === 'landlord' ? 'Occupier or tenant contact number (optional)' : 'Occupier contact number (optional)'} value={r.sitePhone ?? ''} inputMode="tel" />
+            <Text name="ref" label="Your job ref (optional)" value={r.ref ?? ''} autoComplete="off" />
+          </>
+        )}
         <Text name="checkDate" label={kind === 'service' ? 'Date of the service' : 'Date of the check'} value={r.checkDate} type="date" />
         {kind !== 'landlord' && <Text name="nextDue" label={kind === 'service' ? 'Next service due (optional)' : 'Next check due (optional)'} value={r.nextDue ?? ''} type="date" />}
         <button className={`${bigBtn} bg-van text-white`}>Save</button>

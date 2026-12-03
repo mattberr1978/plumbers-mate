@@ -27,6 +27,13 @@ export interface Appliance {
   serviced: YesNo;
   safeToUse: YesNo;
   defects: string;
+  /** Added for the full-page record (R5). Optional so older drafts still open; blank = not answered. */
+  /** Was it a visual inspection only? */
+  visualOnly?: YesNo;
+  /** High-fire combustion readings (the fields above are the low-fire, or only, reading). */
+  coHigh?: string; co2High?: string; ratioHigh?: string;
+  /** What was done about the defects (if kept separate from the defects themselves). */
+  remedial?: string;
 }
 
 export interface Installation {
@@ -35,7 +42,14 @@ export interface Installation {
   bonding: YesNo;
   pipeworkVisualOk: YesNo;
   coAlarm: YesNo;
+  /** Smoke / fire alarm fitted and working (optional; not part of the five required checks). */
+  smokeAlarm?: YesNoNa;
 }
+
+export type YesNoNa = 'yes' | 'no' | 'na' | null;
+/** Who signed to say they received the record. */
+export type ReceivedPosition = 'tenant' | 'landlord' | 'agent' | 'homeowner';
+export const POSITION_LABEL: Record<ReceivedPosition, string> = { tenant: 'Tenant', landlord: 'Landlord', agent: 'Agent', homeowner: 'Homeowner' };
 
 /** landlord = CP12 (default for older records), homeowner = same checks without the landlord, service = one boiler's service. */
 export type RecordKind = 'landlord' | 'homeowner' | 'service';
@@ -67,6 +81,17 @@ export interface GasSafetyRecord {
   customerSignature: Signature | null;
   /** If this record corrects an earlier one: that record's number. */
   replaces?: string;
+  /** Added for the full-page record (R5) – all optional, so older drafts open with them blank. */
+  /** Gary's own job reference. */
+  ref?: string;
+  /** Who lives at the property (the occupier or tenant) and their contact number – separate from the landlord. */
+  siteName?: string;
+  sitePhone?: string;
+  /** Free-text notes printed under the final checks. */
+  notes?: string;
+  /** Who received the record (the optional customer signature is theirs). */
+  receivedByName?: string;
+  receivedByPosition?: ReceivedPosition | null;
 }
 
 export const blankAppliance = (): Appliance => ({
@@ -216,4 +241,22 @@ function serviceSections(r: GasSafetyRecord): { heading: string; rows: [string, 
 export function gsrFromContent(content: Record<string, unknown>): GasSafetyRecord | null {
   const r = content.record as GasSafetyRecord | undefined;
   return r && Array.isArray(r.appliances) ? r : null;
+}
+
+/** "4 Elm Road, Lee, SE12 9XX" → address "4 Elm Road, Lee" and postcode "SE12 9XX" (postcode blank if there isn't one at the end). */
+export function splitPostcode(full: string): { address: string; postcode: string } {
+  const m = full.trim().match(/^(.*?)[,\s]*\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})$/i);
+  if (!m) return { address: full.trim(), postcode: '' };
+  return { address: m[1].trim(), postcode: `${m[2]} ${m[3]}`.toUpperCase() };
+}
+
+/** A warning notice raised from this record, as much as we need to match it to an appliance. */
+export interface LinkedNotice { number: string; location: string; appliance: string }
+
+/** The warning notice issued for this appliance (matched on where it is and what it is), if any. */
+export function noticeFor(a: Appliance, notices: LinkedNotice[]): string | null {
+  const what = [a.type, a.make, a.model].filter(Boolean).join(' ').trim().toLowerCase();
+  const n = notices.find((x) => x.location.trim().toLowerCase() === a.location.trim().toLowerCase() && x.appliance.trim().toLowerCase() === what)
+    ?? notices.find((x) => x.location.trim().toLowerCase() === a.location.trim().toLowerCase());
+  return n?.number ?? null;
 }
