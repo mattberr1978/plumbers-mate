@@ -20,6 +20,7 @@ const eslintConfig = [
       "next-env.d.ts",
       ".next-*/**",
       ".demo-template/**",
+      ".live-template/**",
       ".data/**",
       ".data-e2e/**",
       "test-results/**",

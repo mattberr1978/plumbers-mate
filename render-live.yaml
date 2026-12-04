@@ -1,0 +1,39 @@
+# Render Blueprint for the LIVE copy – real engineers, real phones. Kept out of render.yaml on purpose,
+# so merging this never creates a paid service by itself. Matt creates it once:
+#   Dashboard → New → Blueprint → this repo → Blueprint path: render-live.yaml
+# Full steps (and what to type for each "sync: false" value) are in docs/runbook.md.
+# The demo (render.yaml, plumbers-mate) carries on exactly as before.
+services:
+  - type: web
+    name: plumbers-mate-live
+    runtime: node
+    plan: starter            # needed for a persistent disk
+    region: frankfurt        # closest Render region to the UK
+    # Builds an EMPTY database (no demo engineer, no sample enquiries) for the very first boot.
+    buildCommand: npm ci --include=dev && npm run build && npm run build:live-data
+    # Never resets the disk: only copies the empty database on if there is no database yet.
+    startCommand: sh scripts/start-live.sh
+    healthCheckPath: /api/health
+    disk:
+      name: live-data        # its own disk – never shared with the demo
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: PROVIDERS
+        value: twilio        # not "fake": no demo log-in buttons, no phone simulator, log in by texted code
+      - key: DATA_DIR
+        value: /var/data
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false          # a NEW password, different from the demo's
+      - key: APP_URL
+        sync: false          # e.g. https://plumbers-mate-live.onrender.com
+      - key: TWILIO_AUTH_TOKEN
+        sync: false          # from the Twilio console (T1); the app refuses to start without it
