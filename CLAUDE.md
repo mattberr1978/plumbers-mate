@@ -41,6 +41,14 @@ The builder, reviewer and planner run as GitHub workflows (`.github/workflows/cl
 - Gary's answers and ideas come from the app's "Questions & ideas" page (`data/gary-questions.json` holds the questions). The planner folds them into the backlog weekly; `docs/feedback-log.md` records what's been processed. If you build on an "Assumed" default, add a matching question there.
 - If an issue is unclear or needs a product/money/security decision, don't guess: comment on the issue, add the `needs-decision` label and stop.
 
+## Finding your way round the code (save tokens)
+Most of a run's tokens go on reading. Find first, then read only what you'll change:
+- Locate with `Grep`/`Glob` (`grep -rn "functionName" src`, `grep -rln "AppTabs" src/app`) rather than opening files to look.
+- Use the Map below and `docs/` to pick the right folder before searching.
+- `Read` only the files you'll edit or the exact function you depend on, with `offset`/`limit` for big files.
+- Never dump whole folders, `git log -p`, full test output or long logs: use `tail -40`, `grep FAIL`, and test name filters (`npx vitest run tests/server/invoices.test.ts -t "overdue"`).
+- If `mcp__graphify__*` tools are available (Matt's Cowork sessions), use them first for where-is / who-calls / what-breaks questions; they answer from a code graph of `main`.
+
 ## Map
 - `src/domain` – pure rules (hours, jobs, postcodes, phone numbers). Times are Europe/London.
 - `src/server` – enquiries, voice/SMS webhooks (Twilio-shaped), reading, settings, inbox.
