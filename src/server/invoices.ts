@@ -2,7 +2,8 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import type { Providers } from '@/providers';
 import { withTenant } from '@/db/client';
-import { customers, documents, engineers, properties, type Document, type Engineer } from '@/db/schema';
+import { customers, documents, engineers, properties, type Document, type Engineer, type Property } from '@/db/schema';
+import { billingAddress, propertyAddress } from './customers';
 import { DEFAULT_BUSINESS } from '@/domain/business';
 import { AUTO_REMINDER_DAYS, DEFAULT_INVOICE_PREFIX, DEFAULT_QUICK_ITEMS, cleanInvoicePrefix, jobAddressToShow, dueDate, formatMoney, invoiceTotals, isOverdue, longDate, type InvoiceContent, type InvoiceLine, type QuickItem } from '@/domain/invoices';
 import type { Clock } from '@/domain/time';
@@ -102,15 +103,15 @@ export async function createInvoice(db: Db, eng: Engineer, input: NewInvoice, cl
   const lines = cleanLines(input.lines);
   const [c] = await withTenant(db, eng.id, (tx) => tx.select().from(customers).where(eq(customers.id, input.customerId))).catch(() => []);
   if (!c) throw new InvoiceError('Pick a customer');
-  let property: { id: string; address: string; postcode: string | null } | undefined;
+  let property: Property | undefined;
   if (input.propertyId) {
     [property] = await withTenant(db, eng.id, (tx) => tx.select().from(properties).where(and(eq(properties.id, input.propertyId!), eq(properties.customerId, c.id))));
     if (!property) throw new InvoiceError('That property isn’t this customer’s');
   }
   const biz = (await getBusinessDetails(db, eng.id)) ?? DEFAULT_BUSINESS;
-  const billToAddress = [c.billingAddress, c.billingPostcode].filter(Boolean).join(', ');
+  const billToAddress = billingAddress(c);
   const typed = input.jobAddress?.trim().slice(0, 300);
-  const jobAddress = jobAddressToShow(billToAddress, property ? [property.address, property.postcode].filter(Boolean).join(', ') : typed);
+  const jobAddress = jobAddressToShow(billToAddress, property ? propertyAddress(property) : typed);
   return createDocument(db, eng, {
     type: 'invoice',
     customerName: c.name, customerPhone: c.phone, customerEmail: c.email,

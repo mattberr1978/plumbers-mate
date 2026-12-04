@@ -9,9 +9,10 @@ module.exports = async ({ BASE, g, check }) => {
   const auto = await g.getByLabel(/Send one reminder by text/).isChecked();
   check('IC1', 'Chase: reminder wording and automatic reminder are saved', kept && auto);
 
-  await g.goto(`${BASE}/inbox/customers/new`);
-  await g.getByLabel('Name').fill('Cleo Chase');
-  await g.getByLabel('Phone').fill('07700 900932');
+  await g.goto(`${BASE}/inbox/customers/new?kind=homeowner`);
+  await g.getByLabel('First name').fill('Cleo');
+  await g.getByLabel('Surname (optional)').fill('Chase');
+  await g.getByLabel('Mobile', { exact: true }).fill('07700 900932');
   await g.getByRole('button', { name: 'Save customer' }).click();
   await g.getByRole('link', { name: 'New invoice' }).click();
   await g.getByTestId('invoice-lines').getByLabel('How many').nth(1).fill('1');

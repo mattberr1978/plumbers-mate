@@ -9,9 +9,10 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByRole('button', { name: 'Save' }).click();
   await g.getByText('Saved ✓').waitFor({ timeout: 10000 });
 
-  await g.goto(`${BASE}/inbox/customers/new`);
-  await g.getByLabel('Name').fill('Ivy Invoice');
-  await g.getByLabel('Phone').fill('07700 900931');
+  await g.goto(`${BASE}/inbox/customers/new?kind=homeowner`);
+  await g.getByLabel('First name').fill('Ivy');
+  await g.getByLabel('Surname (optional)').fill('Invoice');
+  await g.getByLabel('Mobile', { exact: true }).fill('07700 900931');
   await g.getByRole('button', { name: 'Save customer' }).click();
   await g.getByRole('link', { name: 'New invoice' }).click();
   const lines = g.getByTestId('invoice-lines');

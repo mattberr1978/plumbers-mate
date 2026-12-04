@@ -14,10 +14,11 @@ module.exports = async ({ BASE, g, check }) => {
   check('IL2', 'Invoice layout: Gary sets his own number prefix', /^GG-\d{4}$/.test(next), next);
 
   await g.goto(`${BASE}/inbox/customers/new`);
-  await g.getByLabel('Name').fill('Acme Lettings (demo)');
-  await g.getByLabel('Phone').fill('07700 900941');
+  await g.getByRole('link', { name: /^Landlord/ }).click();
+  await g.getByLabel('First name').fill('Acme Lettings (demo)');
+  await g.getByLabel('Mobile', { exact: true }).fill('07700 900941');
   await g.getByRole('button', { name: 'Save customer' }).click();
-  await g.getByRole('link', { name: 'New invoice' }).click();
+  await g.getByRole('link', { name: 'New invoice' }).first().click();
   const box = g.getByTestId('job-address');
   const ticked = await box.getByLabel('Job address is the same as the customer’s address').isChecked();
   const hiddenWhenSame = !(await box.getByLabel('Job address', { exact: true }).isVisible());

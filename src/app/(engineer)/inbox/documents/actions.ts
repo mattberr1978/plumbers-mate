@@ -7,6 +7,7 @@ import { systemClock } from '@/domain/time';
 import { getProviders } from '@/providers';
 import { createSampleDocument, revokeLink, sendDocument, voidDocument } from '@/server/documents';
 import { requireEngineer } from '@/server/session';
+import { sendTenantCopy } from '@/server/certificates';
 
 export async function sampleAction() {
   const eng = await requireEngineer();
@@ -14,12 +15,19 @@ export async function sampleAction() {
   redirect(`/inbox/documents/${d.id}`);
 }
 
-export async function sendAction(id: string, via: 'sms' | 'email') {
+export async function sendAction(id: string, via: 'sms' | 'email', form?: FormData) {
   const eng = await requireEngineer();
   const db = await getDb();
-  const res = await sendDocument(db, getProviders(db), eng, id, via, systemClock);
+  const p = getProviders(db);
+  const res = await sendDocument(db, p, eng, id, via, systemClock);
+  let q = res.ok ? `sent=${via}` : `error=${encodeURIComponent(res.error ?? 'It didn’t send')}`;
+  // "Text the tenant a copy too" (landlord records): only once the record itself has gone.
+  if (res.ok && form?.get('tenant') === 'yes') {
+    const t = await sendTenantCopy(db, p, eng, id);
+    q += t.ok ? '&tenant=1' : `&error=${encodeURIComponent(t.error ?? 'The tenant’s copy didn’t send')}`;
+  }
   revalidatePath(`/inbox/documents/${id}`);
-  redirect(`/inbox/documents/${id}?${res.ok ? `sent=${via}` : `error=${encodeURIComponent(res.error ?? 'It didn’t send')}`}`);
+  redirect(`/inbox/documents/${id}?${q}`);
 }
 
 export async function revokeAction(id: string) {

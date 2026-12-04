@@ -22,21 +22,27 @@ module.exports = async ({ BASE, g, check }) => {
   };
 
   // Homeowner record: no landlord section, next check optional.
-  await g.goto(`${BASE}/inbox/certificates`);
-  await g.getByRole('button', { name: 'Start a homeowner record' }).click();
+  // A new homeowner: their address is the property, so there's no separate property step.
+  await g.goto(`${BASE}/inbox/certificates/new`);
+  await g.getByRole('link', { name: 'New customer' }).click();
+  await g.getByRole('link', { name: /^Homeowner/ }).click();
+  await g.getByLabel('First name').fill('Hana');
+  await g.getByLabel('Surname (optional)').fill('Homeowner');
+  await g.getByLabel('Mobile', { exact: true }).fill('07700 900322');
+  await g.locator('[name=bill_line1]').fill('2 Oak Road');
+  await g.locator('[name=bill_postcode]').fill('SE12 9YY');
+  await g.getByRole('button', { name: 'Save customer' }).click();
+  await g.getByRole('button', { name: 'Homeowner gas safety record' }).click();
   await g.getByRole('link', { name: /1 · Customer/ }).click();
-  const noLandlord = (await g.getByLabel('Landlord or agent address').count()) === 0;
-  await g.getByLabel('Homeowner name').fill('Hana Homeowner');
-  await g.getByLabel('Their mobile').fill('07700 900322');
-  await g.getByLabel('Property address').fill('2 Oak Road, SE12 9YY');
+  const noLandlord = (await g.getByText('Landlord or agent address').count()) === 0 && (await g.getByLabel('Homeowner name').inputValue()) === 'Hana Homeowner';
   await g.getByRole('button', { name: 'Save' }).click();
   await g.getByRole('link', { name: 'Add an appliance' }).click();
   const noLandlordQ = (await g.getByRole('group', { name: 'Is it the landlord’s appliance?' }).count()) === 0;
   await g.getByLabel('Where is it?').fill('Kitchen');
-  await g.getByLabel('Type (e.g. Boiler').fill('Boiler');
-  await g.getByLabel('Make').fill('Demo Boilers');
-  await g.getByLabel('Model').fill('Z2');
-  await g.getByLabel('Flue type').fill('Room sealed');
+  await g.getByLabel('Type', { exact: true }).fill('Boiler');
+  await g.getByLabel('Make', { exact: true }).fill('Demo Boilers');
+  await g.getByLabel('Model', { exact: true }).fill('Z2');
+  await g.getByLabel('Flue type', { exact: true }).fill('Room sealed');
   await g.getByLabel('Pressure (mbar)').fill('20');
   await answer([['Inspected?', 'Yes'], ['Safety device operating correctly?', 'Yes'], ['Ventilation satisfactory?', 'Yes'], ['Flue visual check', 'Pass'], ['Spillage / flue flow test', 'Pass'], ['Appliance serviced?', 'No'], ['Safe to use?', 'Yes']]);
   await g.getByRole('button', { name: 'Save appliance' }).click();
@@ -50,19 +56,22 @@ module.exports = async ({ BASE, g, check }) => {
   check('HS2', 'Homeowner record: sent, PDF opens from the private link', await sendAndOpen());
 
   // Boiler service record: one boiler, service checklist.
-  await g.goto(`${BASE}/inbox/certificates`);
-  await g.getByRole('button', { name: 'Start a boiler service record' }).click();
-  await g.getByRole('link', { name: /1 · Customer/ }).click();
-  await g.getByLabel('Customer name').fill('Sam Customer');
-  await g.getByLabel('Their mobile').fill('07700 900323');
-  await g.getByLabel('Property address').fill('9 Oak Road, SE12 9ZZ');
-  await g.getByRole('button', { name: 'Save' }).click();
+  await g.goto(`${BASE}/inbox/certificates/new`);
+  await g.getByRole('link', { name: 'New customer' }).click();
+  await g.getByRole('link', { name: /^Homeowner/ }).click();
+  await g.getByLabel('First name').fill('Sam');
+  await g.getByLabel('Surname (optional)').fill('Customer');
+  await g.getByLabel('Mobile', { exact: true }).fill('07700 900323');
+  await g.locator('[name=bill_line1]').fill('9 Oak Road');
+  await g.locator('[name=bill_postcode]').fill('SE12 9ZZ');
+  await g.getByRole('button', { name: 'Save customer' }).click();
+  await g.getByRole('button', { name: 'Boiler service record' }).click();
   const noInstall = (await g.getByRole('link', { name: /Installation/ }).count()) === 0;
   await g.getByRole('link', { name: 'Add the boiler' }).click();
   await g.getByLabel('Where is it?').fill('Kitchen');
-  await g.getByLabel('Type (e.g. Boiler').fill('Boiler');
-  await g.getByLabel('Make').fill('Demo Boilers');
-  await g.getByLabel('Model').fill('Z3');
+  await g.getByLabel('Type', { exact: true }).fill('Boiler');
+  await g.getByLabel('Make', { exact: true }).fill('Demo Boilers');
+  await g.getByLabel('Model', { exact: true }).fill('Z3');
   await answer([['Boiler cleaned?', 'Yes'], ['Seals checked?', 'Yes'], ['Burner checked?', 'Yes'], ['Heat exchanger checked?', 'Yes'], ['Condensate pipe and trap clear?', 'Yes'], ['Safe to use?', 'Yes']]);
   await g.getByRole('button', { name: 'Save the boiler' }).click();
   const needsReading = await wait(g.getByTestId('problems').getByText(/combustion reading/));

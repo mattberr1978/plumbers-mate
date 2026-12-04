@@ -3,8 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { blankAppliance, blankInstallation, blankService, type Appliance, type RecordKind, type PassFail, type Signature, type YesNo } from '@/domain/gsr';
+import { blankAppliance, blankInstallation, blankService, copyAppliance, skipUninspected, type Appliance, type RecordKind, type PassFail, type Signature, type YesNo } from '@/domain/gsr';
 import { normalisePhone } from '@/domain/phone';
+import { addressParts, formatAddress } from '@/domain/customer';
+import { tidyPostcode } from '@/server/customers';
 import { systemClock } from '@/domain/time';
 import { CertificateError, correctRecord, startRecord, updateRecord } from '@/server/certificates';
 import { requireEngineer } from '@/server/session';
@@ -12,6 +14,8 @@ import { requireEngineer } from '@/server/session';
 const str = (f: FormData, k: string) => (typeof f.get(k) === 'string' ? (f.get(k) as string).trim() : '');
 const yn = (f: FormData, k: string): YesNo => { const v = f.get(k); return v === 'yes' || v === 'no' ? v : null; };
 const pf = (f: FormData, k: string): PassFail => { const v = f.get(k); return v === 'pass' || v === 'fail' || v === 'na' ? v : null; };
+/** Address boxes from the form, postcode tidied ("se129xx" → "SE12 9XX"). */
+const boxes = (f: FormData, prefix: string) => { const a = addressParts(f, prefix); return { ...a, postcode: tidyPostcode(a.postcode) ?? '' }; };
 const base = (id: string) => `/inbox/certificates/${id}`;
 const fail = (path: string, e: unknown): never => {
   if (e instanceof CertificateError) redirect(`${path}?error=${encodeURIComponent(e.message)}`);
@@ -30,9 +34,17 @@ export async function detailsAction(id: string, form: FormData) {
   const phone = rawPhone ? normalisePhone(rawPhone) ?? rawPhone.replace(/[\s\-().]/g, '') : '';
   try {
     await updateRecord(await getDb(), eng, id, (r) => {
-      r.landlordName = str(form, 'landlordName'); r.landlordAddress = str(form, 'landlordAddress');
-      r.propertyAddress = str(form, 'propertyAddress'); r.checkDate = str(form, 'checkDate');
+      r.landlordName = str(form, 'landlordName');
+      if (form.has('ll_line1')) { r.landlordAddressParts = boxes(form, 'll_'); r.landlordAddress = formatAddress(r.landlordAddressParts); }
+      if (form.has('pr_line1')) { r.propertyAddressParts = boxes(form, 'pr_'); r.propertyAddress = formatAddress(r.propertyAddressParts); }
+      r.checkDate = str(form, 'checkDate');
       if (r.kind && r.kind !== 'landlord') r.nextDue = str(form, 'nextDue') || undefined;
+      if (!r.kind || r.kind === 'landlord') {
+        r.ownerName = str(form, 'ownerName') || undefined;
+        r.tenantName = str(form, 'tenantName') || undefined;
+        const t = str(form, 'tenantPhone');
+        r.tenantPhone = t ? normalisePhone(t) ?? t.replace(/[\s\-().]/g, '') : undefined;
+      }
     }, { customerPhone: phone || null, customerEmail: str(form, 'email') || null });
   } catch (e) { fail(`${base(id)}/details`, e); }
   redirect(base(id));
@@ -49,14 +61,14 @@ const parseSignature = (raw: string): Signature | null => {
 
 export async function applianceAction(id: string, n: string, form: FormData) {
   const eng = await requireEngineer();
-  const a: Appliance = {
+  const a: Appliance = skipUninspected({
     ...blankAppliance(),
     location: str(form, 'location'), type: str(form, 'type'), make: str(form, 'make'), model: str(form, 'model'), flueType: str(form, 'flueType'),
     pressureMbar: str(form, 'pressureMbar'), heatInputKw: str(form, 'heatInputKw'), co: str(form, 'co'), co2: str(form, 'co2'), ratio: str(form, 'ratio'),
     landlordsAppliance: yn(form, 'landlordsAppliance'), inspected: yn(form, 'inspected'), safetyDeviceCorrect: yn(form, 'safetyDeviceCorrect'),
     ventilationSatisfactory: yn(form, 'ventilationSatisfactory'), flueVisual: pf(form, 'flueVisual'), flueFlow: pf(form, 'flueFlow'),
     serviced: yn(form, 'serviced'), safeToUse: yn(form, 'safeToUse'), defects: str(form, 'defects'),
-  };
+  });
   try {
     await updateRecord(await getDb(), eng, id, (r) => { const i = Number(n); if (Number.isInteger(i) && r.appliances[i]) r.appliances[i] = a; else r.appliances.push(a);
       if (r.kind === 'service') r.service = { ...blankService(), cleaned: yn(form, 'cleaned'), seals: yn(form, 'seals'), burner: yn(form, 'burner'), heatExchanger: yn(form, 'heatExchanger'), condensate: yn(form, 'condensate') };
@@ -69,6 +81,16 @@ export async function removeApplianceAction(id: string, n: number) {
   const eng = await requireEngineer();
   try { await updateRecord(await getDb(), eng, id, (r) => { r.appliances.splice(n, 1); }); } catch (e) { fail(base(id), e); }
   redirect(base(id));
+}
+
+/** "Copy appliance": add another one like it and open it to fill in where it is and the checks. */
+export async function copyApplianceAction(id: string, n: number) {
+  const eng = await requireEngineer();
+  let at = -1;
+  try {
+    await updateRecord(await getDb(), eng, id, (r) => { const a = r.appliances[n]; if (a) { r.appliances.push(copyAppliance(a)); at = r.appliances.length - 1; } });
+  } catch (e) { fail(base(id), e); }
+  redirect(at >= 0 ? `${base(id)}/appliance/${at}` : base(id));
 }
 
 export async function installationAction(id: string, form: FormData) {

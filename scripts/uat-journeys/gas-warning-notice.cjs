@@ -13,20 +13,23 @@ module.exports = async ({ BASE, g, check }) => {
   await wait(g.getByText('Saved ✓'));
 
   // 1. From an unsafe appliance on a record.
-  await g.goto(`${BASE}/inbox/certificates`);
-  await g.getByRole('button', { name: 'Start a new record' }).click();
-  await g.getByRole('link', { name: /1 · Landlord/ }).click();
-  await g.getByLabel('Landlord or agent name').fill('Wendy Warning');
-  await g.getByLabel('Landlord or agent address').fill('2 High Street, London SE12 0AA');
-  await g.getByLabel('Their mobile').fill('07700 900322');
-  await g.getByLabel('Property address').fill('8 Elm Road, SE12 9XX');
-  await g.getByRole('button', { name: 'Save' }).click();
+  await g.goto(`${BASE}/inbox/certificates/new`);
+  await g.getByRole('link', { name: 'New landlord' }).click();
+  await g.getByLabel('First name').fill('Wendy');
+  await g.getByLabel('Surname (optional)').fill('Warning');
+  await g.getByLabel('Mobile', { exact: true }).fill('07700 900322');
+  await g.locator('[name=bill_line1]').fill('2 High Street');
+  await g.locator('[name=bill_postcode]').fill('SE12 0AA');
+  await g.locator('[name=prop_line1]').fill('8 Elm Road');
+  await g.locator('[name=prop_postcode]').fill('SE12 9XX');
+  await g.getByRole('button', { name: 'Save customer' }).click();
+  await g.getByRole('button', { name: 'Landlord gas safety record' }).click();
   await g.getByRole('link', { name: 'Add an appliance' }).click();
   await g.getByLabel('Where is it?').fill('Hall');
-  await g.getByLabel('Type (e.g. Boiler').fill('Boiler');
-  await g.getByLabel('Make').fill('Demo Boilers');
-  await g.getByLabel('Model').fill('Z9');
-  await g.getByLabel('Flue type').fill('Open flue');
+  await g.getByLabel('Type', { exact: true }).fill('Boiler');
+  await g.getByLabel('Make', { exact: true }).fill('Demo Boilers');
+  await g.getByLabel('Model', { exact: true }).fill('Z9');
+  await g.getByLabel('Flue type', { exact: true }).fill('Open flue');
   await g.getByLabel('Pressure (mbar)').fill('20');
   for (const [q, a] of [['Is it the landlord’s appliance?', 'Yes'], ['Inspected?', 'Yes'], ['Safety device operating correctly?', 'No'], ['Ventilation satisfactory?', 'Yes'], ['Flue visual check', 'Fail'], ['Spillage / flue flow test', 'Fail'], ['Appliance serviced?', 'No'], ['Safe to use?', 'No']]) {
     await g.getByRole('group', { name: q }).getByText(a, { exact: true }).click();

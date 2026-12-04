@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applianceProblems, dueDate, blankService, serviceProblems, blankAppliance, blankRecord, copyForNextYear, nextDue, recordProblems, recordSections, type Appliance, type GasSafetyRecord } from '@/domain/gsr';
+import { APPLIANCE_MAKES, APPLIANCE_TYPES, FLUE_TYPES, applianceProblems, copyAppliance, dueDate, blankService, serviceProblems, blankAppliance, blankRecord, copyForNextYear, nextDue, recordProblems, recordSections, skipUninspected, type Appliance, type GasSafetyRecord } from '@/domain/gsr';
 
 const done = (): Appliance => ({ ...blankAppliance(), location: 'Kitchen', type: 'Boiler', make: 'Demo', model: 'X1', flueType: 'Room sealed', pressureMbar: '20', landlordsAppliance: 'yes', inspected: 'yes', safetyDeviceCorrect: 'yes', ventilationSatisfactory: 'yes', flueVisual: 'pass', flueFlow: 'pass', serviced: 'no', safeToUse: 'yes' });
 const full = (): GasSafetyRecord => ({
@@ -76,5 +76,39 @@ describe('boiler service record', () => {
   it('copying keeps the boiler, never the results', () => {
     const c = copyForNextYear(svc(), '2027-12-01'); expect(c.kind).toBe('service');
     expect(c.appliances[0]).toMatchObject({ make: 'Demo', co: '', safeToUse: null }); expect(c.service).toEqual(blankService());
+  });
+});
+
+describe('appliance form helpers (C8)', () => {
+  it('if it wasn’t inspected, the remaining checks are skipped', () => {
+    const a: Appliance = { ...blankAppliance(), location: 'Lounge', type: 'Fire', landlordsAppliance: 'no', inspected: 'no' };
+    expect(applianceProblems(a)).toEqual([]);
+    expect(applianceProblems({ ...a, location: '' })).toEqual(['where it is']);
+    const r = { ...full(), appliances: [done(), a] };
+    expect(recordProblems(r)).toEqual([]);
+    const printed = JSON.stringify(recordSections(r)[3]);
+    expect(printed).toContain('Not inspected');
+    expect(printed).not.toContain('Flue flow');
+  });
+  it('skipping clears any check answers that were given before', () => {
+    const a = skipUninspected({ ...done(), inspected: 'no' });
+    expect([a.safeToUse, a.flueVisual, a.serviced, a.pressureMbar]).toEqual([null, null, null, '']);
+    expect(a).toMatchObject({ location: 'Kitchen', type: 'Boiler', make: 'Demo', model: 'X1' });
+    expect(skipUninspected(done())).toEqual(done());
+  });
+  it('copying an appliance keeps what it is, never where or any result', () => {
+    const c = copyAppliance(done());
+    expect(c).toEqual({ ...blankAppliance(), type: 'Boiler', make: 'Demo', model: 'X1', flueType: 'Room sealed' });
+  });
+  it('has tap-to-pick lists for makes, types and flues', () => {
+    expect(APPLIANCE_MAKES).toContain('Worcester Bosch');
+    expect(APPLIANCE_TYPES).toEqual(['Combi boiler', 'System boiler', 'Regular boiler', 'Hob', 'Cooker', 'Fire', 'Water heater']);
+    expect(FLUE_TYPES).toEqual(['Room sealed fan flue', 'Open flue', 'Flueless', 'Balanced flue']);
+  });
+  it('prints the tenant’s name and the landlord an agent acts for, when given', () => {
+    const printed = JSON.stringify(recordSections({ ...full(), tenantName: 'Tom Tenant', tenantPhone: '+447700900322', ownerName: 'Lena Landlord' })[0]);
+    expect(printed).toContain('Tom Tenant');
+    expect(printed).toContain('Lena Landlord');
+    expect(printed).not.toContain('+447700900322');
   });
 });

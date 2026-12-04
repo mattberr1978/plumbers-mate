@@ -315,5 +315,20 @@
       "Breakdowns and new boilers only",
       "New boilers only"
     ]
+  },
+  {
+    "id": "not-inspected",
+    "relatesTo": [
+      "C8",
+      "certificates"
+    ],
+    "question": "When you can't inspect an appliance (no access, tenant's own fire…), what do you put on the record?",
+    "why": "Right now 'Inspected = No' only asks where it is and what it is, with an optional note – everything else is skipped.",
+    "type": "choice",
+    "options": [
+      "Where and what it is is enough",
+      "Make and model too",
+      "Always the reason why"
+    ]
   }
 ]
