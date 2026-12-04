@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { getCustomer, listProperties, pickList, propertyAddress } from '@/server/customers';
+import { billingAddress, getCustomer, listProperties, pickList, propertyAddress } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
 import { quickItems } from '@/server/invoices';
 import { requireEngineer } from '@/server/session';
@@ -46,18 +46,35 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     );
   }
   const [props, quick] = await Promise.all([listProperties(db, eng.id, c.id), quickItems(eng)]);
+  const billTo = billingAddress(c);
+  // Came from a certificate for one of the customer's properties: start with that property as the job address.
+  const fromProperty = props.find((p) => p.id === property);
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title="New invoice" sub={c.name} back={{ href: `/inbox/invoices/new${lineText ? `?line=${encodeURIComponent(lineText)}` : ''}`, label: 'Who’s it for?' }} />
       <form action={createInvoiceAction.bind(null, c.id)} className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
-        {props.length > 0 && (
-          <label className="block"><span className="font-semibold">Job address</span>
-            <select name="propertyId" defaultValue={props.some((p) => p.id === property) ? property : props[0].id} className="mt-1 min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base">
-              {props.map((p) => <option key={p.id} value={p.id}>{propertyAddress(p)}</option>)}
-            </select>
+        <div className="group space-y-3 rounded-[12px] bg-white p-4" data-testid="job-address">
+          <input type="hidden" name="addressChoice" value="1" />
+          <p className="text-sm text-dim">Bill to: <b className="text-ink">{c.name}</b>{billTo ? `, ${billTo}` : ''}</p>
+          <label className="flex min-h-12 items-center gap-3 font-semibold">
+            <input id="sameAddress" type="checkbox" name="sameAddress" defaultChecked={!fromProperty} className="size-6 accent-van" />
+            Job address is the same as the customer’s address
           </label>
-        )}
+          <div className="space-y-3 group-has-[#sameAddress:checked]:hidden">
+            {props.length > 0 && (
+              <label className="block"><span className="font-semibold">Job address</span>
+                <select name="propertyId" defaultValue={fromProperty ? fromProperty.id : props[0].id} className="mt-1 min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base">
+                  {props.map((p) => <option key={p.id} value={p.id}>{propertyAddress(p)}</option>)}
+                  <option value="other">Somewhere else – type it below</option>
+                </select>
+              </label>
+            )}
+            <label className="block"><span className="font-semibold">{props.length > 0 ? 'Or type it here' : 'Job address'}</span>
+              <textarea name="jobAddress" rows={2} placeholder="e.g. Flat 2, 9 Elm Road, SE12 9XX" className="mt-1 w-full rounded-[12px] border-2 border-steel bg-white px-3 py-2 text-base" />
+            </label>
+          </div>
+        </div>
         {lineText && <p className="rounded-[12px] bg-white p-3 font-semibold">“{lineText}” is filled in below – type the price.</p>}
         <p className="text-dim">Type how many of each. Leave the rest blank.</p>
         <LineRows quick={quick} lines={lineText ? [{ description: lineText, quantity: 1, unitPence: 0 }] : undefined} blanks={3} />

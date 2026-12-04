@@ -33,7 +33,14 @@ export async function createInvoiceAction(customerId: string, form: FormData) {
   const back = `/inbox/invoices/new?customer=${customerId}`;
   let id: string;
   try {
-    id = (await createInvoice(await getDb(), eng, { customerId, propertyId: text(form, 'propertyId') || null, lines: readLines(form) }, systemClock)).id;
+    // “Job address is the same as the customer's address” is on unless Gary unticks it.
+    const elsewhere = form.has('addressChoice') && form.get('sameAddress') !== 'on';
+    // A typed address wins over the property picked in the list.
+    const jobAddress = elsewhere ? text(form, 'jobAddress') : '';
+    const picked = text(form, 'propertyId');
+    const propertyId = elsewhere && !jobAddress && picked && picked !== 'other' ? picked : null;
+    if (elsewhere && !propertyId && !jobAddress) throw new InvoiceError('Type the job address, or tick “same as the customer’s address”');
+    id = (await createInvoice(await getDb(), eng, { customerId, propertyId, jobAddress: jobAddress || null, lines: readLines(form) }, systemClock)).id;
   } catch (e) {
     if (e instanceof InvoiceError || e instanceof CustomerError) return fail(back, e.message);
     throw e;
@@ -80,6 +87,7 @@ export async function saveInvoiceSettingsAction(form: FormData) {
   const eng = await requireEngineer();
   try {
     const start = text(form, 'startNumber');
+    const prefix = form.has('prefix') ? text(form, 'prefix') : undefined;
     const quickItems = [];
     for (let i = 0; i < 12; i++) {
       const description = text(form, `d${i}`);
@@ -89,7 +97,7 @@ export async function saveInvoiceSettingsAction(form: FormData) {
       if (pricePence === null) throw new InvoiceError(`“${description}” has a price that doesn’t look right`);
       quickItems.push({ description, pricePence });
     }
-    await saveInvoiceSettings(await getDb(), eng.id, { startNumber: start ? Number(start) : undefined, quickItems, autoReminder: form.get('autoReminder') === 'on', reminderText: text(form, 'reminderText') });
+    await saveInvoiceSettings(await getDb(), eng.id, { startNumber: start ? Number(start) : undefined, prefix, quickItems, autoReminder: form.get('autoReminder') === 'on', reminderText: text(form, 'reminderText') });
   } catch (e) { if (e instanceof InvoiceError) return fail('/inbox/invoices/settings', e.message); throw e; }
   redirect('/inbox/invoices/settings?saved=1');
 }

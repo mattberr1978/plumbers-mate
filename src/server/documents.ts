@@ -9,6 +9,9 @@ import { DOCUMENT_TYPES, KEEP_YEARS, documentNumber, highestNumber, type Documen
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { renderDocumentPdf, type PdfDocument } from '@/lib/pdf/template';
+import { renderInvoicePdf } from '@/lib/pdf/invoice';
+import type { BusinessDetails } from '@/domain/business';
+import type { InvoiceContent } from '@/domain/invoices';
 import { KIND_LABEL, kindOf, gsrFromContent, recordProblems, recordSections } from '@/domain/gsr';
 import { noticeFromContent, noticeProblems, noticeSections } from '@/domain/warning';
 import { isFeatureOn } from './features';
@@ -26,6 +29,8 @@ export interface NewDocument {
   content?: Record<string, unknown>;
   /** Never go below this number (e.g. to carry on from another system's invoice numbers). */
   minNumber?: number;
+  /** Use this prefix instead of the type's own (invoices, I3). Numbers carry on across every prefix of the type. */
+  prefix?: string;
 }
 
 function mustBeOn(eng: Engineer) {
@@ -42,11 +47,11 @@ export async function createDocument(db: Db, eng: Engineer, input: NewDocument, 
   const keepUntil = new Date(now);
   keepUntil.setFullYear(keepUntil.getFullYear() + KEEP_YEARS);
   return withTenant(db, eng.id, async (tx) => {
-    const used = await tx.select({ n: documents.number }).from(documents).where(and(eq(documents.type, input.type), like(documents.number, `${def.prefix}-%`)));
+    const used = await tx.select({ n: documents.number }).from(documents).where(input.prefix ? eq(documents.type, input.type) : and(eq(documents.type, input.type), like(documents.number, `${def.prefix}-%`)));
     const [row] = await tx.insert(documents).values({
       engineerId: eng.id,
       type: input.type,
-      number: documentNumber(def.prefix, Math.max(highestNumber(used.map((u) => u.n)) + 1, input.minNumber ?? 0)),
+      number: documentNumber(input.prefix ?? def.prefix, Math.max(highestNumber(used.map((u) => u.n)) + 1, input.minNumber ?? 0)),
       customerName: input.customerName.trim(),
       customerPhone: input.customerPhone ?? null,
       customerEmail: input.customerEmail?.trim() || null,
@@ -89,6 +94,20 @@ function toPdfDocument(d: Document): PdfDocument {
   return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: d.customerName, propertyAddress: d.propertyAddress, sections: c.sections, showBank: c.showBank };
 }
 
+/** Invoices get their own layout (I3); everything else uses the shared template. */
+function renderPdf(biz: BusinessDetails, d: Document): Promise<Uint8Array> {
+  const inv = d.type === 'invoice' ? (d.content as unknown as InvoiceContent) : null;
+  if (inv?.lines) {
+    return renderInvoicePdf(biz, {
+      number: d.number, issueDate: d.createdAt, dueDate: inv.dueDate, status: d.status, paidAt: inv.paidAt,
+      // Invoices made before I3 only saved one address: the customer's, or the property's.
+      billToName: inv.billToName ?? d.customerName, billToAddress: inv.billToName !== undefined ? (inv.billToAddress ?? null) : d.propertyAddress,
+      jobAddress: inv.jobAddress ?? null, lines: inv.lines, vat: inv.vat,
+    });
+  }
+  return renderDocumentPdf(biz, toPdfDocument(d));
+}
+
 /**
  * The PDF Gary sees. If he hasn't saved his business details yet it still opens, using what we already know
  * (business name, Gas Safe number, mobile) – the document page tells him to add the rest.
@@ -100,7 +119,7 @@ export async function documentPdf(db: Db, engId: string, d: Document): Promise<U
     if (!eng) return null;
     biz = { ...DEFAULT_BUSINESS, tradingName: eng.businessName, gasSafeNumber: eng.gasSafeNumber ?? '', engineerName: eng.branding.ownerFirstName ?? '', phone: eng.mobileNumber ?? '' };
   }
-  return renderDocumentPdf(biz, toPdfDocument(d));
+  return renderPdf(biz, d);
 }
 
 export interface SendResult { ok: boolean; error?: string }
@@ -167,7 +186,7 @@ export async function getPublicDocument(db: Db, token: string): Promise<PublicDo
   const [biz] = await db.select().from(businessDetails).where(eq(businessDetails.engineerId, d.engineerId));
   const [eng] = await db.select({ businessName: engineers.businessName }).from(engineers).where(eq(engineers.id, d.engineerId));
   if (!biz || !eng) return null;
-  return { pdf: await renderDocumentPdf({ ...DEFAULT_BUSINESS, ...biz.details }, toPdfDocument(d)), number: d.number, label: DOCUMENT_TYPES[d.type as DocumentType]?.label ?? 'Document', businessName: eng.businessName };
+  return { pdf: await renderPdf({ ...DEFAULT_BUSINESS, ...biz.details }, d), number: d.number, label: DOCUMENT_TYPES[d.type as DocumentType]?.label ?? 'Document', businessName: eng.businessName };
 }
 
 /** A harmless example so Gary (and Matt) can see the layout and try sending before real certificates exist. */
