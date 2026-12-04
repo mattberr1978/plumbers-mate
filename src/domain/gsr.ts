@@ -2,6 +2,8 @@
  * Landlord gas safety record (CP12): the form's shape, what must be answered before it can be finished,
  * and how it prints. Pure rules – no database. Nothing is ever pre-ticked "safe": every answer starts empty (null).
  */
+import type { AddressParts } from './customer';
+
 export type YesNo = 'yes' | 'no' | null;
 export type PassFail = 'pass' | 'fail' | 'na' | null;
 export type Stroke = [number, number][]; // points on a 0–1 grid
@@ -84,15 +86,37 @@ export interface GasSafetyRecord {
   /** Added for the full-page record (R5) – all optional, so older drafts open with them blank. */
   /** Gary's own job reference. */
   ref?: string;
-  /** Who lives at the property (the occupier or tenant) and their contact number – separate from the landlord. */
-  siteName?: string;
-  sitePhone?: string;
   /** Free-text notes printed under the final checks. */
   notes?: string;
   /** Who received the record (the optional customer signature is theirs). */
   receivedByName?: string;
   receivedByPosition?: ReceivedPosition | null;
+  /** Landlord records: who lives there (pre-filled from the property). Printed in the site box of the full-page record. */
+  tenantName?: string;
+  tenantPhone?: string;
+  /** When a letting agent is the customer: the landlord they act for (printed). */
+  ownerName?: string;
+  /** The address boxes behind landlordAddress / propertyAddress, so the form can show them again. */
+  landlordAddressParts?: AddressParts;
+  propertyAddressParts?: AddressParts;
 }
+
+/** Tap-to-pick lists on the appliance form. Free text is still allowed. */
+export const APPLIANCE_MAKES = ['Worcester Bosch', 'Vaillant', 'Ideal', 'Baxi', 'Viessmann', 'Glow-worm', 'Potterton', 'Alpha'];
+export const APPLIANCE_TYPES = ['Combi boiler', 'System boiler', 'Regular boiler', 'Hob', 'Cooker', 'Fire', 'Water heater'];
+export const FLUE_TYPES = ['Room sealed fan flue', 'Open flue', 'Flueless', 'Balanced flue'];
+
+const notInspected = (a: Appliance) => a.inspected === 'no';
+
+/** If an appliance wasn't inspected, the remaining checks don't apply: any answers given are cleared. */
+export function skipUninspected(a: Appliance): Appliance {
+  if (!notInspected(a)) return a;
+  const b = blankAppliance();
+  return { ...b, location: a.location, type: a.type, make: a.make, model: a.model, landlordsAppliance: a.landlordsAppliance, inspected: 'no', defects: a.defects };
+}
+
+/** "Copy appliance": another one like it (e.g. a second fire) – what it is, never where it is or any result. */
+export const copyAppliance = (a: Appliance): Appliance => ({ ...blankAppliance(), type: a.type, make: a.make, model: a.model, flueType: a.flueType });
 
 export const blankAppliance = (): Appliance => ({
   location: '', type: '', make: '', model: '', landlordsAppliance: null, inspected: null, flueType: '',
@@ -110,6 +134,10 @@ export function applianceProblems(a: Appliance, kind: RecordKind = 'landlord'): 
   const p: string[] = [];
   if (!a.location.trim()) p.push('where it is');
   if (!a.type.trim()) p.push('what type it is');
+  if (notInspected(a)) {
+    if (kind === 'landlord' && a.landlordsAppliance === null) p.push('is it the landlord’s');
+    return p;
+  }
   if (!a.make.trim()) p.push('the make');
   if (!a.model.trim()) p.push('the model');
   if (!a.flueType.trim()) p.push('the flue type');
@@ -202,10 +230,17 @@ export function recordSections(r: GasSafetyRecord): { heading: string; rows: [st
   const out: { heading: string; rows: [string, string][] }[] = [];
   const kind = kindOf(r);
   const due = dueDate(r);
-  if (kind === 'landlord') out.push({ heading: 'Landlord or agent', rows: [['Name', r.landlordName], ['Address', r.landlordAddress]] });
+  if (kind === 'landlord') out.push({ heading: 'Landlord or agent', rows: [['Name', r.landlordName], ['Address', r.landlordAddress], ...(r.ownerName?.trim() ? [['On behalf of landlord', r.ownerName.trim()] as [string, string]] : []), ...(r.tenantName?.trim() ? [['Tenant', r.tenantName.trim()] as [string, string]] : [])] });
   out.push({ heading: kind === 'service' ? 'Service' : 'Check', rows: [[kind === 'service' ? 'Date of service' : 'Date of check', longDate(r.checkDate)], ...(due ? [[kind === 'service' ? 'Next service due by' : 'Next check due by', longDate(due)] as [string, string]] : []), ...(r.replaces ? [['Corrects record', r.replaces] as [string, string]] : [])] });
   if (kind === 'service') return [...out, ...serviceSections(r)];
   r.appliances.forEach((a, i) => {
+    if (notInspected(a)) {
+      out.push({ heading: `Appliance ${i + 1} of ${r.appliances.length}`, rows: [
+        ['Location', a.location], ['Type', a.type], ['Make and model', `${a.make} ${a.model}`.trim() || '—'], ...(kind === 'landlord' ? [['Landlord’s appliance', yn(a.landlordsAppliance)] as [string, string]] : []),
+        ['Inspected', 'No – Not inspected, so no checks were done'], ['Notes', a.defects.trim() || '—'],
+      ] });
+      return;
+    }
     const reading = [a.co && `CO ${a.co} ppm`, a.co2 && `CO₂ ${a.co2}%`, a.ratio && `ratio ${a.ratio}`].filter(Boolean).join(', ');
     out.push({ heading: `Appliance ${i + 1} of ${r.appliances.length}`, rows: [
       ['Location', a.location], ['Type', a.type], ['Make and model', `${a.make} ${a.model}`.trim()], ...(kind === 'landlord' ? [['Landlord’s appliance', yn(a.landlordsAppliance)] as [string, string]] : []),

@@ -136,7 +136,7 @@ export async function renderGsrPdf(biz: BusinessDetails, input: GsrPdfInput): Pr
     return [
       { title: 'Details of registered business', rows: [['Name', biz.companyName || biz.tradingName], ['Address', biz1.address], ['Postcode', biz1.postcode], ['Contact no.', biz.phone]] },
       { title: landlord ? 'Landlord / agent' : 'Homeowner', rows: [['Name', r.landlordName], ['Address', land.address], ['Postcode', land.postcode], ['Contact no.', displayPhone(input.customerPhone)]] },
-      { title: 'Details of site', rows: [[landlord ? 'Occupier / tenant' : 'Occupier', r.siteName ?? ''], ['Address', site.address], ['Postcode', site.postcode], ['Contact no.', displayPhone(r.sitePhone)]] },
+      { title: 'Details of site', rows: [[landlord ? 'Occupier / tenant' : 'Occupier', r.tenantName ?? ''], ['Address', site.address], ['Postcode', site.postcode], ['Contact no.', displayPhone(r.tenantPhone)]] },
     ];
   })();
   const BOX_W = (W - GAP * 2) / 3, LABEL_W = 74;

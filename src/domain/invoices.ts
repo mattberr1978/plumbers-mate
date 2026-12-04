@@ -58,6 +58,11 @@ export interface InvoiceContent {
   paidAt?: string;
   customerId?: string | null;
   propertyId?: string | null;
+  /** Who pays: the customer's name and billing address (I3). Older invoices don't have these. */
+  billToName?: string;
+  billToAddress?: string;
+  /** Where the work was done, only when it differs from who pays (I3). Null/missing = same as the customer's. */
+  jobAddress?: string | null;
   sections?: { heading: string; rows: [string, string][] }[];
   showBank?: boolean;
   /** London dates (YYYY-MM-DD) of the last reminder text, and of the one automatic reminder. */
@@ -67,3 +72,22 @@ export interface InvoiceContent {
 
 /** Assumed: the automatic reminder goes out this many days after the due date. */
 export const AUTO_REMINDER_DAYS = 7;
+
+/** Assumed: invoice numbers start with INV unless Gary sets his own prefix (one prefix, set in invoice settings). */
+export const DEFAULT_INVOICE_PREFIX = 'INV';
+
+/** "gg " → "GG". Letters and numbers only, up to 10. Blank → the default. Anything else → null. */
+export function cleanInvoicePrefix(s: string): string | null {
+  const t = s.trim().toUpperCase();
+  if (!t) return DEFAULT_INVOICE_PREFIX;
+  return /^[A-Z0-9]{1,10}$/.test(t) ? t : null;
+}
+
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** The job address to print, or null when it's blank or just the customer's own address written differently. */
+export function jobAddressToShow(billTo: string | null | undefined, job: string | null | undefined): string | null {
+  const j = job?.trim();
+  if (!j) return null;
+  return squash(j) === squash(billTo ?? '') ? null : j;
+}

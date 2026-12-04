@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { SERVICE_LABELS, blankAppliance, blankService, kindOf } from '@/domain/gsr';
+import { APPLIANCE_MAKES, APPLIANCE_TYPES, FLUE_TYPES, SERVICE_LABELS, blankAppliance, blankService, kindOf } from '@/domain/gsr';
+import { PickText } from '@/components/pick-text';
 import { getRecord } from '@/server/certificates';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
@@ -10,6 +11,9 @@ import { Choice, PFN, Text, YN, bigBtn, input } from '../../../fields';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Appliance' };
+
+/** If Inspected = No, hide the remaining checks (the server clears them too). */
+const skipChecks = 'form:has(input[name="inspected"][value="no"]:checked) [data-after-inspected]{display:none} form:has(input[name="inspected"][value="no"]:checked) [data-not-inspected]{display:block}';
 
 export default async function AppliancePage({ params, searchParams }: { params: Promise<{ id: string; n: string }>; searchParams: Promise<{ error?: string }> }) {
   const [{ id, n }, { error }] = await Promise.all([params, searchParams]);
@@ -43,12 +47,15 @@ export default async function AppliancePage({ params, searchParams }: { params: 
       <form action={applianceAction.bind(null, id, n)} className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
         <Text name="location" label="Where is it? (e.g. Kitchen)" value={a.location} />
-        <Text name="type" label="Type (e.g. Boiler, Hob, Fire)" value={a.type} />
-        <Text name="make" label="Make" value={a.make} />
+        <PickText name="type" label="Type" value={a.type} options={APPLIANCE_TYPES} />
+        <PickText name="make" label="Make" value={a.make} options={APPLIANCE_MAKES} />
         <Text name="model" label="Model" value={a.model} />
         {kind === 'landlord' && <Choice name="landlordsAppliance" label="Is it the landlord’s appliance?" value={a.landlordsAppliance} options={YN} />}
         {kind !== 'service' && <Choice name="inspected" label="Inspected?" value={a.inspected} options={YN} />}
-        <Text name="flueType" label="Flue type (e.g. Room sealed, Open flue)" value={a.flueType} />
+        {kind !== 'service' && <style>{skipChecks}</style>}
+        {kind !== 'service' && <p data-not-inspected className="hidden rounded-[12px] bg-white p-3 font-semibold">Not inspected – the other checks are skipped. Say why in the notes below.</p>}
+        <div data-after-inspected className="space-y-3">
+        <PickText name="flueType" label="Flue type" value={a.flueType} options={FLUE_TYPES} />
         {kind !== 'service' && (
           <>
             <div className="grid grid-cols-2 gap-3">
@@ -89,6 +96,7 @@ export default async function AppliancePage({ params, searchParams }: { params: 
           </>
         )}
         <Choice name="safeToUse" label="Safe to use?" value={a.safeToUse} options={YN} />
+        </div>
         <label className="block"><span className="font-semibold">Defects and what you did about them</span><textarea name="defects" defaultValue={a.defects} rows={3} className={`${input} py-2`} /></label>
         {kind !== 'service' && <label className="block"><span className="font-semibold">Remedial work done (optional)</span><textarea name="remedial" defaultValue={a.remedial ?? ''} rows={2} className={`${input} py-2`} /></label>}
         <button className={`${bigBtn} bg-van text-white`}>{kind === 'service' ? 'Save the boiler' : 'Save appliance'}</button>

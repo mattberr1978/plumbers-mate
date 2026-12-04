@@ -11,7 +11,7 @@ const appliance = (n: number): Appliance => ({
 });
 const record = (count: number): GasSafetyRecord => ({
   ...blankRecord('2026-12-01'), landlordName: 'Lena Landlord', landlordAddress: '1 High Street, London SE12 0AA', propertyAddress: '4 Elm Road, Flat A, SE12 9XX',
-  ref: 'JOB-42', siteName: 'Tom Tenant', sitePhone: '+447700900456', notes: 'Boiler pressure topped up to 1.2 bar.',
+  ref: 'JOB-42', tenantName: 'Tom Tenant', tenantPhone: '+447700900456', notes: 'Boiler pressure topped up to 1.2 bar.',
   appliances: Array.from({ length: count }, (_, i) => appliance(i + 1)),
   installation: { tightness: 'pass', emergencyValveAccessible: 'yes', bonding: 'yes', pipeworkVisualOk: 'yes', coAlarm: 'yes', smokeAlarm: 'yes' },
   warningNoticeIssued: 'no', engineerName: 'Gary Gas', engineerSignature: [[[0.1, 0.2], [0.6, 0.5], [0.9, 0.3]]],
@@ -87,7 +87,7 @@ describe('gas safety record PDF – the real-thing layout', () => {
 
   it('an old draft without the new fields still prints, with blanks', async () => {
     const old = record(1);
-    for (const k of ['ref', 'siteName', 'sitePhone', 'notes', 'receivedByName', 'receivedByPosition'] as const) delete old[k];
+    for (const k of ['ref', 'tenantName', 'tenantPhone', 'notes', 'receivedByName', 'receivedByPosition'] as const) delete old[k];
     delete old.installation.smokeAlarm;
     old.appliances[0] = { ...blankAppliance(), location: 'Kitchen', type: 'Hob' };
     const p = await readPdf(await render(old));

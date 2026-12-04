@@ -3,6 +3,7 @@ import type { HeardAbout } from '@/domain/heard-about';
 import type { BookingSlot } from '@/domain/booking';
 import type { Flag } from '@/providers/types';
 import type { BusinessDetails } from '@/domain/business';
+import type { CustomerKind } from '@/domain/customer';
 import type { DocumentStatus } from '@/domain/documents';
 import type { Branding, EngineerSettings, BookingStatus, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
 
@@ -133,10 +134,20 @@ export const certReminders = pgTable('cert_reminders', {
 export const customers = pgTable('customers', {
   id: uuid('id').primaryKey().defaultRandom(),
   engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  /** The name shown and printed: first name + surname, or the company name for agents and contractors. */
   name: text('name').notNull(),
+  kind: text('kind').$type<CustomerKind>().notNull().default('homeowner'),
+  firstName: text('first_name'),
+  surname: text('surname'),
+  companyName: text('company_name'),
+  /** Letting agents: the landlord they act for (printed on records). */
+  landlordName: text('landlord_name'),
   phone: text('phone'),
   email: text('email'),
+  /** Address for the bill, in boxes: billingAddress is line 1 (house number and street). */
   billingAddress: text('billing_address'),
+  billingLine2: text('billing_line2'),
+  billingTown: text('billing_town'),
   billingPostcode: text('billing_postcode'),
   enquiryId: uuid('enquiry_id').references(() => enquiries.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -146,7 +157,10 @@ export const properties = pgTable('properties', {
   id: uuid('id').primaryKey().defaultRandom(),
   engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
   customerId: uuid('customer_id').notNull().references(() => customers.id),
+  /** Line 1: house number and street. */
   address: text('address').notNull(),
+  line2: text('line2'),
+  town: text('town'),
   postcode: text('postcode'),
   tenantName: text('tenant_name'),
   tenantPhone: text('tenant_phone'),

@@ -11,6 +11,10 @@ import { getDocument, sendDocument, documentPdf } from '@/server/documents';
 import { InvoiceError, createInvoice, invoiceContent, listInvoices, markPaid, quickItems, reissueInvoice, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
 import { insertEngineer } from '../helpers';
 import { findEngineerById } from '@/server/enquiries';
+import { withTenant } from '@/db/client';
+import { documents } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+import { readPdf } from '../lib/pdf-helpers';
 
 const clock = fixedClock('2026-12-01T10:00:00Z');
 let db: Db; let p: Providers; let eng: Engineer; let customerId: string;
@@ -123,5 +127,69 @@ describe('flag off', () => {
     await saveBusinessDetails(db, off.id, demoBusinessDetails());
     const c = await createCustomer(db, off, { name: 'X' });
     await expect(createInvoice(db, off, { customerId: c.id, lines }, clock)).rejects.toBeInstanceOf(InvoiceError);
+  });
+});
+
+describe('invoice that looks like a proper invoice (I3)', () => {
+  const pdfText = async (id: string) => (await readPdf((await documentPdf(db, eng.id, (await getDocument(db, eng.id, id))!))!)).text;
+
+  it('bills the customer at their own address when the job was there too', async () => {
+    const d = await inv();
+    expect(invoiceContent(d)).toMatchObject({ billToName: 'Lena Landlord', billToAddress: '1 High St', jobAddress: null });
+    expect(d.propertyAddress).toBe('1 High St');
+    const t = await pdfText(d.id);
+    expect(t).toContain('INVOICE');
+    expect(t).toContain('Bill to');
+    expect(t).not.toContain('Job address');
+  });
+  it('prints a different job address from one of the customer’s properties', async () => {
+    const prop = await addProperty(db, eng, customerId, { address: 'Flat 2, 9 Elm Rd', postcode: 'SE12 9XX' });
+    const d = await createInvoice(db, eng, { customerId, propertyId: prop.id, lines }, clock);
+    expect(invoiceContent(d)).toMatchObject({ billToAddress: '1 High St', jobAddress: 'Flat 2, 9 Elm Rd, SE12 9XX' });
+    const t = await pdfText(d.id);
+    expect(t).toContain('Job address');
+    expect(t).toContain('Flat 2, 9 Elm Rd, SE12 9XX');
+  });
+  it('takes a typed job address, and ignores one that is the same as the customer’s', async () => {
+    const d = await createInvoice(db, eng, { customerId, jobAddress: '22 Tenant Way, SE13 5AA', lines }, clock);
+    expect(invoiceContent(d).jobAddress).toBe('22 Tenant Way, SE13 5AA');
+    expect(d.propertyAddress).toBe('22 Tenant Way, SE13 5AA');
+    const same = await createInvoice(db, eng, { customerId, jobAddress: '1 high st', lines }, clock);
+    expect(invoiceContent(same).jobAddress).toBeNull();
+  });
+  it('keeps the addresses when the lines are changed, paid or re-issued', async () => {
+    const d = await createInvoice(db, eng, { customerId, jobAddress: '22 Tenant Way', lines }, clock);
+    await updateInvoiceDraft(db, eng, d.id, [{ description: 'Labour', quantity: 1, unitPence: 5000 }]);
+    expect(invoiceContent((await getDocument(db, eng.id, d.id))!).jobAddress).toBe('22 Tenant Way');
+    await markPaid(db, eng, d.id, clock);
+    expect(invoiceContent((await getDocument(db, eng.id, d.id))!).jobAddress).toBe('22 Tenant Way');
+    expect(await pdfText(d.id)).toContain('PAID 1 December 2026');
+    const n = await reissueInvoice(db, eng, d.id, clock);
+    expect(invoiceContent(n).jobAddress).toBe('22 Tenant Way');
+  });
+  it('an invoice made before I3 (no bill-to saved) still prints', async () => {
+    const d = await inv();
+    const old: Record<string, unknown> = { ...invoiceContent(d) };
+    for (const k of ['billToName', 'billToAddress', 'jobAddress']) delete old[k];
+    await withTenant(db, eng.id, (tx) => tx.update(documents).set({ content: old }).where(eq(documents.id, d.id)));
+    const t = await pdfText(d.id);
+    expect(t).toContain('Lena Landlord');
+    expect(t).toContain('1 High St');
+    expect(t).toContain('£110.00');
+  });
+  it('uses the number prefix Gary sets, and the numbers carry on', async () => {
+    expect((await inv()).number).toBe('INV-0001');
+    await saveInvoiceSettings(db, eng.id, { prefix: 'gg' });
+    eng = (await findEngineerById(db, eng.id))!;
+    expect(eng.settings.invoice?.prefix).toBe('GG');
+    expect((await inv()).number).toBe('GG-0002');
+    await saveInvoiceSettings(db, eng.id, { startNumber: 500 });
+    eng = (await findEngineerById(db, eng.id))!;
+    expect((await inv()).number).toBe('GG-0500');
+    await expect(saveInvoiceSettings(db, eng.id, { prefix: 'G-G!' })).rejects.toBeInstanceOf(InvoiceError);
+  });
+  it('prints the account name from Business details', async () => {
+    await saveBusinessDetails(db, eng.id, { ...demoBusinessDetails(), accountName: 'G Gas Trading Account' });
+    expect(await pdfText((await inv()).id)).toContain('G Gas Trading Account');
   });
 });

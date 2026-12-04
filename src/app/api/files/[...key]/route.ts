@@ -12,5 +12,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   if (!eng || !(await canAccessFile(db, eng.id, key))) return new Response('Not found', { status: 404 });
   const file = await getProviders(db).files.get(key);
   if (!file) return new Response('Not found', { status: 404 });
-  return new Response(Buffer.from(file.data), { headers: { 'content-type': file.contentType, 'cache-control': 'private, max-age=3600' } });
+  return new Response(Buffer.from(file.data), { headers: { 'content-type': file.contentType, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox' } });
 }

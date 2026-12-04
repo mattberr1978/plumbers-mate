@@ -28,7 +28,7 @@ export interface Photo { name: string; type: string; data: Uint8Array; /** Which
 export class InstallError extends Error {}
 export class NotFoundError extends Error {}
 
-const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'image/gif': 'gif' };
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'image/gif': 'gif' };
 
 /** Token lookup deliberately bypasses RLS: the unguessable install token is the customer's credential. */
 async function byToken(db: Db, token: string): Promise<Enquiry | null> {
@@ -41,7 +41,8 @@ export function validatePhotos(photos: Photo[], existing: number) {
   const real = photos.filter((ph) => ph.data.byteLength > 0);
   if (existing + real.length > MAX_PHOTOS) throw new InstallError(`You can send up to 6 photos in total (${existing} already sent).`);
   for (const ph of real) {
-    if (!ph.type.startsWith('image/')) throw new InstallError(`“${ph.name}” isn't a photo.`);
+    // Only real photo types: an SVG "image" can carry a script.
+    if (!EXT[ph.type]) throw new InstallError(`“${ph.name}” isn't a photo.`);
     if (ph.data.byteLength > MAX_PHOTO_BYTES) throw new InstallError(`“${ph.name}” is over 10MB.`);
   }
   return real;

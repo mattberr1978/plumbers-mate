@@ -20,7 +20,7 @@ const done = (o: Partial<Appliance> = {}): Appliance => ({ ...blankAppliance(), 
 const finished = async (kind?: 'homeowner' | 'service') => {
   const d = await startRecord(db, eng, { kind }, clock);
   await updateRecord(db, eng, d.id, (r) => {
-    r.landlordName = 'Lena Landlord'; r.landlordAddress = '1 High St, SE12 0AA'; r.propertyAddress = '4 Elm Rd, SE12 9XX'; r.siteName = 'Tom Tenant';
+    r.landlordName = 'Lena Landlord'; r.landlordAddress = '1 High St, SE12 0AA'; r.propertyAddress = '4 Elm Rd, SE12 9XX'; r.tenantName = 'Tom Tenant';
     r.appliances = [done(kind === 'service' ? { co: '8' } : {})];
     if (kind === 'service') r.service = { cleaned: 'yes', seals: 'yes', burner: 'yes', heatExchanger: 'yes', condensate: 'yes' };
     r.installation = { tightness: 'pass', emergencyValveAccessible: 'yes', bonding: 'yes', pipeworkVisualOk: 'yes', coAlarm: 'yes' };

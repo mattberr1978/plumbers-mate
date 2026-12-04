@@ -2,9 +2,10 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import type { Providers } from '@/providers';
 import { withTenant } from '@/db/client';
-import { customers, documents, engineers, properties, type Document, type Engineer } from '@/db/schema';
+import { customers, documents, engineers, properties, type Document, type Engineer, type Property } from '@/db/schema';
+import { billingAddress, propertyAddress } from './customers';
 import { DEFAULT_BUSINESS } from '@/domain/business';
-import { AUTO_REMINDER_DAYS, DEFAULT_QUICK_ITEMS, dueDate, formatMoney, invoiceTotals, isOverdue, longDate, type InvoiceContent, type InvoiceLine, type QuickItem } from '@/domain/invoices';
+import { AUTO_REMINDER_DAYS, DEFAULT_INVOICE_PREFIX, DEFAULT_QUICK_ITEMS, cleanInvoicePrefix, jobAddressToShow, dueDate, formatMoney, invoiceTotals, isOverdue, longDate, type InvoiceContent, type InvoiceLine, type QuickItem } from '@/domain/invoices';
 import type { Clock } from '@/domain/time';
 import { createDocument, getDocument, shareUrl, voidDocument } from './documents';
 import { isOptedOut, recordOutbound } from './enquiries';
@@ -28,7 +29,7 @@ export async function quickItems(eng: Pick<Engineer, 'settings'>): Promise<Quick
 }
 
 /** The next invoice number to use is at least startNumber (to carry on from GasApp), else one more than the highest so far. */
-export async function saveInvoiceSettings(db: Db, engId: string, input: { startNumber?: number; quickItems?: QuickItem[]; autoReminder?: boolean; reminderText?: string }) {
+export async function saveInvoiceSettings(db: Db, engId: string, input: { startNumber?: number; prefix?: string; quickItems?: QuickItem[]; autoReminder?: boolean; reminderText?: string }) {
   const { findEngineerById } = await import('./enquiries');
   const eng = await findEngineerById(db, engId);
   if (!eng) throw new InvoiceError('Engineer not found');
@@ -36,6 +37,11 @@ export async function saveInvoiceSettings(db: Db, engId: string, input: { startN
   if (input.startNumber !== undefined) {
     if (!Number.isInteger(input.startNumber) || input.startNumber < 1 || input.startNumber > 999999) throw new InvoiceError('The first invoice number must be a whole number, 1 or more');
     next.startNumber = input.startNumber;
+  }
+  if (input.prefix !== undefined) {
+    const prefix = cleanInvoicePrefix(input.prefix);
+    if (!prefix) throw new InvoiceError('The invoice number prefix can only be letters and numbers, up to 10');
+    next.prefix = prefix;
   }
   if (input.quickItems) next.quickItems = input.quickItems.filter((q) => q.description.trim()).map((q) => ({ description: q.description.trim().slice(0, 80), pricePence: Math.max(0, Math.round(q.pricePence)) }));
   if (input.autoReminder !== undefined) next.autoReminder = input.autoReminder;
@@ -65,8 +71,12 @@ function cleanLines(lines: InvoiceLine[]): InvoiceLine[] {
 
 const qty = (n: number) => String(Math.round(n * 100) / 100);
 
+/** Who the invoice is for and where the job was: kept as-is when the lines change, it's paid or re-issued. */
+type Who = Pick<InvoiceContent, 'customerId' | 'propertyId' | 'billToName' | 'billToAddress' | 'jobAddress'>;
+const whoOf = (c: InvoiceContent): Who => ({ customerId: c.customerId, propertyId: c.propertyId, billToName: c.billToName, billToAddress: c.billToAddress, jobAddress: c.jobAddress });
+
 /** What is stored, and what the PDF prints (sections), for a set of lines. */
-function buildContent(lines: InvoiceLine[], vat: boolean, due: string, link: { customerId?: string | null; propertyId?: string | null }, paidAt?: string): InvoiceContent {
+function buildContent(lines: InvoiceLine[], vat: boolean, due: string, link: Who, paidAt?: string): InvoiceContent {
   const t = invoiceTotals(lines, vat);
   const totals: [string, string][] = vat
     ? [['Subtotal', formatMoney(t.netPence)], ['VAT (20%)', formatMoney(t.vatPence)], ['Total', formatMoney(t.totalPence)]]
@@ -82,25 +92,33 @@ function buildContent(lines: InvoiceLine[], vat: boolean, due: string, link: { c
   };
 }
 
-export interface NewInvoice { customerId: string; propertyId?: string | null; lines: InvoiceLine[] }
+/**
+ * propertyId or jobAddress = the job was somewhere other than the customer's own address (e.g. a contractor pays for
+ * work at a tenant's flat). Neither = the job was at the customer's address.
+ */
+export interface NewInvoice { customerId: string; propertyId?: string | null; jobAddress?: string | null; lines: InvoiceLine[] }
 
 export async function createInvoice(db: Db, eng: Engineer, input: NewInvoice, clock: Clock): Promise<Document> {
   mustBeOn(eng);
   const lines = cleanLines(input.lines);
   const [c] = await withTenant(db, eng.id, (tx) => tx.select().from(customers).where(eq(customers.id, input.customerId))).catch(() => []);
   if (!c) throw new InvoiceError('Pick a customer');
-  let property: { id: string; address: string; postcode: string | null } | undefined;
+  let property: Property | undefined;
   if (input.propertyId) {
     [property] = await withTenant(db, eng.id, (tx) => tx.select().from(properties).where(and(eq(properties.id, input.propertyId!), eq(properties.customerId, c.id))));
     if (!property) throw new InvoiceError('That property isn’t this customer’s');
   }
   const biz = (await getBusinessDetails(db, eng.id)) ?? DEFAULT_BUSINESS;
+  const billToAddress = billingAddress(c);
+  const typed = input.jobAddress?.trim().slice(0, 300);
+  const jobAddress = jobAddressToShow(billToAddress, property ? propertyAddress(property) : typed);
   return createDocument(db, eng, {
     type: 'invoice',
     customerName: c.name, customerPhone: c.phone, customerEmail: c.email,
-    propertyAddress: property ? [property.address, property.postcode].filter(Boolean).join(', ') : [c.billingAddress, c.billingPostcode].filter(Boolean).join(', ') || null,
+    propertyAddress: jobAddress ?? (billToAddress || null),
     minNumber: eng.settings.invoice?.startNumber,
-    content: buildContent(lines, biz.vatRegistered, dueDate(clock.now(), biz.paymentTermsDays), { customerId: c.id, propertyId: property?.id ?? null }) as unknown as Record<string, unknown>,
+    prefix: eng.settings.invoice?.prefix ?? DEFAULT_INVOICE_PREFIX,
+    content: buildContent(lines, biz.vatRegistered, dueDate(clock.now(), biz.paymentTermsDays), { customerId: c.id, propertyId: property?.id ?? null, billToName: c.name, billToAddress, jobAddress }) as unknown as Record<string, unknown>,
   }, clock);
 }
 
@@ -119,7 +137,7 @@ export async function updateInvoiceDraft(db: Db, eng: Engineer, id: string, rawL
   const d = await mustGetInvoice(db, eng, id);
   if (d.status !== 'draft') throw new InvoiceError('This invoice has been sent, so it can’t be changed. Cancel it and make a new one.');
   const c = invoiceContent(d);
-  await save(db, eng, id, buildContent(cleanLines(rawLines), c.vat, c.dueDate, { customerId: c.customerId, propertyId: c.propertyId }));
+  await save(db, eng, id, buildContent(cleanLines(rawLines), c.vat, c.dueDate, whoOf(c)));
 }
 
 /** Mark paid, with today's date. Works on a draft (paid on the spot) or a sent invoice. */
@@ -129,7 +147,7 @@ export async function markPaid(db: Db, eng: Engineer, id: string, clock: Clock):
   if (d.status !== 'draft' && d.status !== 'sent') throw new InvoiceError('This invoice can’t be marked paid');
   const c = invoiceContent(d);
   const paidAt = dueDate(clock.now(), 0);
-  await save(db, eng, id, buildContent(c.lines, c.vat, c.dueDate, { customerId: c.customerId, propertyId: c.propertyId }, paidAt), { status: 'paid' });
+  await save(db, eng, id, buildContent(c.lines, c.vat, c.dueDate, whoOf(c), paidAt), { status: 'paid' });
 }
 
 /** Cancel this invoice and start a new draft with the same lines, ready to change and send. */
@@ -139,7 +157,7 @@ export async function reissueInvoice(db: Db, eng: Engineer, id: string, clock: C
   const c = invoiceContent(d);
   if (!c.customerId) throw new InvoiceError('This invoice has no customer to copy');
   await voidDocument(db, eng, id, clock);
-  return createInvoice(db, eng, { customerId: c.customerId, propertyId: c.propertyId, lines: c.lines }, clock);
+  return createInvoice(db, eng, { customerId: c.customerId, propertyId: c.propertyId, jobAddress: c.jobAddress, lines: c.lines }, clock);
 }
 
 export interface Money { drafts: Document[]; unpaid: Document[]; overdue: Document[]; paid: Document[]; owedPence: number }

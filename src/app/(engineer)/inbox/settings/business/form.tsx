@@ -16,6 +16,9 @@ export function BusinessForm({ initial }: { initial: BusinessDetails }) {
       {state.errors[name] && <span className="block text-sm font-semibold text-alarm">{state.errors[name]}</span>}
     </label>
   );
+  const box = (name: keyof BusinessDetails, label: string, value: string) => (
+    <label className="block"><span className="font-semibold">{label}</span><input name={name} defaultValue={value} className={`${input} mt-1`} autoComplete="off" /></label>
+  );
   return (
     <form action={action} className="space-y-6">
       <fieldset className="space-y-3 rounded-[12px] bg-white p-4">
@@ -23,7 +26,14 @@ export function BusinessForm({ initial }: { initial: BusinessDetails }) {
         {field('tradingName', 'Trading name')}
         {field('companyName', 'Limited company name', { hint: 'Leave blank if you’re a sole trader' })}
         {field('companyNumber', 'Company number', { inputMode: 'numeric' })}
-        {field('address', 'Business address')}
+        <fieldset className="space-y-3">
+          <legend className="font-semibold">Business address</legend>
+          {box('addressLine1', 'House number and street', initial.addressLine1 || (initial.addressPostcode ? '' : initial.address))}
+          {state.errors.address && <span className="block text-sm font-semibold text-alarm">{state.errors.address}</span>}
+          {box('addressLine2', 'Address line 2 (optional)', initial.addressLine2)}
+          {box('addressTown', 'Town or city', initial.addressTown)}
+          {box('addressPostcode', 'Postcode', initial.addressPostcode)}
+        </fieldset>
         {field('phone', 'Phone', { inputMode: 'tel' })}
         {field('email', 'Email', { inputMode: 'email', type: 'email' })}
         <div className="block">
@@ -50,6 +60,7 @@ export function BusinessForm({ initial }: { initial: BusinessDetails }) {
         <legend className="font-cond text-[22px] font-semibold">Getting paid</legend>
         <p className="text-sm text-dim">Only printed on invoices. Never sent in a text or email.</p>
         {field('bankName', 'Bank')}
+        {field('accountName', 'Account name', { hint: 'The name on the account. Leave blank to use your business name' })}
         {field('sortCode', 'Sort code', { inputMode: 'numeric' })}
         {field('accountNumber', 'Account number', { inputMode: 'numeric' })}
         <label className="block">
