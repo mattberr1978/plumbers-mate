@@ -44,6 +44,7 @@ export default async function DetailsPage({ params, searchParams }: { params: Pr
             <Text name="tenantPhone" label="Tenant mobile (to text them a copy)" value={formatPhone(r.tenantPhone)} inputMode="tel" autoComplete="off" />
           </fieldset>
         )}
+        {kind !== 'service' && <Text name="ref" label="Your job ref (optional)" value={r.ref ?? ''} autoComplete="off" />}
         <DateWithShortcuts name="checkDate" label={kind === 'service' ? 'Date of the service' : 'Date of the check'} value={r.checkDate} />
         {kind !== 'landlord' && <Text name="nextDue" label={kind === 'service' ? 'Next service due (optional)' : 'Next check due (optional)'} value={r.nextDue ?? ''} type="date" />}
         <button className={`${bigBtn} bg-van text-white`}>Save</button>

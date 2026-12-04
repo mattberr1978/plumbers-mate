@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { blankAppliance, blankInstallation, blankService, copyAppliance, skipUninspected, type Appliance, type RecordKind, type PassFail, type Signature, type YesNo } from '@/domain/gsr';
+import { POSITION_LABEL, blankAppliance, blankInstallation, blankService, copyAppliance, skipUninspected, type Appliance, type ReceivedPosition, type RecordKind, type PassFail, type Signature, type YesNo, type YesNoNa } from '@/domain/gsr';
 import { normalisePhone } from '@/domain/phone';
 import { addressParts, formatAddress } from '@/domain/customer';
 import { tidyPostcode } from '@/server/customers';
@@ -14,6 +14,8 @@ import { requireEngineer } from '@/server/session';
 const str = (f: FormData, k: string) => (typeof f.get(k) === 'string' ? (f.get(k) as string).trim() : '');
 const yn = (f: FormData, k: string): YesNo => { const v = f.get(k); return v === 'yes' || v === 'no' ? v : null; };
 const pf = (f: FormData, k: string): PassFail => { const v = f.get(k); return v === 'pass' || v === 'fail' || v === 'na' ? v : null; };
+const ynn = (f: FormData, k: string): YesNoNa => { const v = f.get(k); return v === 'yes' || v === 'no' || v === 'na' ? v : null; };
+const position = (f: FormData): ReceivedPosition | null => { const v = f.get('receivedByPosition'); return typeof v === 'string' && v in POSITION_LABEL ? (v as ReceivedPosition) : null; };
 /** Address boxes from the form, postcode tidied ("se129xx" → "SE12 9XX"). */
 const boxes = (f: FormData, prefix: string) => { const a = addressParts(f, prefix); return { ...a, postcode: tidyPostcode(a.postcode) ?? '' }; };
 const base = (id: string) => `/inbox/certificates/${id}`;
@@ -39,6 +41,7 @@ export async function detailsAction(id: string, form: FormData) {
       if (form.has('pr_line1')) { r.propertyAddressParts = boxes(form, 'pr_'); r.propertyAddress = formatAddress(r.propertyAddressParts); }
       r.checkDate = str(form, 'checkDate');
       if (r.kind && r.kind !== 'landlord') r.nextDue = str(form, 'nextDue') || undefined;
+      if (r.kind !== 'service') r.ref = str(form, 'ref');
       if (!r.kind || r.kind === 'landlord') {
         r.ownerName = str(form, 'ownerName') || undefined;
         r.tenantName = str(form, 'tenantName') || undefined;
@@ -68,6 +71,7 @@ export async function applianceAction(id: string, n: string, form: FormData) {
     landlordsAppliance: yn(form, 'landlordsAppliance'), inspected: yn(form, 'inspected'), safetyDeviceCorrect: yn(form, 'safetyDeviceCorrect'),
     ventilationSatisfactory: yn(form, 'ventilationSatisfactory'), flueVisual: pf(form, 'flueVisual'), flueFlow: pf(form, 'flueFlow'),
     serviced: yn(form, 'serviced'), safeToUse: yn(form, 'safeToUse'), defects: str(form, 'defects'),
+    visualOnly: yn(form, 'visualOnly'), coHigh: str(form, 'coHigh'), co2High: str(form, 'co2High'), ratioHigh: str(form, 'ratioHigh'), remedial: str(form, 'remedial'),
   });
   try {
     await updateRecord(await getDb(), eng, id, (r) => { const i = Number(n); if (Number.isInteger(i) && r.appliances[i]) r.appliances[i] = a; else r.appliances.push(a);
@@ -97,7 +101,8 @@ export async function installationAction(id: string, form: FormData) {
   const eng = await requireEngineer();
   try {
     await updateRecord(await getDb(), eng, id, (r) => {
-      r.installation = { ...blankInstallation(), tightness: pf(form, 'tightness'), emergencyValveAccessible: yn(form, 'emergencyValveAccessible'), bonding: yn(form, 'bonding'), pipeworkVisualOk: yn(form, 'pipeworkVisualOk'), coAlarm: yn(form, 'coAlarm') };
+      r.installation = { ...blankInstallation(), tightness: pf(form, 'tightness'), emergencyValveAccessible: yn(form, 'emergencyValveAccessible'), bonding: yn(form, 'bonding'), pipeworkVisualOk: yn(form, 'pipeworkVisualOk'), coAlarm: yn(form, 'coAlarm'), smokeAlarm: ynn(form, 'smokeAlarm') };
+      r.notes = str(form, 'notes');
       r.warningNoticeIssued = yn(form, 'warningNoticeIssued');
     });
   } catch (e) { fail(`${base(id)}/installation`, e); }
@@ -107,7 +112,9 @@ export async function installationAction(id: string, form: FormData) {
 export async function signAction(id: string, form: FormData) {
   const eng = await requireEngineer();
   try {
-    await updateRecord(await getDb(), eng, id, (r) => { r.engineerSignature = parseSignature(str(form, 'engineer')) ?? r.engineerSignature; r.customerSignature = parseSignature(str(form, 'customer')) ?? r.customerSignature; });
+    await updateRecord(await getDb(), eng, id, (r) => { r.engineerSignature = parseSignature(str(form, 'engineer')) ?? r.engineerSignature; r.customerSignature = parseSignature(str(form, 'customer')) ?? r.customerSignature;
+      if (r.kind !== 'service') { r.receivedByName = str(form, 'receivedByName'); r.receivedByPosition = position(form); }
+    });
   } catch (e) { fail(`${base(id)}/sign`, e); }
   revalidatePath(base(id));
   redirect(base(id));
