@@ -52,6 +52,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           <div data-testid="invoice-summary" className="rounded-[12px] bg-white p-4">
             <b className="text-[22px]">{formatMoney(inv.totalPence)}</b>
             <span className="block text-dim">{d.status === 'paid' ? `Paid ${inv.paidAt ? longDate(inv.paidAt) : ''}` : `${d.status === 'draft' ? 'Not sent yet · ' : ''}Due ${longDate(inv.dueDate)}`}</span>
+            {inv.jobAddress && <span className="block text-dim">Job address: {inv.jobAddress}</span>}
           </div>
         )}
         {!hasBusiness && <p role="status" className="rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]"><b className="block">Add your business details</b>Your company name, address{d.type === 'invoice' ? ' and bank details' : ' and Gas Safe licence'} aren’t on this yet. <Link href="/inbox/settings/business" className="font-bold underline">Add them</Link> – they’ll print on every document.</p>}

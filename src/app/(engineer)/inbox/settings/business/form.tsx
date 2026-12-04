@@ -70,6 +70,7 @@ export function BusinessForm({ initial, finder = false }: { initial: BusinessDet
         <legend className="font-cond text-[22px] font-semibold">Getting paid</legend>
         <p className="text-sm text-dim">Only printed on invoices. Never sent in a text or email.</p>
         {field('bankName', 'Bank')}
+        {field('accountName', 'Account name', { hint: 'The name on the account. Leave blank to use your business name' })}
         {field('sortCode', 'Sort code', { inputMode: 'numeric' })}
         {field('accountNumber', 'Account number', { inputMode: 'numeric' })}
         <label className="block">

@@ -29,3 +29,22 @@ describe('due dates', () => {
     expect(isOverdue('2026-12-15', new Date('2026-12-16T09:00:00Z'))).toBe(true);
   });
 });
+
+describe('invoice layout rules (I3)', () => {
+  it('cleans the invoice number prefix Gary types', async () => {
+    const { cleanInvoicePrefix } = await import('@/domain/invoices');
+    expect(cleanInvoicePrefix('')).toBe('INV');
+    expect(cleanInvoicePrefix(' gg ')).toBe('GG');
+    expect(cleanInvoicePrefix('ACME24')).toBe('ACME24');
+    expect(cleanInvoicePrefix('G-G')).toBeNull();
+    expect(cleanInvoicePrefix('WAYTOOLONGPREFIX')).toBeNull();
+  });
+  it('shows a job address only when it differs from who pays', async () => {
+    const { jobAddressToShow } = await import('@/domain/invoices');
+    expect(jobAddressToShow('1 High St, SE12 8AA', '')).toBeNull();
+    expect(jobAddressToShow('1 High St, SE12 8AA', null)).toBeNull();
+    expect(jobAddressToShow('1 High St, SE12 8AA', '1 high st SE12 8AA')).toBeNull();
+    expect(jobAddressToShow('1 High St, SE12 8AA', 'Flat 2, 9 Elm Rd, SE12 9XX')).toBe('Flat 2, 9 Elm Rd, SE12 9XX');
+    expect(jobAddressToShow('', 'Flat 2, 9 Elm Rd')).toBe('Flat 2, 9 Elm Rd');
+  });
+});

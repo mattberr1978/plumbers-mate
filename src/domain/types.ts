@@ -34,7 +34,7 @@ export interface EngineerSettings {
   /** Feature flags switched for this engineer (see src/domain/features.ts). Missing = use the default. */
   features?: Record<string, boolean>;
   /** Invoice choices (feature invoices): the next invoice number to use, and the quick-add items. */
-  invoice?: { startNumber?: number; quickItems?: { description: string; pricePence: number }[]; /** Text once, 7 days after the due date (Assumed: off). */ autoReminder?: boolean };
+  invoice?: { startNumber?: number; /** Invoice number prefix (I3, Assumed: one prefix; missing = INV). */ prefix?: string; quickItems?: { description: string; pricePence: number }[]; /** Text once, 7 days after the due date (Assumed: off). */ autoReminder?: boolean };
 }
 
 export interface Branding {
