@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestDb, withTenant, type Db } from '@/db/client';
 import { enquiries, type Engineer } from '@/db/schema';
 import { createFakeProviders, type Providers } from '@/providers';
-import { saveInstallDetails, getInstallPage, InstallError, NotFoundError } from '@/server/install';
+import { saveInstallDetails, getInstallPage, InstallError, NotFoundError, validatePhotos } from '@/server/install';
 import { insertEngineer } from '../helpers';
 
 let db: Db; let p: Providers; let eng: Engineer;
@@ -65,5 +65,13 @@ describe('install details', () => {
     await saveInstallDetails(db, p, 'tok-install', answers, [jpg()]);
     const page = await getInstallPage(db, 'tok-install');
     expect(page).toMatchObject({ businessName: 'Gary Gas', photoCount: 1, answers });
+  });
+});
+
+describe('photo types', () => {
+  const ph = (type: string) => ({ name: 'x', type, data: new Uint8Array([1]) });
+  it('takes real photo types and refuses SVG, which can carry a script', () => {
+    expect(validatePhotos([ph('image/jpeg'), ph('image/heic')], 0)).toHaveLength(2);
+    expect(() => validatePhotos([ph('image/svg+xml')], 0)).toThrow(InstallError);
   });
 });
