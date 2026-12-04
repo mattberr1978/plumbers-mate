@@ -21,10 +21,11 @@ function TimeSelect({ name, value, disabled }: { name: string; value: string; di
   );
 }
 
-export function HoursFormView({ initial, showBigJob = false, showReview = false }: { initial: HoursForm; showBigJob?: boolean; showReview?: boolean }) {
+export function HoursFormView({ initial }: { initial: HoursForm }) {
   const [state, action, pending] = useActionState<HoursState, FormData>(saveHoursAction, { ok: true, errors: {} });
   return (
     <form action={action} className="space-y-6">
+      <input type="hidden" name="daysShown" value="1" />
       <fieldset className="space-y-2">
         <legend className="mb-2 font-cond text-[22px] font-semibold">When calls ring your phone</legend>
         <p className="text-sm text-dim">Outside these times, callers get the answerphone and a text saying when you’ll call back.</p>
@@ -49,6 +50,19 @@ export function HoursFormView({ initial, showBigJob = false, showReview = false 
         })}
       </fieldset>
 
+      {state.saved && <p role="status" className="rounded-[10px] bg-[#e4f1ea] p-3 font-semibold text-go">Saved.</p>}
+      {!state.ok && <p role="alert" className="rounded-[10px] bg-alarm-soft p-3 font-semibold text-alarm">Please fix the highlighted times.</p>}
+      <button disabled={pending} className="min-h-14 w-full rounded-[12px] bg-van text-lg font-bold text-white disabled:opacity-50">{pending ? 'Saving…' : 'Save hours'}</button>
+    </form>
+  );
+}
+
+/** Ringing, summary text, instant alerts and the Google review link – the Alerts and texts page. */
+export function AlertsFormView({ initial, showBigJob = false, showReview = false }: { initial: HoursForm; showBigJob?: boolean; showReview?: boolean }) {
+  const [state, action, pending] = useActionState<HoursState, FormData>(saveHoursAction, { ok: true, errors: {} });
+  return (
+    <form action={action} className="space-y-6">
+      <input type="hidden" name="alertsShown" value="1" />
       <fieldset className="space-y-3 rounded-[12px] bg-white p-4">
         <legend className="sr-only">Ringing and alerts</legend>
         <label className="flex min-h-12 items-center gap-3 font-semibold">
@@ -92,8 +106,8 @@ export function HoursFormView({ initial, showBigJob = false, showReview = false 
       )}
 
       {state.saved && <p role="status" className="rounded-[10px] bg-[#e4f1ea] p-3 font-semibold text-go">Saved.</p>}
-      {!state.ok && <p role="alert" className="rounded-[10px] bg-alarm-soft p-3 font-semibold text-alarm">Please fix the highlighted times.</p>}
-      <button disabled={pending} className="min-h-14 w-full rounded-[12px] bg-van text-lg font-bold text-white disabled:opacity-50">{pending ? 'Saving…' : 'Save hours'}</button>
+      {!state.ok && <p role="alert" className="rounded-[10px] bg-alarm-soft p-3 font-semibold text-alarm">Please fix the highlighted boxes.</p>}
+      <button disabled={pending} className="min-h-14 w-full rounded-[12px] bg-van text-lg font-bold text-white disabled:opacity-50">{pending ? 'Saving…' : 'Save'}</button>
     </form>
   );
 }
@@ -101,8 +115,7 @@ export function HoursFormView({ initial, showBigJob = false, showReview = false 
 export function AwayFormView({ current, options }: { current: string | null; options: { value: string; label: string }[] }) {
   const [state, action, pending] = useActionState<AwayState, FormData>(awayAction, { ok: true });
   return (
-    <form action={action} className="space-y-3 rounded-[12px] bg-white p-4">
-      <h2 className="font-cond text-[22px] font-semibold">Going away?</h2>
+    <form action={action} className="space-y-3 p-4">
       <p className="text-sm text-dim">Calls go to the answerphone and customers are told the day you’re back.</p>
       <label className="flex flex-wrap items-center gap-3">
         <span>Back on</span>

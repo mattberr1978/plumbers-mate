@@ -6,10 +6,9 @@ const londonLocal = (d) => {
 };
 
 module.exports = async ({ BASE, g, check, setCaller, setTime, text, textsTo, sim }) => {
-  await g.goto(`${BASE}/inbox/settings`);
-  await g.locator('summary', { hasText: 'My own hours' }).click();
+  await g.goto(`${BASE}/inbox/settings/alerts`);
   await g.getByLabel('Google review link').fill('https://g.page/r/gary-demo/review');
-  await g.getByRole('button', { name: 'Save hours' }).click();
+  await g.getByRole('button', { name: 'Save', exact: true }).click();
   await g.getByText('Saved.').waitFor({ timeout: 10000 });
 
   await setTime('2026-12-02T10:00');

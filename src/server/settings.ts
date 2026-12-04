@@ -13,11 +13,12 @@ const time = z.string().regex(TIME, 'Pick a time on the hour or half hour');
 const day = z.object({ on: z.coerce.boolean(), from: time, to: time });
 
 export const HoursFormSchema = z.object({
-  days: z.array(day).length(7),
-  ringThrough: z.coerce.boolean(),
-  ringSeconds: z.coerce.number().int().min(10, 'Between 10 and 40 seconds').max(40, 'Between 10 and 40 seconds'),
-  digestTime: time,
-  urgentAlert: z.coerce.boolean(),
+  /** The Hours page sends the days; the Alerts page sends the rest. Missing means leave the saved value alone. */
+  days: z.array(day).length(7).optional(),
+  ringThrough: z.coerce.boolean().optional(),
+  ringSeconds: z.coerce.number().int().min(10, 'Between 10 and 40 seconds').max(40, 'Between 10 and 40 seconds').optional(),
+  digestTime: time.optional(),
+  urgentAlert: z.coerce.boolean().optional(),
   /** Only sent by the form while the bigJobAlert feature is on; missing means leave the saved choice alone. */
   bigJobAlert: z.coerce.boolean().optional(),
   /** Only sent while the reviewRequest feature is on; missing means leave the saved link alone. Blank clears it. */
@@ -28,7 +29,8 @@ export const HoursFormSchema = z.object({
     .refine((v) => v === '' || /^https:\/\/[^\s]+$/.test(v), 'The link should start with https://')
     .optional(),
 });
-export type HoursForm = z.infer<typeof HoursFormSchema>;
+/** What the forms start from: everything filled in. */
+export type HoursForm = Required<Omit<z.infer<typeof HoursFormSchema>, 'bigJobAlert' | 'reviewLink'>> & Pick<z.infer<typeof HoursFormSchema>, 'bigJobAlert' | 'reviewLink'>;
 
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
@@ -54,31 +56,30 @@ export async function saveHours(db: Db, engId: string, input: unknown): Promise<
     return { ok: false, errors };
   }
   const f = parsed.data;
-  f.days.forEach((d, i) => {
+  f.days?.forEach((d, i) => {
     if (d.on && mins(d.to) <= mins(d.from)) errors[`days.${i}`] = 'Finish time must be after the start time';
   });
   if (Object.keys(errors).length) return { ok: false, errors };
 
-  // One window per distinct time range, listing the days that use it.
-  const windows: EngineerSettings['answeringHours'] = [];
-  f.days.forEach((d, i) => {
-    if (!d.on) return;
-    const w = windows.find((x) => x.from === d.from && x.to === d.to);
-    if (w) w.days.push(i);
-    else windows.push({ days: [i], from: d.from, to: d.to });
-  });
+  const only = <T,>(v: T | undefined, o: object) => (v === undefined ? {} : o);
   await update(db, engId, (s) => {
-    const next = { ...s, answeringHours: windows };
+    // One window per distinct time range, listing the days that use it.
+    const windows: EngineerSettings['answeringHours'] = [];
+    f.days?.forEach((d, i) => {
+      if (!d.on) return;
+      const w = windows.find((x) => x.from === d.from && x.to === d.to);
+      if (w) w.days.push(i);
+      else windows.push({ days: [i], from: d.from, to: d.to });
+    });
+    const hours = f.days ? { answeringHours: windows, workdays: f.days.flatMap((d, i) => (d.on ? [i] : [])), callbackFrom: usualStart({ ...s, answeringHours: windows }) ?? s.callbackFrom } : {};
     return {
-      answeringHours: windows,
-      workdays: f.days.flatMap((d, i) => (d.on ? [i] : [])),
-      callbackFrom: usualStart(next) ?? s.callbackFrom,
-      ringThrough: f.ringThrough,
-      ringSeconds: f.ringSeconds,
-      digestTime: f.digestTime,
-      urgentAlert: f.urgentAlert,
-      ...(f.bigJobAlert === undefined ? {} : { bigJobAlert: f.bigJobAlert }),
-      ...(f.reviewLink === undefined ? {} : { reviewLink: f.reviewLink }),
+      ...hours,
+      ...only(f.ringThrough, { ringThrough: f.ringThrough }),
+      ...only(f.ringSeconds, { ringSeconds: f.ringSeconds }),
+      ...only(f.digestTime, { digestTime: f.digestTime }),
+      ...only(f.urgentAlert, { urgentAlert: f.urgentAlert }),
+      ...only(f.bigJobAlert, { bigJobAlert: f.bigJobAlert }),
+      ...only(f.reviewLink, { reviewLink: f.reviewLink }),
     };
   });
   return { ok: true };

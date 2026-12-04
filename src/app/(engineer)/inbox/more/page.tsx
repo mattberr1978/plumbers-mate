@@ -45,7 +45,8 @@ export default async function SettingsHubPage() {
           <StatusBar eng={eng} now={new Date()} variant="card" />
           <div className="mt-2.5 overflow-hidden rounded-[12px]">
             <Row href="/inbox/settings" title="Working hours" sub={`Calls ring you: ${hours}`} />
-            <Row href="/inbox/settings#away" title="Going away" sub={away ? `Away until ${awayLabel(away)}` : 'Holiday or day off – tell customers when you’re back'} alert={!!away} />
+            <Row href="/inbox/settings?away=1" title="Going away" sub={away ? `Away until ${awayLabel(away)}` : 'Holiday or day off – tell customers when you’re back'} alert={!!away} />
+            <Row href="/inbox/settings/alerts" title="Alerts and texts" sub="How long it rings, your daily summary, urgent alerts" />
           </div>
         </section>
 
