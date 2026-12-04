@@ -56,6 +56,19 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 > **Top priority (30 Nov 2026): certificates and invoices** – the D, R and I jobs below go first, in order (D1, R5, I3 are the "look professional" jobs and M1, A2 the menu and address jobs added 1 Dec; P1, P2, R1, I1, R2, R3 are built). Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
 
+### W1 · Website fixes from the 4 Dec review
+**Flag:** none (fixes to the existing engineer website)
+**Why:** a review of Gary's demo site at 375 / 768 / 1440px found six things that lose or confuse customers. Each is small; do them as one PR.
+**Done when:**
+1. **Form errors are seen (must fix).** After a failed send, the first box with an error gets focus and scrolls into view (today the page stays at the button, the name error is off-screen on a phone, and screen readers aren't told).
+2. **Quote buttons pre-pick "New boiler".** "Get a boiler quote" (hero) and the button in the New boilers card open the form with *What do you need?* already set to New boiler / boiler quote, so the boiler questions and photo boxes show straight away (e.g. `#enquiry` link with `?job=install`, or a small client handler).
+3. **One name per action.** Both quote buttons say **Get a boiler quote**; the top menu link and the phone bottom bar say **Message Gary**; the form button stays **Send to Gary**.
+4. **No unfinished placeholders in the demo.** Replace the dashed "Photo of Gary and the van goes here (only shown in the demo)" box and the "[Add a real review…] — Placeholder" cards with one tidy line, e.g. *"Your photo and Google reviews appear here."* Never invent reviews. Live sites are unchanged (they already hide both).
+5. **After sending, the phone bottom bar shows only Call** (not "Message Gary", which just scrolls back to the thank-you box).
+6. **Visible keyboard focus:** a 2px ring in the site's orange on links, buttons and form boxes (today it's the browser's thin default, faint on the dark navy hero).
+- A demo journey checks 1–3: empty send focuses *Your name*; tapping Get a boiler quote shows the boiler questions; button names match.
+**Touches:** `src/app/site/[slug]/page.tsx`, `src/components/site/enquiry-form.tsx`, `src/components/site/buttons.tsx`, `src/app/globals.css`, `scripts/uat-journeys/`.
+
 ### D1 · Proper PDF engine (shared by certificates and invoices)
 **Flag:** none (internal – same PDFs, better output)
 **Needs:** R2, R3 merged
