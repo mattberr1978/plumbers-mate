@@ -15,9 +15,9 @@ export default async function BusinessPage() {
   const initial = await businessFormValues(await getDb(), eng);
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Business details" sub="Printed at the top of every certificate and invoice" back={{ href: '/inbox/settings', label: 'Hours' }} />
-      <div className="px-[18px] pt-4"><BusinessForm initial={initial} /></div>
-      <AppTabs eng={eng} active="hours" />
+      <AppHeader title="Business details" sub="Printed at the top of every certificate and invoice" back={{ href: '/inbox/more', label: 'Settings' }} />
+      <div className="px-[18px] pt-4"><BusinessForm initial={initial} finder={isFeatureOn(eng, 'addressFinder')} /></div>
+      <AppTabs eng={eng} active="settings" />
     </main>
   );
 }

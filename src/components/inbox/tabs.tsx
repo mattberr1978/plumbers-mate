@@ -1,17 +1,17 @@
 import Link from 'next/link';
-import { CalendarDays, Clock, Inbox, MessageSquare } from 'lucide-react';
+import { CalendarDays, FileText, Inbox, Settings as Cog } from 'lucide-react';
 import type { Engineer } from '@/db/schema';
 import { isFeatureOn } from '@/server/features';
 
-export type AppTab = 'inbox' | 'jobs' | 'hours' | 'ideas';
+export type AppTab = 'inbox' | 'jobs' | 'paperwork' | 'settings';
 
-/** Bottom tab bar at thumb height. Jobs only with Book it on; Ideas only with feedback on. */
+/** Bottom tab bar at thumb height: the day's work (Inbox, Jobs), Paperwork, and Settings. Jobs only with Book it on; Paperwork only with paperwork on. */
 export function AppTabs({ eng, active, newCount = 0 }: { eng: Engineer; active: AppTab; newCount?: number }) {
   const tabs = [
     { key: 'inbox', href: '/inbox', label: 'Inbox', Icon: Inbox, show: true },
     { key: 'jobs', href: '/inbox/jobs', label: 'Jobs', Icon: CalendarDays, show: isFeatureOn(eng, 'bookIt') || (isFeatureOn(eng, 'certReminders') && isFeatureOn(eng, 'certificates') && isFeatureOn(eng, 'paperwork')) },
-    { key: 'hours', href: '/inbox/settings', label: 'Hours', Icon: Clock, show: true },
-    { key: 'ideas', href: '/inbox/feedback', label: 'Ideas', Icon: MessageSquare, show: isFeatureOn(eng, 'feedback') },
+    { key: 'paperwork', href: '/inbox/paperwork', label: 'Paperwork', Icon: FileText, show: isFeatureOn(eng, 'paperwork') },
+    { key: 'settings', href: '/inbox/more', label: 'Settings', Icon: Cog, show: true },
   ].filter((t) => t.show);
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-steel bg-white pb-[max(env(safe-area-inset-bottom),12px)]">

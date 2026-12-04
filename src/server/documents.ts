@@ -9,8 +9,10 @@ import { DOCUMENT_TYPES, KEEP_YEARS, documentNumber, highestNumber, type Documen
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { renderDocumentPdf, type PdfDocument } from '@/lib/pdf/template';
-import { renderInvoicePdf } from '@/lib/pdf/invoice';
+import { renderGsrPdf } from '@/lib/pdf/gsr';
 import type { BusinessDetails } from '@/domain/business';
+import type { LinkedNotice } from '@/domain/gsr';
+import { renderInvoicePdf } from '@/lib/pdf/invoice';
 import type { InvoiceContent } from '@/domain/invoices';
 import { KIND_LABEL, kindOf, gsrFromContent, recordProblems, recordSections } from '@/domain/gsr';
 import { noticeFromContent, noticeProblems, noticeSections } from '@/domain/warning';
@@ -94,8 +96,11 @@ function toPdfDocument(d: Document): PdfDocument {
   return { type: d.type, number: d.number, createdAt: d.createdAt, status: d.status, customerName: d.customerName, propertyAddress: d.propertyAddress, sections: c.sections, showBank: c.showBank };
 }
 
-/** Invoices get their own layout (I3); everything else uses the shared template. */
-function renderPdf(biz: BusinessDetails, d: Document): Promise<Uint8Array> {
+/**
+ * Invoices get their own layout (I3). Landlord and homeowner gas safety records print on the one-page landscape grid (R5) when gas certificates are on;
+ * everything else (and service records) uses the shared template as before.
+ */
+async function renderPdf(db: Db, eng: Pick<Engineer, 'id' | 'settings'>, biz: BusinessDetails, d: Document, publicLink = false): Promise<Uint8Array> {
   const inv = d.type === 'invoice' ? (d.content as unknown as InvoiceContent) : null;
   if (inv?.lines) {
     return renderInvoicePdf(biz, {
@@ -105,7 +110,16 @@ function renderPdf(biz: BusinessDetails, d: Document): Promise<Uint8Array> {
       jobAddress: inv.jobAddress ?? null, lines: inv.lines, vat: inv.vat,
     });
   }
-  return renderDocumentPdf(biz, toPdfDocument(d));
+  const gsr = isRecordType(d.type) ? gsrFromContent(d.content) : null;
+  if (!gsr || kindOf(gsr) === 'service' || !isFeatureOn(eng, 'certificates')) return renderDocumentPdf(biz, toPdfDocument(d));
+  // The private link has no signed-in engineer, so it reads directly (like the rest of getPublicDocument); Gary's own view stays inside his tenancy.
+  const mine = and(eq(documents.engineerId, eng.id), eq(documents.type, 'warning_notice'));
+  const rows = publicLink ? await db.select().from(documents).where(mine) : await withTenant(db, eng.id, (tx) => tx.select().from(documents).where(mine));
+  const notices: LinkedNotice[] = rows.flatMap((n) => {
+    const wn = n.status === 'void' ? null : noticeFromContent(n.content);
+    return wn && wn.recordId === d.id ? [{ number: n.number, location: wn.location, appliance: wn.appliance }] : [];
+  });
+  return renderGsrPdf(biz, { record: gsr, number: d.number, status: d.status, customerPhone: d.customerPhone, notices });
 }
 
 /**
@@ -113,13 +127,11 @@ function renderPdf(biz: BusinessDetails, d: Document): Promise<Uint8Array> {
  * (business name, Gas Safe number, mobile) – the document page tells him to add the rest.
  */
 export async function documentPdf(db: Db, engId: string, d: Document): Promise<Uint8Array | null> {
-  let biz = await getBusinessDetails(db, engId);
-  if (!biz) {
-    const eng = await findEngineerById(db, engId);
-    if (!eng) return null;
-    biz = { ...DEFAULT_BUSINESS, tradingName: eng.businessName, gasSafeNumber: eng.gasSafeNumber ?? '', engineerName: eng.branding.ownerFirstName ?? '', phone: eng.mobileNumber ?? '' };
-  }
-  return renderPdf(biz, d);
+  const eng = await findEngineerById(db, engId);
+  if (!eng) return null;
+  const biz = (await getBusinessDetails(db, engId))
+    ?? { ...DEFAULT_BUSINESS, tradingName: eng.businessName, gasSafeNumber: eng.gasSafeNumber ?? '', engineerName: eng.branding.ownerFirstName ?? '', phone: eng.mobileNumber ?? '' };
+  return renderPdf(db, eng, biz, d);
 }
 
 export interface SendResult { ok: boolean; error?: string }
@@ -184,9 +196,9 @@ export async function getPublicDocument(db: Db, token: string): Promise<PublicDo
   const [d] = await db.select().from(documents).where(eq(documents.shareToken, token));
   if (!d || d.status === 'void') return null;
   const [biz] = await db.select().from(businessDetails).where(eq(businessDetails.engineerId, d.engineerId));
-  const [eng] = await db.select({ businessName: engineers.businessName }).from(engineers).where(eq(engineers.id, d.engineerId));
+  const [eng] = await db.select({ id: engineers.id, businessName: engineers.businessName, settings: engineers.settings }).from(engineers).where(eq(engineers.id, d.engineerId));
   if (!biz || !eng) return null;
-  return { pdf: await renderPdf({ ...DEFAULT_BUSINESS, ...biz.details }, d), number: d.number, label: DOCUMENT_TYPES[d.type as DocumentType]?.label ?? 'Document', businessName: eng.businessName };
+  return { pdf: await renderPdf(db, eng, { ...DEFAULT_BUSINESS, ...biz.details }, d, true), number: d.number, label: DOCUMENT_TYPES[d.type as DocumentType]?.label ?? 'Document', businessName: eng.businessName };
 }
 
 /** A harmless example so Gary (and Matt) can see the layout and try sending before real certificates exist. */

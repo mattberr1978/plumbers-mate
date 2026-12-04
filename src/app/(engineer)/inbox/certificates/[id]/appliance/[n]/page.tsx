@@ -33,6 +33,13 @@ export default async function AppliancePage({ params, searchParams }: { params: 
       <Text name="ratio" label="Ratio" value={a.ratio} inputMode="decimal" />
     </div>
   );
+  const highReadings = (
+    <div className="grid grid-cols-3 gap-2">
+      <Text name="coHigh" label="CO high (ppm)" value={a.coHigh ?? ''} inputMode="decimal" />
+      <Text name="co2High" label="CO₂ high (%)" value={a.co2High ?? ''} inputMode="decimal" />
+      <Text name="ratioHigh" label="Ratio high" value={a.ratioHigh ?? ''} inputMode="decimal" />
+    </div>
+  );
   const count = found.record.appliances.length;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
@@ -70,9 +77,12 @@ export default async function AppliancePage({ params, searchParams }: { params: 
             {readings}
           </div>
         ) : (
-          <details className="rounded-[12px] bg-white p-3" open={!!(a.co || a.co2 || a.ratio)}>
-            <summary className="min-h-12 cursor-pointer py-3 font-semibold">Combustion reading (optional)</summary>
+          <details className="rounded-[12px] bg-white p-3" open={!!(a.co || a.co2 || a.ratio || a.coHigh || a.co2High || a.ratioHigh)}>
+            <summary className="min-h-12 cursor-pointer py-3 font-semibold">Combustion readings (optional)</summary>
+            <p className="mt-1 text-sm font-semibold text-dim">Low fire (or your only reading)</p>
             {readings}
+            <p className="mt-3 text-sm font-semibold text-dim">High fire</p>
+            {highReadings}
           </details>
         )}
         {kind !== 'service' && (
@@ -82,14 +92,16 @@ export default async function AppliancePage({ params, searchParams }: { params: 
             <Choice name="flueVisual" label="Flue visual check" value={a.flueVisual} options={PFN} />
             <Choice name="flueFlow" label="Spillage / flue flow test" value={a.flueFlow} options={PFN} />
             <Choice name="serviced" label="Appliance serviced?" value={a.serviced} options={YN} />
+            <Choice name="visualOnly" label="Visual inspection only?" value={a.visualOnly} options={YN} />
           </>
         )}
         <Choice name="safeToUse" label="Safe to use?" value={a.safeToUse} options={YN} />
         </div>
         <label className="block"><span className="font-semibold">Defects and what you did about them</span><textarea name="defects" defaultValue={a.defects} rows={3} className={`${input} py-2`} /></label>
+        {kind !== 'service' && <label className="block"><span className="font-semibold">Remedial work done (optional)</span><textarea name="remedial" defaultValue={a.remedial ?? ''} rows={2} className={`${input} py-2`} /></label>}
         <button className={`${bigBtn} bg-van text-white`}>{kind === 'service' ? 'Save the boiler' : 'Save appliance'}</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

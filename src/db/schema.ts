@@ -206,6 +206,20 @@ export const simOutbox = pgTable('sim_outbox', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** A2: houses found at a postcode, kept for 30 days. Shared by everyone – it's public address data. */
+export const addressCache = pgTable('address_cache', {
+  postcode: text('postcode').primaryKey(),
+  addresses: jsonb('addresses').$type<{ line1: string; line2: string; town: string; postcode: string }[]>().notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A2: how many addresses each engineer has looked up each day (London date), for the daily limit. */
+export const addressLookups = pgTable('address_lookups', {
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  day: text('day').notNull(),
+  count: integer('count').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.engineerId, t.day] })]);
+
 export type Engineer = typeof engineers.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
 export type Customer = typeof customers.$inferSelect;

@@ -29,7 +29,7 @@ export function KindButtons({ href, current }: { href: (k: CustomerKind) => stri
 export interface CustomerValues { firstName?: string | null; surname?: string | null; companyName?: string | null; landlordName?: string | null; phone?: string | null; email?: string | null; address?: AddressParts }
 
 /** Name, contact and address-for-the-bill boxes, fitted to the kind of customer. */
-export function CustomerFields({ kind, value = {} }: { kind: CustomerKind; value?: CustomerValues }) {
+export function CustomerFields({ kind, value = {}, finder = false }: { kind: CustomerKind; value?: CustomerValues; finder?: boolean }) {
   return (
     <>
       <input type="hidden" name="kind" value={kind} />
@@ -50,7 +50,7 @@ export function CustomerFields({ kind, value = {} }: { kind: CustomerKind; value
         <Text name="email" label="Email (optional)" value={value.email} type="email" inputMode="email" autoComplete="off" />
       </div>
       <div className={card}>
-        <AddressBoxes prefix="bill_" value={value.address} legend={kind === 'homeowner' ? 'Their address' : 'Address for the bill'} />
+        <AddressBoxes prefix="bill_" value={value.address} legend={kind === 'homeowner' ? 'Their address' : 'Address for the bill'} finder={finder} />
       </div>
     </>
   );
@@ -59,13 +59,13 @@ export function CustomerFields({ kind, value = {} }: { kind: CustomerKind; value
 const hideWhenSame = 'form:has(input[name="same"]:checked) [data-own-address]{display:none}';
 
 /** A property: "Same as their address" switch, its own address boxes, rented, and who lives there. */
-export function PropertyFields({ same, value = {}, rented, tenantName, tenantPhone, optional = false }: { same: boolean; value?: AddressParts; rented: boolean; tenantName?: string | null; tenantPhone?: string | null; optional?: boolean }) {
+export function PropertyFields({ same, value = {}, rented, tenantName, tenantPhone, optional = false, finder = false }: { same: boolean; value?: AddressParts; rented: boolean; tenantName?: string | null; tenantPhone?: string | null; optional?: boolean; finder?: boolean }) {
   return (
     <>
       <style>{hideWhenSame}</style>
       <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="same" value="yes" defaultChecked={same} className="size-6 accent-van" /><span className="font-semibold">Same as their address</span></label>
       <div data-own-address>
-        <AddressBoxes prefix="prop_" value={value} legend={optional ? undefined : 'Property address'} />
+        <AddressBoxes prefix="prop_" value={value} legend={optional ? undefined : 'Property address'} finder={finder} />
       </div>
       <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="rented" value="yes" defaultChecked={rented} className="size-6 accent-van" /><span className="font-semibold">It’s rented out</span></label>
       <fieldset className="space-y-3">

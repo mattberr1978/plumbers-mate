@@ -40,7 +40,7 @@ export default async function NewRecordPage({ searchParams }: { searchParams: Pr
               <form key={k} action={startAction.bind(null, c.id, p.id, k)}><button className={`${bigBtn} ${i === 0 ? 'bg-van text-white' : 'border-2 border-van text-van'}`}>{KIND_LABEL[k]}</button></form>
             ))}
           </div>
-          <AppTabs eng={eng} active="hours" />
+          <AppTabs eng={eng} active="paperwork" />
         </main>
       );
     }
@@ -53,7 +53,7 @@ export default async function NewRecordPage({ searchParams }: { searchParams: Pr
           </ul>
           <Link href={`/inbox/customers/${c.id}/property/new?then=record`} className="flex min-h-12 items-center font-bold text-van underline">+ Add property</Link>
         </div>
-        <AppTabs eng={eng} active="hours" />
+        <AppTabs eng={eng} active="paperwork" />
       </main>
     );
   }
@@ -81,7 +81,7 @@ export default async function NewRecordPage({ searchParams }: { searchParams: Pr
           ))}
         </ul>
       </div>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

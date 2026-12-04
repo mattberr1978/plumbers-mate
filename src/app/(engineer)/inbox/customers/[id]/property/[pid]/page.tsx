@@ -33,11 +33,12 @@ export default async function PropertyPage({ params, searchParams }: { params: P
             value={p ? { line1: p.address, line2: p.line2, town: p.town, postcode: p.postcode } : {}}
             rented={p ? p.rented : c.kind === 'landlord' || c.kind === 'agent'}
             tenantName={p?.tenantName} tenantPhone={formatPhone(p?.tenantPhone)}
+            finder={isFeatureOn(eng, 'addressFinder')}
           />
         </div>
         <button className={`${bigBtn} bg-van text-white`}>Save property</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

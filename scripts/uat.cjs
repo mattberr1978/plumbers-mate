@@ -210,6 +210,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   await g.getByRole('button', { name: 'Weekdays 3pm–7pm, and Saturday 9am–1pm' }).click(); await g.waitForTimeout(800);
   check('H5', 'Ready-made hours: one tap, ticked', (await g.getByRole('button', { name: /Saturday 9am–1pm/ }).innerText()).includes('✓'));
   await g.getByRole('button', { name: 'Weekdays, 3pm–7pm' }).click(); await g.waitForTimeout(800);
+  await g.locator('summary', { hasText: 'Going away?' }).click();
   await g.locator('select[name=until]').selectOption({ index: 5 }); await g.getByRole('button', { name: 'I’m away' }).click(); await g.waitForTimeout(1000);
   await setCaller('07700 900803'); await call(); await press('2'); await say('Service please SE13 5AB');
   t = await textsTo('+447700900803');

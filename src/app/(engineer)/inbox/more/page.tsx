@@ -1,0 +1,77 @@
+import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
+import { getDb } from '@/db/client';
+import { PRESETS, currentPreset } from '@/domain/availability';
+import { getBusinessDetails } from '@/server/business';
+import { isFeatureOn } from '@/server/features';
+import { requireEngineer } from '@/server/session';
+import StatusBar from '@/components/inbox/status-bar';
+import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { logoutAction } from '../../login/actions';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Settings' };
+
+function Row({ href, title, sub, alert }: { href: string; title: string; sub: string; alert?: boolean }) {
+  return (
+    <Link href={href} className="flex min-h-[64px] items-center justify-between gap-3 border-b border-steel bg-white px-4 py-3 last:border-b-0">
+      <span>
+        <span className="block text-[17px] font-bold">{title}</span>
+        <span className={`block text-[14.5px] ${alert ? 'font-bold text-ochre-ink' : 'text-dim'}`}>{sub}</span>
+      </span>
+      <ChevronRight aria-hidden className="size-5 shrink-0 text-dim" />
+    </Link>
+  );
+}
+
+const awayLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/** Set-up things Gary changes now and then: his calls, his business details, ideas, log out. */
+export default async function SettingsHubPage() {
+  const eng = await requireEngineer();
+  const db = await getDb();
+  const preset = currentPreset(eng.settings);
+  const hours = PRESETS.find((p) => p.id === preset)?.label ?? 'Your own hours';
+  const paperwork = isFeatureOn(eng, 'paperwork');
+  const biz = paperwork ? await getBusinessDetails(db, eng.id) : null;
+  const away = eng.settings.away?.until ?? null;
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-lg pb-28">
+      <AppHeader title="Settings" sub="Your calls, your business and your account" />
+      <div className="space-y-5 px-[18px] pt-4">
+        <section>
+          <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Your calls</h2>
+          <StatusBar eng={eng} now={new Date()} variant="card" />
+          <div className="mt-2.5 overflow-hidden rounded-[12px]">
+            <Row href="/inbox/settings" title="Working hours" sub={`Calls ring you: ${hours}`} />
+            <Row href="/inbox/settings?away=1" title="Going away" sub={away ? `Away until ${awayLabel(away)}` : 'Holiday or day off – tell customers when you’re back'} alert={!!away} />
+            <Row href="/inbox/settings/alerts" title="Alerts and texts" sub="How long it rings, your daily summary, urgent alerts" />
+          </div>
+        </section>
+
+        {paperwork && (
+          <section>
+            <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Your business</h2>
+            <div className="overflow-hidden rounded-[12px]">
+              <Row href="/inbox/settings/business" title="Business details" sub={biz ? 'Name, Gas Safe number, bank details and logo' : 'Not filled in yet – they go on every record and invoice'} alert={!biz} />
+              {isFeatureOn(eng, 'invoices') && <Row href="/inbox/invoices/settings" title="Invoice numbers and prices" sub="Your next invoice number and the items you add often" />}
+            </div>
+          </section>
+        )}
+
+        {isFeatureOn(eng, 'feedback') && (
+          <section>
+            <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Help shape Plumbers Mate</h2>
+            <div className="overflow-hidden rounded-[12px]">
+              <Row href="/inbox/feedback" title="Ideas and questions" sub="Tell Matt what would save you time" />
+            </div>
+          </section>
+        )}
+
+        <form action={logoutAction}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel bg-white font-bold">Log out</button></form>
+      </div>
+      <AppTabs eng={eng} active="settings" />
+    </main>
+  );
+}

@@ -60,7 +60,7 @@ export default async function InvoiceSettingsPage({ searchParams }: { searchPara
         ))}
         <button className="min-h-14 w-full rounded-[12px] bg-van text-[17px] font-bold text-white">Save</button>
       </form>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

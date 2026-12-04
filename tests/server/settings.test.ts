@@ -46,6 +46,18 @@ describe('saveHours', () => {
     expect(!r3.ok && r3.errors.ringSeconds).toBeTruthy();
     expect(await settings()).toEqual(before);
   });
+
+  it('the Hours page and the Alerts page each save only their own part', async () => {
+    await saveHours(db, eng.id, form());
+    await saveHours(db, eng.id, { days: form().days.map(() => off) });
+    let s = await settings();
+    expect(s.workdays).toEqual([]);
+    expect([s.ringSeconds, s.digestTime, s.urgentAlert]).toEqual([20, '15:00', true]);
+    await saveHours(db, eng.id, { ringThrough: false, ringSeconds: 30, digestTime: '18:00', urgentAlert: false });
+    s = await settings();
+    expect(s.workdays).toEqual([]);
+    expect([s.ringThrough, s.ringSeconds, s.digestTime, s.urgentAlert]).toEqual([false, 30, '18:00', false]);
+  });
 });
 
 describe('overrides and away', () => {

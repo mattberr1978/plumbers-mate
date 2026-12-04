@@ -23,7 +23,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const [docs, notices] = await Promise.all([listRecords(db, eng.id), listNotices(db, eng.id)]);
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Gas safety records" sub="Landlord (CP12), homeowner and boiler service records" back={{ href: '/inbox/settings', label: 'Hours' }} />
+      <AppHeader title="Gas safety records" sub="Landlord (CP12), homeowner and boiler service records" back={{ href: '/inbox/paperwork', label: 'Paperwork' }} />
       <div className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         <Link href="/inbox/certificates/new" className={`${bigBtn} bg-van text-white`}>New gas safety record</Link>
@@ -58,7 +58,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
           })}
         </ul>
       </div>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

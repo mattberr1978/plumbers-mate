@@ -27,12 +27,12 @@ export default async function EditCustomerPage({ params, searchParams }: { param
         <h2 className="font-cond text-[22px] font-semibold">Who are they?</h2>
         <KindButtons href={(x) => `/inbox/customers/${c.id}/edit?kind=${x}`} current={k} />
         <form action={updateCustomerAction.bind(null, c.id)} className="space-y-4">
-          <CustomerFields kind={k} value={{ firstName: c.firstName, surname: c.surname, companyName: c.companyName ?? (k !== c.kind ? c.name : ''), landlordName: c.landlordName, phone: formatPhone(c.phone), email: c.email, address: { line1: c.billingAddress, line2: c.billingLine2, town: c.billingTown, postcode: c.billingPostcode } }} />
+          <CustomerFields kind={k} value={{ firstName: c.firstName, surname: c.surname, companyName: c.companyName ?? (k !== c.kind ? c.name : ''), landlordName: c.landlordName, phone: formatPhone(c.phone), email: c.email, address: { line1: c.billingAddress, line2: c.billingLine2, town: c.billingTown, postcode: c.billingPostcode } }} finder={isFeatureOn(eng, 'addressFinder')} />
           <p className="text-sm text-dim">Records and invoices you’ve already made keep the details they were made with.</p>
           <button className={`${bigBtn} bg-van text-white`}>Save changes</button>
         </form>
       </div>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }

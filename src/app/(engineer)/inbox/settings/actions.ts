@@ -11,16 +11,19 @@ export interface HoursState { ok: boolean; saved?: boolean; errors: Record<strin
 
 export async function saveHoursAction(_prev: HoursState, form: FormData): Promise<HoursState> {
   const eng = await requireEngineer();
+  // The Hours page sends the days, the Alerts page the rest; each leaves the other's settings alone.
+  const days = form.has('daysShown');
+  const alerts = form.has('alertsShown');
   const input = {
-    days: Array.from({ length: 7 }, (_, i) => ({
+    days: days ? Array.from({ length: 7 }, (_, i) => ({
       on: form.get(`day${i}_on`) === 'on',
       from: String(form.get(`day${i}_from`) ?? ''),
       to: String(form.get(`day${i}_to`) ?? ''),
-    })),
-    ringThrough: form.get('ringThrough') === 'on',
-    ringSeconds: form.get('ringSeconds'),
-    digestTime: String(form.get('digestTime') ?? ''),
-    urgentAlert: form.get('urgentAlert') === 'on',
+    })) : undefined,
+    ringThrough: alerts ? form.get('ringThrough') === 'on' : undefined,
+    ringSeconds: alerts ? form.get('ringSeconds') : undefined,
+    digestTime: alerts ? String(form.get('digestTime') ?? '') : undefined,
+    urgentAlert: alerts ? form.get('urgentAlert') === 'on' : undefined,
     // Only present when the form showed the big job switch.
     bigJobAlert: form.has('bigJobShown') ? form.get('bigJobAlert') === 'on' : undefined,
     // Only present when the form showed the review link box.

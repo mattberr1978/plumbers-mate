@@ -79,6 +79,35 @@ describe('boiler service record', () => {
   });
 });
 
+describe('full-page record helpers (R5)', () => {
+  it('splits the postcode off the end of an address', async () => {
+    const { splitPostcode } = await import('@/domain/gsr');
+    expect(splitPostcode('4 Elm Road, Flat A, SE12 9XX')).toEqual({ address: '4 Elm Road, Flat A', postcode: 'SE12 9XX' });
+    expect(splitPostcode('1 Demo Street, Lee, London se120aa')).toEqual({ address: '1 Demo Street, Lee, London', postcode: 'SE12 0AA' });
+    expect(splitPostcode('Somewhere without one')).toEqual({ address: 'Somewhere without one', postcode: '' });
+  });
+  it('finds the warning notice for an appliance by where and what it is', async () => {
+    const { noticeFor } = await import('@/domain/gsr');
+    const a = done();
+    expect(noticeFor(a, [{ number: 'GWN-0002', location: 'Hall', appliance: 'Fire' }, { number: 'GWN-0003', location: 'Kitchen', appliance: 'Boiler Demo X1' }])).toBe('GWN-0003');
+    expect(noticeFor(a, [{ number: 'GWN-0004', location: 'kitchen', appliance: 'something renamed' }])).toBe('GWN-0004');
+    expect(noticeFor(a, [])).toBeNull();
+  });
+  it('new answers are optional: an old record is still complete without them, and nothing new is pre-ticked', () => {
+    expect(recordProblems(full())).toEqual([]);
+    const a = blankAppliance();
+    expect(a.visualOnly).toBeUndefined();
+    expect(blankRecord('2026-12-01').receivedByPosition).toBeUndefined();
+  });
+  it('copying for next year never copies the new results, notes or who received it', () => {
+    const r = { ...full(), notes: 'n', receivedByName: 'Tom', tenantName: 'Tom', ref: 'J1' };
+    r.appliances[0] = { ...r.appliances[0], visualOnly: 'yes', coHigh: '9', remedial: 'x' };
+    const c = copyForNextYear(r, '2027-12-01');
+    expect(c).not.toHaveProperty('notes'); expect(c).not.toHaveProperty('receivedByName'); expect(c).not.toHaveProperty('ref');
+    expect(c.appliances[0]).not.toHaveProperty('visualOnly'); expect(c.appliances[0]).not.toHaveProperty('coHigh');
+  });
+});
+
 describe('appliance form helpers (C8)', () => {
   it('if it wasn’t inspected, the remaining checks are skipped', () => {
     const a: Appliance = { ...blankAppliance(), location: 'Lounge', type: 'Fire', landlordsAppliance: 'no', inspected: 'no' };

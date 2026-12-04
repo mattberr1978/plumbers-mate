@@ -60,7 +60,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Questions & ideas" />
+      <AppHeader title="Questions & ideas" back={{ href: '/inbox/more', label: 'Settings' }} />
       <div className="space-y-6 px-[18px] py-4">
         <p className="text-van-2">Help shape Plumbers Mate, {first}. Answer what you can – a few words is plenty. Everything here goes straight to Matt and into what gets built next.</p>
         {error && <p role="alert" className="rounded-[10px] bg-alarm-soft p-3 font-semibold text-alarm">{error}</p>}
@@ -89,7 +89,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
           </section>
         )}
       </div>
-      <AppTabs eng={eng} active="ideas" />
+      <AppTabs eng={eng} active="settings" />
     </main>
   );
 }

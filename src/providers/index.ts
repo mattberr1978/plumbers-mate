@@ -5,6 +5,7 @@ import { fakeEmailer, fakeMessenger, fakeTelephony } from './fake/outbox';
 import { diskFileStore } from './fake/files';
 import { fakeTranscriber } from './fake/transcriber';
 import { fakePostcodeLookup, fakeTravelTime } from './fake/geo';
+import { fakeAddressFinder } from './fake/addresses';
 import { rulesReader } from './reader/rules';
 import { claudeReader } from './reader/claude';
 
@@ -19,6 +20,7 @@ export function createFakeProviders(db: Db): Providers {
     transcriber: fakeTranscriber(files),
     travel: fakeTravelTime(),
     postcodes: fakePostcodeLookup(),
+    addresses: fakeAddressFinder(),
     files,
     reader: process.env.ANTHROPIC_API_KEY
       ? claudeReader({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5', fallback: rulesReader() })

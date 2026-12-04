@@ -59,7 +59,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         </ul>
         {!needsProperty && <Link href={`/inbox/customers/${c.id}/property/new`} className="flex min-h-12 items-center font-bold text-van underline">+ Add property</Link>}
       </div>
-      <AppTabs eng={eng} active="hours" />
+      <AppTabs eng={eng} active="paperwork" />
     </main>
   );
 }
