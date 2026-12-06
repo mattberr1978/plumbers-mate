@@ -34,6 +34,8 @@ export interface EngineerSettings {
   away: { until: string } | null;
   /** Feature flags switched for this engineer (see src/domain/features.ts). Missing = use the default. */
   features?: Record<string, boolean>;
+  /** C5: secret in the private phone-calendar address (feature calendarFeed). Reset to make the old link stop working. */
+  calendarSecret?: string;
   /** Invoice choices (feature invoices): the next invoice number to use, and the quick-add items. */
   invoice?: { startNumber?: number; /** Invoice number prefix (I3, Assumed: one prefix; missing = INV). */ prefix?: string; quickItems?: { description: string; pricePence: number }[]; /** Text once, 7 days after the due date (Assumed: off). */ autoReminder?: boolean };
 }
