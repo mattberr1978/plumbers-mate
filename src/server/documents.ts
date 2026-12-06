@@ -19,6 +19,7 @@ import { noticeFromContent, noticeProblems, noticeSections } from '@/domain/warn
 import { isFeatureOn } from './features';
 import { findEngineerById, isOptedOut, recordOutbound } from './enquiries';
 import { getBusinessDetails } from './business';
+import { setDueOnSend } from './invoices';
 
 export class DocumentError extends Error {}
 
@@ -154,6 +155,7 @@ export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: stri
   if (via === 'email' && !d.customerEmail) return { ok: false, error: 'No email address for this customer' };
   if (via === 'sms' && (await isOptedOut(db, eng.id, d.customerPhone!))) return { ok: false, error: 'This customer has asked not to get texts' };
 
+  await setDueOnSend(db, eng, d, clock);
   const token = d.shareToken ?? randomBytes(24).toString('base64url');
   const label = DOCUMENT_TYPES[d.type as DocumentType]?.label.toLowerCase() ?? 'document';
   const url = shareUrl(token);

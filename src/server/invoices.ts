@@ -140,6 +140,14 @@ export async function updateInvoiceDraft(db: Db, eng: Engineer, id: string, rawL
   await save(db, eng, id, buildContent(cleanLines(rawLines), c.vat, c.dueDate, whoOf(c)));
 }
 
+/** First send of a draft: "Pay by" is send date + payment terms, and the content is rebuilt to match. */
+export async function setDueOnSend(db: Db, eng: Engineer, d: Document, clock: Clock): Promise<void> {
+  if (d.type !== 'invoice' || d.status !== 'draft' || !Array.isArray(invoiceContent(d).lines)) return;
+  const biz = (await getBusinessDetails(db, eng.id)) ?? DEFAULT_BUSINESS;
+  const c = invoiceContent(d);
+  await save(db, eng, d.id, buildContent(c.lines, c.vat, dueDate(clock.now(), biz.paymentTermsDays), whoOf(c)));
+}
+
 /** Mark paid, with today's date. Works on a draft (paid on the spot) or a sent invoice. */
 export async function markPaid(db: Db, eng: Engineer, id: string, clock: Clock): Promise<void> {
   mustBeOn(eng);
