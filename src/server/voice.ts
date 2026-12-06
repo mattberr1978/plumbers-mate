@@ -7,6 +7,7 @@ import { ackPhrase, type Clock } from '@/domain/time';
 import { awayLabel, callStatus, isAway } from '@/domain/availability';
 import type { Providers } from '@/providers';
 import { recordingKeyFromUrl } from '@/providers/fake/transcriber';
+import { isFeatureOn } from './features';
 import { applyReading } from './reading';
 import { acknowledge, createOrAttachEnquiry, enrichEnquiry, findEngineerById, findEngineerByNumber, getEnquiry, onceEvent } from './enquiries';
 
@@ -37,10 +38,11 @@ function menuTwiml(eng: Engineer, attempt: number, now: Date): string {
   );
 }
 
-function recordTwiml(jobType: string | null): string {
+function recordTwiml(jobType: string | null, askCode = false): string {
   const action = `/api/voice/recording${jobType ? `?job=${jobType}` : ''}`;
+  const code = askCode ? ' If your boiler is showing a code, say it and the make – it helps us bring the right parts.' : '';
   return response(
-    say("Your message will be recorded. Please say your name, your postcode, and briefly what's wrong, after the tone."),
+    say(`Your message will be recorded. Please say your name, your postcode, and briefly what's wrong, after the tone.${code}`),
     `<Record maxLength="120" playBeep="true" action="${esc(action)}" method="POST"/>`,
     say('Sorry, we did not get a message. Goodbye.'),
     HANGUP,
@@ -123,7 +125,7 @@ export const handleMenu: VoiceHandler = async (db, p, form, clock, query = {}) =
   const attempt = Number(query.attempt ?? '1');
   if (!job && attempt < 2) return menuTwiml(eng, attempt + 1, clock.now());
   await markRecordStarted(db, eng.id, form.get('CallSid') ?? '');
-  return recordTwiml(job);
+  return recordTwiml(job, job === 'no_heat' && isFeatureOn(eng, 'faultCodes'));
 };
 
 export const handleRecording: VoiceHandler = async (db, p, form, clock, query = {}) => {

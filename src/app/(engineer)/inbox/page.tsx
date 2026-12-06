@@ -52,6 +52,7 @@ export default async function InboxPage() {
                       <span className="truncate">{r.name ?? (r.phoneKind === 'withheld' ? 'Number withheld' : r.jobLabel)}</span>
                     </span>
                     <span className="mt-[3px] block truncate text-base leading-snug text-van-2">{r.summary ?? (r.name ? r.jobLabel : 'Listen to the message')}</span>
+                    {r.fault && <span className="mt-1 block truncate text-sm font-bold text-van" data-testid="fault-line">{r.fault}</span>}
                     {r.seenBefore && <span className="mt-1 block truncate text-sm font-bold text-ochre-ink" data-testid="seen-before">{seenBeforeNote(r.seenBefore)}</span>}
                     <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
                       <FlagBadges flags={flags} />

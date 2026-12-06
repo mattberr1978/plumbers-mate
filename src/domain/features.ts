@@ -111,6 +111,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  faultCodes: {
+    label: 'Fault codes',
+    description: 'The first text and the answerphone for a breakdown ask the customer for the code on the boiler and the make. The code shows on the enquiry with a short “likely” meaning and the manufacturer’s link, plus a button to copy make, model and code for Gary’s manuals app. Lockout and low-pressure codes count as no heat in the inbox order.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

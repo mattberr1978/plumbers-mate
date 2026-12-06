@@ -12,6 +12,8 @@ import { isFeatureOn } from '@/server/features';
 import { seenBefore } from '@/server/repeat';
 import { seenBeforeNote } from '@/domain/repeat';
 import { getEnquiry } from '@/server/enquiries';
+import { enquiryFault } from '@/server/inbox';
+import { FAULT_FOOTER } from '@/domain/fault-codes';
 import { activeBooking, bookingText } from '@/server/bookings';
 import { requireEngineer } from '@/server/session';
 import { FlagBadges, PIPE_BG, pipeTone, travelText, whenLabel } from '@/components/inbox/bits';
@@ -54,6 +56,8 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const paperworkOn = isFeatureOn(eng, 'paperwork');
   const savedCustomer = paperworkOn ? await customerForEnquiry(db, eng.id, e.id) : null;
 
+  const fault = enquiryFault(eng, e);
+
   const band = travelBand(e.travelMinutes, eng.settings);
   const away = travelText(band, e.travelMinutes);
   const tone = pipeTone(e.flags, e.urgency);
@@ -91,6 +95,24 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         {e.summary && <p className="mt-4 text-[22px] leading-[1.3] font-bold">{e.summary}</p>}
         {flags.length > 0 && <div className="mt-2.5"><FlagBadges flags={flags} large /></div>}
         {e.flags.includes('gas_smell') && <p className="mt-3 rounded-[12px] bg-alarm-soft px-3.5 py-2.5 font-bold text-alarm">They mentioned a gas smell – check they’ve rung 0800 111 999.</p>}
+        {fault && (
+          <div className="mt-3 rounded-[12px] border-l-4 border-van bg-white px-3.5 py-2.5" data-testid="fault-box">
+            <details>
+              <summary className="cursor-pointer text-[15.5px] font-bold text-van" data-testid="fault-line">{fault.line}</summary>
+              {fault.match.entry && (
+                <div className="mt-2 text-[15px] text-van-2">
+                  <p className="font-bold">Code {fault.match.code}: {fault.match.entry.meaning}</p>
+                  <p className="mt-1">Likely causes:</p>
+                  <ul className="ml-5 list-disc">{fault.match.entry.likely.map((l) => <li key={l}>{l}</li>)}</ul>
+                </div>
+              )}
+              {fault.match.families && <p className="mt-2 text-sm text-dim">For {fault.match.make} {fault.match.families}.</p>}
+              {fault.match.source && <a href={fault.match.source} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-11 items-center font-bold text-van underline">{fault.match.make} manuals and help ›</a>}
+              <p className="mt-1 text-sm text-dim">{FAULT_FOOTER}</p>
+            </details>
+            <div className="mt-2.5"><CopyToGasApp text={fault.copy} label="Copy make, model and code" app="your manuals app" /></div>
+          </div>
+        )}
         {conversion && <p className="mt-3 border-l-4 border-ochre py-1 pl-3 text-[15.5px] text-ochre-ink">{conversion}</p>}
 
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[15.5px]">
