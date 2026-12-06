@@ -8,7 +8,6 @@ import { movePencilled, removePencilled } from '@/server/rebook';
 import { sendOnMyWay } from '@/server/onmyway';
 import { getProviders } from '@/providers';
 import { requireEngineer } from '@/server/session';
-import { getProviders } from '@/providers';
 import { addressParts } from '@/domain/customer';
 import type { BookingSlot } from '@/domain/booking';
 import type { ContactWay, JobKind } from '@/domain/new-job';
