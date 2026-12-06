@@ -13,10 +13,10 @@ export function CallButton({ number, href, className = '', size = 'lg' }: { numb
   );
 }
 
-export function SecondaryButton({ href, children, onInk = false, className = '' }: { href: string; children: React.ReactNode; onInk?: boolean; className?: string }) {
+export function SecondaryButton({ href, children, onInk = false, quote = false, className = '' }: { quote?: boolean; href: string; children: React.ReactNode; onInk?: boolean; className?: string }) {
   const colors = onInk ? 'border-cream/70 text-cream hover:bg-white/10' : 'border-ink text-ink hover:bg-ink/5';
   return (
-    <a href={href} className={`inline-flex min-h-14 items-center justify-center rounded-md border-[1.5px] px-6 text-lg font-semibold transition-colors ${colors} ${focus} ${className}`}>
+    <a href={href} data-quote={quote ? '' : undefined} className={`inline-flex min-h-14 items-center justify-center rounded-md border-[1.5px] px-6 text-lg font-semibold transition-colors ${colors} ${focus} ${className}`}>
       {children}
     </a>
   );
