@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BadgeCheck, CalendarClock, CheckCircle2, ClipboardCheck, Flame, House, MapPin, MessageSquareText, PhoneCall, Star, Wrench, Camera, ShieldAlert } from 'lucide-react';
+import { BadgeCheck, CalendarClock, CheckCircle2, ClipboardCheck, Flame, House, MapPin, MessageSquareText, PhoneCall, Star, Wrench, ShieldAlert } from 'lucide-react';
 import { config } from '@/config';
 import { formatHour } from '@/domain/time';
 import { usualStart } from '@/domain/availability';
@@ -12,6 +12,7 @@ import { isFeatureOn } from '@/server/features';
 import EnquiryForm from '@/components/site/enquiry-form';
 import FlameMark from '@/components/site/flame-mark';
 import { CallButton, SecondaryButton } from '@/components/site/buttons';
+import MobileBar from '@/components/site/mobile-bar';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,10 +60,9 @@ export default async function EngineerSite({ params }: Props) {
   const demo = isDemo();
   const jsonLd = buildLocalBusinessJsonLd(eng, siteUrl(eng));
   const realReviews = eng.branding.reviews.filter((r) => !r.text.startsWith('['));
-  const placeholderReviews = eng.branding.reviews.length - realReviews.length;
 
   return (
-    <div className="bg-cream pb-20 font-sans text-[17px] leading-[27px] text-body md:pb-0">
+    <div data-site className="bg-cream pb-20 font-sans text-[17px] leading-[27px] text-body md:pb-0">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
       <div role="note" className="flex items-center justify-center gap-2 bg-[#fef2f2] px-4 py-2 text-center text-[15px] font-semibold text-[#991b1b]">
@@ -79,7 +79,7 @@ export default async function EngineerSite({ params }: Props) {
           <nav aria-label="Main" className="hidden items-center gap-6 text-[15px] font-semibold text-ink md:flex">
             <a href="#services" className="hover:text-primary">Services</a>
             <a href="#areas" className="hover:text-primary">Areas</a>
-            <a href="#enquiry" className="hover:text-primary">Enquire</a>
+            <a href="#enquiry" className="hover:text-primary">Message {first}</a>
           </nav>
           <span className="hidden sm:block"><CallButton number={eng.businessNumber} href={call} size="sm" /></span>
         </div>
@@ -101,7 +101,7 @@ export default async function EngineerSite({ params }: Props) {
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <CallButton number={eng.businessNumber} href={call} />
-                <SecondaryButton href="#enquiry" onInk>Get a boiler quote</SecondaryButton>
+                <SecondaryButton href="#enquiry" onInk quote>Get a boiler quote</SecondaryButton>
               </div>
             </div>
 
@@ -140,7 +140,7 @@ export default async function EngineerSite({ params }: Props) {
                     <li key={t} className="flex gap-3"><CheckCircle2 className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" /><span className="text-ink">{t}</span></li>
                   ))}
                 </ul>
-                <a href="#enquiry" className="mt-7 inline-flex min-h-12 items-center rounded-md bg-ink px-5 font-bold text-cream hover:bg-ink/90 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2">Ask for a boiler quote</a>
+                <a href="#enquiry" data-quote className="mt-7 inline-flex min-h-12 items-center rounded-md bg-ink px-5 font-bold text-cream hover:bg-ink/90 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2">Get a boiler quote</a>
               </article>
               <ul className="divide-y divide-line rounded-lg border border-line bg-paper">
                 {OTHER_SERVICES.map(({ icon: Icon, title, body }) => (
@@ -186,11 +186,7 @@ export default async function EngineerSite({ params }: Props) {
               <p className={`${eyebrow} text-primary`}>Meet {first}</p>
               <h2 className={`mt-2 ${h2}`}>A local engineer, not a call centre</h2>
               {eng.branding.about && <p className="mt-4 max-w-prose">{eng.branding.about}</p>}
-              {demo && (
-                <div className="mt-8 grid aspect-[4/3] place-items-center rounded-lg border-2 border-dashed border-line bg-paper text-center text-muted">
-                  <div><Camera className="mx-auto size-8" aria-hidden="true" /><p className="mt-2 text-[15px]">Photo of {first} and the van goes here<br /><span className="text-[13px]">(only shown in the demo)</span></p></div>
-                </div>
-              )}
+              {demo && <p className="mt-8 text-[15px] text-muted">Your photo and Google reviews appear here.</p>}
             </div>
             <div className="self-start rounded-lg border border-line bg-paper p-7">
               <h2 id="areas-h" className="font-display text-[28px] leading-[34px] font-extrabold tracking-[-0.02em] text-ink">Areas covered</h2>
@@ -207,15 +203,15 @@ export default async function EngineerSite({ params }: Props) {
           </div>
         </section>
 
-        {(realReviews.length > 0 || (demo && placeholderReviews > 0)) && (
+        {realReviews.length > 0 && (
           <section aria-labelledby="reviews-h" className="bg-ink text-cream">
             <div className="mx-auto max-w-6xl px-5 py-16 md:py-20">
               <h2 id="reviews-h" className="font-display text-[32px] leading-[38px] font-extrabold tracking-[-0.02em] md:text-[40px] md:leading-[46px]">What customers say</h2>
               <ul className="mt-8 grid gap-5 md:grid-cols-2">
-                {(realReviews.length ? realReviews : eng.branding.reviews).map((r, i) => (
-                  <li key={i} className={`rounded-lg p-6 ${realReviews.length ? 'bg-white/5 ring-1 ring-white/10' : 'border-2 border-dashed border-white/25'}`}>
-                    {realReviews.length > 0 && <div className="flex gap-0.5 text-accent" aria-hidden="true">{Array.from({ length: 5 }, (_, k) => <Star key={k} className="size-4 fill-current" />)}</div>}
-                    <blockquote className="mt-3 text-[19px] leading-[30px]">{realReviews.length ? `“${r.text}”` : r.text}</blockquote>
+                {realReviews.map((r, i) => (
+                  <li key={i} className="rounded-lg bg-white/5 p-6 ring-1 ring-white/10">
+                    <div className="flex gap-0.5 text-accent" aria-hidden="true">{Array.from({ length: 5 }, (_, k) => <Star key={k} className="size-4 fill-current" />)}</div>
+                    <blockquote className="mt-3 text-[19px] leading-[30px]">“{r.text}”</blockquote>
                     <p className="mt-3 text-[15px] font-semibold text-on-ink-muted">— {r.author}</p>
                   </li>
                 ))}
@@ -258,10 +254,7 @@ export default async function EngineerSite({ params }: Props) {
       </footer>
 
       {/* Mobile: call and enquire always within thumb reach */}
-      <div className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 gap-2 border-t border-line bg-cream/95 p-3 backdrop-blur md:hidden">
-        <CallButton number={eng.businessNumber} href={call} size="sm" className="w-full" />
-        <a href="#enquiry" className="inline-flex min-h-11 items-center justify-center rounded-md border-[1.5px] border-ink font-semibold text-ink">Send enquiry</a>
-      </div>
+      <MobileBar first={first} callHref={call} number={eng.businessNumber} />
     </div>
   );
 }

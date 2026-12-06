@@ -60,3 +60,9 @@ body {
 
 /* Gas-smell pipe tag: striped like hazard tape so it reads without colour. */
 .pipe-alarm { background: repeating-linear-gradient(135deg, var(--color-alarm) 0 8px, var(--color-alarm-2) 8px 16px); }
+
+/* Customer website: a clear 2px orange ring for keyboard users on links, buttons and form boxes. */
+[data-site] a:focus-visible, [data-site] button:focus-visible, [data-site] input:focus-visible, [data-site] select:focus-visible, [data-site] textarea:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
