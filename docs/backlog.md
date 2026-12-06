@@ -137,6 +137,25 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 ---
 
+### Z1 · Remote troubleshooting – sort it by phone, safely
+**Flag:** `remoteFix` (demo on, live off)
+**Needs:** G5 (fault codes), D2
+**Why:** lots of breakdown calls are things the customer can put right themselves (low pressure, a tripped boiler, a frozen condensate pipe, the timer, no gas credit). Gary wants to talk them through it from the van – but **safety comes first, every time**, and only things a householder is allowed to do.
+**Done when:**
+- A **Troubleshoot** button on any breakdown / no-heat enquiry opens a step-by-step guide Gary follows while on the phone or by text. One question per screen, big Yes / No / Not sure buttons, a progress line, and **Back**.
+- **Safety gate first, always (can't be skipped):**
+  1. "Can they smell gas?" → **Stop.** Shows and texts: "Please don't use switches or flames, open windows, turn off the gas at the meter if you can, leave the property and call the National Gas Emergency Service on 0800 111 999 now." Marks the enquiry 🔴 gas.
+  2. "Is a CO alarm sounding, or does anyone have headaches, dizziness or sickness that eases when they go outside?" → **Stop.** "Turn the boiler off, open windows, get everyone outside, call 0800 111 999 – and 999 or NHS 111 if anyone feels unwell." Marks 🔴.
+  3. "Any water leaking from the boiler, scorch marks, or burning or electrical smells?" → "Please switch it off at the fused spur and don't use it – Gary will come out." Visit needed.
+  4. "Is anyone vulnerable without heating (elderly, baby, unwell)?" → flags priority and offers to book today.
+- **Then the common faults, user-level checks only** (from manufacturers' *user* guides, never service manuals): gas supply (do other gas appliances work? prepay meter credit?), power to the boiler, thermostat and timer settings, **low pressure** (gauge below 1 bar → topping up with the filling loop, only if they're comfortable; text has the steps and "stop if unsure"), **reset** (one reset only; if it locks out again → visit), **frozen condensate pipe** (cold weather + gurgling / fault code → pour warm, not boiling, water along the outside pipe), radiator bleeding, hot water but no heating / heating but no hot water. Uses the fault code from G5 when there is one to jump to the right branch.
+- **Never** suggests removing the boiler cover, touching gas valves or parts, or anything that needs a Gas Safe engineer; every customer text ends "If you're unsure at any point, stop and leave it for Gary."
+- **Polite texts at each step** (one tap, editable before sending, from his business number, never to opted-out numbers), e.g. "Hi Sam, it's Gary. Could you check the pressure gauge on the front of the boiler – is the needle below 1? A photo is fine too." Customer replies and photos land on the enquiry.
+- **Outcome:** Fixed by phone (optional note; customer gets "Glad that's sorted – any problems, just reply here") · Visit needed (straight into booking with notes of what's been ruled out and parts to bring) · Unsafe – switched off (warning note recorded; prompts a warning notice R3 at the visit). Everything Gary saw and sent is kept on the enquiry as a timeline.
+- **Gary approves the wording:** the step texts live in one file (`src/domain/troubleshoot.ts`) with a plain-English review list; add a question for Gary: "Please read the troubleshooting steps – anything you'd change or never ask a customer to do?"
+- Tests: the safety gate always comes first and gas/CO answers always end the guide with the emergency text; no step reachable without passing it; opted-out numbers get nothing; demo journey runs a low-pressure fix and a gas-smell stop.
+**Touches:** new `src/domain/troubleshoot.ts`, new `src/server/troubleshoot.ts`, enquiry page + new `/inbox/[id]/troubleshoot`, templates, `data/gary-questions.json`, journeys.
+
 ## Ready once its "Needs" are merged
 
 ### C7 · Several properties, one visit (landlords)
