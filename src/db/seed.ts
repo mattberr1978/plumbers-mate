@@ -32,6 +32,9 @@ export async function seedDemo(db: Db): Promise<boolean> {
       settings: DEFAULT_SETTINGS,
       branding: {
         ownerFirstName: GARY_FIRST_NAME,
+        // A made-up logo for the fictional demo business (public/demo/). Also printed on his records and invoices.
+        logoUrl: '/demo/gary-gas-logo.svg',
+        markUrl: '/demo/gary-gas-mark.svg',
         about: 'Gary is a Gas Safe registered engineer based in Lee. Day to day he services boilers across South-East London, so he has seen most makes and most faults. He works for himself, so the person you speak to is the person who turns up.',
         areas: ['Lee', 'Lewisham', 'Hither Green', 'Blackheath', 'Eltham', 'Grove Park', 'Catford', 'Bromley'],
         reviews: [

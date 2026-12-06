@@ -20,7 +20,7 @@ export default async function SignPage({ params, searchParams }: { params: Promi
   if (!found || found.doc.status !== 'draft') notFound();
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Sign" sub={found.doc.number} back={{ href: `/inbox/certificates/${id}`, label: 'Record' }} />
+      <AppHeader title="Sign" sub={found.doc.number} back={{ href: `/inbox/certificates/${id}`, label: found.doc.number }} />
       <form action={signAction.bind(null, id)} className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
         <p className="text-dim">By signing you confirm the gas safety checks were done on the appliances and flues listed.{found.record.engineerSignature ? ' You’ve signed already – signing again replaces it.' : ''}</p>

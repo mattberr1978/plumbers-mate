@@ -1,11 +1,11 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { HEARD_ABOUT } from '@/domain/heard-about';
 import InstallFields, { BoilerPhotoInputs, PhotoInputs } from '@/components/install-fields';
 import { sendEnquiry, type EnquiryFormState } from '@/app/site/[slug]/actions';
 
-const field = 'mt-1 w-full min-h-12 rounded-sm border border-line bg-paper px-3 py-3 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+const field = 'mt-1 w-full min-h-12 rounded-sm border border-line bg-paper px-3 py-3 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
 const JOBS = [
   { value: 'no_heat', label: 'No heating or hot water' },
@@ -16,13 +16,33 @@ const JOBS = [
 ];
 
 function Err({ msg, id }: { msg?: string; id: string }) {
-  return msg ? <p id={id} className="mt-1 text-[15px] font-semibold text-[#991b1b]">{msg}</p> : null;
+  return msg ? <p id={id} tabIndex={-1} role="alert" className="mt-1 text-[15px] font-semibold text-[#991b1b] focus:outline-none">{msg}</p> : null;
 }
 
 export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout = false, boilerPhotos = false }: { slug: string; first: string; callbackFrom: string; askHeardAbout?: boolean; boilerPhotos?: boolean }) {
   const [state, action, pending] = useActionState<EnquiryFormState, FormData>(sendEnquiry.bind(null, slug), { ok: false, errors: {} });
   const [job, setJob] = useState('');
   const e = state.errors;
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Quote buttons (data-quote) pre-pick "New boiler"; so does ?job=install in the link.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('job') === 'install') setJob('install');
+    const onClick = (ev: MouseEvent) => {
+      if ((ev.target as Element | null)?.closest?.('[data-quote]')) setJob('install');
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
+
+  // After a failed send, take the person to the first thing to fix.
+  useEffect(() => {
+    if (state.ok) { window.dispatchEvent(new Event('enquiry-sent')); return; }
+    if (!Object.keys(state.errors).length) return;
+    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? document.getElementById('err-form') ?? document.getElementById('err-install');
+    target?.focus();
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [state]);
 
   if (state.ok) {
     return (
@@ -34,7 +54,7 @@ export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout =
   }
 
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form ref={formRef} action={action} className="space-y-4" noValidate>
       <div className="hidden" aria-hidden="true">
         <label>Website <input name="website" tabIndex={-1} autoComplete="off" /></label>
       </div>

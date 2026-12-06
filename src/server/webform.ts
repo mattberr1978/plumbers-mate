@@ -1,9 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, gte, count } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { enquiries, type Engineer } from '@/db/schema';
-import { normalisePhone } from '@/domain/phone';
+import { normalisePhone, storedPhone } from '@/domain/phone';
 import { extractPostcode } from '@/domain/postcode';
 import { HEARD_ABOUT_VALUES, type HeardAbout } from '@/domain/heard-about';
 import { isFeatureOn } from './features';
@@ -35,6 +35,22 @@ const Base = z.object({
   jobType: z.enum(JOB_TYPES, { message: 'Please choose what you need' }),
   message: z.string().trim().max(2000).optional(),
 });
+
+/** Spam caps: at most this many website enquiries per engineer per hour, and per phone number per day. */
+export const WEB_FORM_MAX_PER_HOUR = 20;
+export const WEB_FORM_MAX_PER_PHONE_PER_DAY = 3;
+
+async function overWebFormCap(db: Db, eng: Engineer, rawPhone: string, now: Date): Promise<boolean> {
+  const phone = storedPhone(rawPhone);
+  return withTenant(db, eng.id, async (tx) => {
+    const web = eq(enquiries.source, 'web_form');
+    const [{ n: hour }] = await tx.select({ n: count() }).from(enquiries).where(and(web, gte(enquiries.createdAt, new Date(now.getTime() - 3_600_000))));
+    if (hour >= WEB_FORM_MAX_PER_HOUR) return true;
+    if (!phone) return false;
+    const [{ n: day }] = await tx.select({ n: count() }).from(enquiries).where(and(web, eq(enquiries.customerPhone, phone), gte(enquiries.createdAt, new Date(now.getTime() - 86_400_000))));
+    return day >= WEB_FORM_MAX_PER_PHONE_PER_DAY;
+  });
+}
 
 export async function submitWebEnquiry(db: Db, p: Providers, eng: Engineer, input: WebEnquiryInput, clock: Clock): Promise<WebEnquiryResult> {
   if (input.website && input.website.trim()) return { ok: true };
@@ -69,6 +85,10 @@ export async function submitWebEnquiry(db: Db, p: Providers, eng: Engineer, inpu
   if (Object.keys(errors).length || !base.success) return { ok: false, errors };
 
   const data = base.data;
+  if (await overWebFormCap(db, eng, data.phone, clock.now())) {
+    console.warn(`Website form cap reached for engineer ${eng.id}: enquiry ignored`);
+    return { ok: true };
+  }
   const heardAbout = isFeatureOn(eng, 'heardAbout') ? (HEARD_ABOUT_VALUES as string[]).find((v) => v === input.heardAbout) as HeardAbout | undefined : undefined;
   const { enquiry } = await createOrAttachEnquiry(
     db,

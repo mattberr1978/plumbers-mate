@@ -20,7 +20,7 @@ export default async function EditInvoicePage({ params, searchParams }: { params
   if (d.status !== 'draft') redirect(`/inbox/documents/${id}`);
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={`Change ${d.number}`} sub={d.customerName} back={{ href: `/inbox/documents/${id}`, label: 'Invoice' }} />
+      <AppHeader title={`Change ${d.number}`} sub={d.customerName} back={{ href: `/inbox/documents/${id}`, label: d.number }} />
       <form action={updateInvoiceAction.bind(null, id)} className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
         <LineRows lines={invoiceContent(d).lines} blanks={2} />

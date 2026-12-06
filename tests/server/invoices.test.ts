@@ -31,6 +31,23 @@ beforeEach(async () => {
 
 it('is a feature, on in the demo and off for real engineers', () => { expect(FEATURES.invoices).toMatchObject({ demo: true, live: false }); });
 
+describe('Pay by date is set when first sent (U1)', () => {
+  it('drafted 1 Dec, 14-day terms, sent 20 Dec → due 3 Jan', async () => {
+    const d = await inv();
+    expect(invoiceContent(d).dueDate).toBe('2026-12-15');
+    expect((await sendDocument(db, p, eng, d.id, 'sms', fixedClock('2026-12-20T10:00:00Z'))).ok).toBe(true);
+    const c = invoiceContent((await getDocument(db, eng.id, d.id))!);
+    expect(c.dueDate).toBe('2027-01-03');
+    expect(JSON.stringify(c.sections)).toContain('3 January 2027');
+  });
+  it('re-sending does not move it again', async () => {
+    const d = await inv();
+    await sendDocument(db, p, eng, d.id, 'sms', fixedClock('2026-12-20T10:00:00Z'));
+    await sendDocument(db, p, eng, d.id, 'sms', fixedClock('2026-12-30T10:00:00Z'));
+    expect(invoiceContent((await getDocument(db, eng.id, d.id))!).dueDate).toBe('2027-01-03');
+  });
+});
+
 describe('creating an invoice', () => {
   it('fills in customer, property, total and due date (14 days)', async () => {
     const prop = await addProperty(db, eng, customerId, { address: '4 Elm Rd', postcode: 'SE12 9XX' });

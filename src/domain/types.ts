@@ -42,7 +42,9 @@ export interface Branding {
   ownerFirstName: string;
   areas: string[];
   reviews: { author: string; text: string }[];
+  /** Demo only for now: the full logo (name included) for the website header, and its square mark for small spaces. */
   logoUrl?: string;
+  markUrl?: string;
   primaryColor?: string;
   /** A few plain sentences about the engineer, in their words. Shown in "Meet …" when present. */
   about?: string;

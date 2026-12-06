@@ -1,4 +1,7 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { isDemo } from './demo';
 import { and, desc, eq, like } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
@@ -19,6 +22,7 @@ import { noticeFromContent, noticeProblems, noticeSections } from '@/domain/warn
 import { isFeatureOn } from './features';
 import { findEngineerById, isOptedOut, recordOutbound } from './enquiries';
 import { getBusinessDetails } from './business';
+import { setDueOnSend } from './invoices';
 
 export class DocumentError extends Error {}
 
@@ -100,7 +104,8 @@ function toPdfDocument(d: Document): PdfDocument {
  * Invoices get their own layout (I3). Landlord and homeowner gas safety records print on the one-page landscape grid (R5) when gas certificates are on;
  * everything else (and service records) uses the shared template as before.
  */
-async function renderPdf(db: Db, eng: Pick<Engineer, 'id' | 'settings'>, biz: BusinessDetails, d: Document, publicLink = false): Promise<Uint8Array> {
+async function renderPdf(db: Db, eng: Pick<Engineer, 'id' | 'settings' | 'branding'>, details: BusinessDetails, d: Document, publicLink = false): Promise<Uint8Array> {
+  const biz = details.logo ? details : { ...details, logo: demoLogo(eng) };
   const inv = d.type === 'invoice' ? (d.content as unknown as InvoiceContent) : null;
   if (inv?.lines) {
     return renderInvoicePdf(biz, {
@@ -134,6 +139,13 @@ export async function documentPdf(db: Db, engId: string, d: Document): Promise<U
   return renderPdf(db, eng, biz, d);
 }
 
+/** Demo only: the fictional business's logo (PNG next to its SVG in public/) until the engineer uploads their own. */
+function demoLogo(eng: Pick<Engineer, 'branding'>): string {
+  const url = eng.branding.logoUrl;
+  if (!isDemo() || !url?.startsWith('/demo/')) return '';
+  try { return readFileSync(path.join(process.cwd(), 'public', url.replace(/\.svg$/, '.png'))).toString('base64'); } catch { return ''; }
+}
+
 export interface SendResult { ok: boolean; error?: string }
 
 /**
@@ -154,6 +166,7 @@ export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: stri
   if (via === 'email' && !d.customerEmail) return { ok: false, error: 'No email address for this customer' };
   if (via === 'sms' && (await isOptedOut(db, eng.id, d.customerPhone!))) return { ok: false, error: 'This customer has asked not to get texts' };
 
+  await setDueOnSend(db, eng, d, clock);
   const token = d.shareToken ?? randomBytes(24).toString('base64url');
   const label = DOCUMENT_TYPES[d.type as DocumentType]?.label.toLowerCase() ?? 'document';
   const url = shareUrl(token);
@@ -196,7 +209,7 @@ export async function getPublicDocument(db: Db, token: string): Promise<PublicDo
   const [d] = await db.select().from(documents).where(eq(documents.shareToken, token));
   if (!d || d.status === 'void') return null;
   const [biz] = await db.select().from(businessDetails).where(eq(businessDetails.engineerId, d.engineerId));
-  const [eng] = await db.select({ id: engineers.id, businessName: engineers.businessName, settings: engineers.settings }).from(engineers).where(eq(engineers.id, d.engineerId));
+  const [eng] = await db.select({ id: engineers.id, businessName: engineers.businessName, settings: engineers.settings, branding: engineers.branding }).from(engineers).where(eq(engineers.id, d.engineerId));
   if (!biz || !eng) return null;
   return { pdf: await renderPdf(db, eng, { ...DEFAULT_BUSINESS, ...biz.details }, d, true), number: d.number, label: DOCUMENT_TYPES[d.type as DocumentType]?.label ?? 'Document', businessName: eng.businessName };
 }

@@ -3,9 +3,11 @@ import { getDb } from '@/db/client';
 import { ACTIONS, CLASSIFICATIONS, noticeProblems } from '@/domain/warning';
 import { getBusinessDetails } from '@/server/business';
 import { getNotice } from '@/server/notices';
+import { getDocument } from '@/server/documents';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { PLACES } from '../../../back';
 import { saveNoticeAction } from '../../notice-actions';
 import { Choice, Text, YN, bigBtn, input } from '../../fields';
 import { SignaturePad } from '../../[id]/sign/signature-pad';
@@ -23,7 +25,8 @@ export default async function NoticePage({ params, searchParams }: { params: Pro
   const { doc, notice: n } = found;
   if (doc.status !== 'draft') redirect(`/inbox/documents/${doc.id}`);
   const problems = noticeProblems(n);
-  const back = n.recordId ? { href: `/inbox/certificates/${n.recordId}`, label: 'Record' } : { href: '/inbox/certificates', label: 'Records' };
+  const record = n.recordId ? await getDocument(db, eng.id, n.recordId) : null;
+  const back = record ? { href: `/inbox/certificates/${record.id}`, label: record.number } : PLACES.records;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={doc.number} sub="Gas warning notice" back={back} />

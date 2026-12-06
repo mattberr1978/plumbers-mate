@@ -8,12 +8,13 @@ import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { createInvoiceAction } from '../actions';
 import { LineRows } from '../lines-form';
+import { backTo, withFrom } from '../../back';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'New invoice' };
 
-export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ customer?: string; property?: string; line?: string; q?: string; error?: string }> }) {
-  const { customer, property, line, q, error } = await searchParams;
+export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ customer?: string; property?: string; line?: string; q?: string; error?: string; from?: string }> }) {
+  const { customer, property, line, q, error, from } = await searchParams;
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'invoices') || !isFeatureOn(eng, 'paperwork')) notFound();
   const db = await getDb();
@@ -24,11 +25,12 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     const all = await pickList(db, eng.id, q);
     return (
       <main className="mx-auto min-h-dvh max-w-lg pb-28">
-        <AppHeader title="New invoice" sub="Who’s it for?" back={{ href: '/inbox/invoices', label: 'Money' }} />
+        <AppHeader title="New invoice" sub="Who’s it for?" back={backTo(from, 'paperwork')} />
         <div className="space-y-4 px-[18px] pt-4">
           <Link href="/inbox/customers/new?then=invoice" className="flex min-h-14 w-full items-center justify-center rounded-[12px] bg-van text-[17px] font-bold text-white">New customer</Link>
           <form className="flex gap-2" role="search">
             {lineText && <input type="hidden" name="line" value={lineText} />}
+            {from && <input type="hidden" name="from" value={from} />}
             <input name="q" defaultValue={q ?? ''} placeholder="Name, street or postcode" aria-label="Search customers" className="min-h-12 min-w-0 flex-1 rounded-[12px] border-2 border-steel bg-white px-3 text-base" />
             <button className="min-h-12 rounded-[12px] border-2 border-steel px-4 font-bold">Search</button>
           </form>
@@ -36,7 +38,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
             {all.length === 0 && <li className="text-dim">{q ? 'Nobody found.' : 'No customers yet.'} Add them with New customer.</li>}
             {all.map(({ customer: x, properties }) => (
               <li key={x.id}>
-                <Link href={`/inbox/invoices/new?customer=${x.id}${keepLine}`} className="block rounded-[12px] bg-white p-4"><b className="text-[17px]">{x.name}</b>{properties[0] && <span className="block text-dim">{propertyAddress(properties[0])}{properties.length > 1 ? ` and ${properties.length - 1} more` : ''}</span>}</Link>
+                <Link href={withFrom(`/inbox/invoices/new?customer=${x.id}${keepLine}`, from)} className="block rounded-[12px] bg-white p-4"><b className="text-[17px]">{x.name}</b>{properties[0] && <span className="block text-dim">{propertyAddress(properties[0])}{properties.length > 1 ? ` and ${properties.length - 1} more` : ''}</span>}</Link>
               </li>
             ))}
           </ul>
@@ -51,7 +53,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   const fromProperty = props.find((p) => p.id === property);
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="New invoice" sub={c.name} back={{ href: `/inbox/invoices/new${lineText ? `?line=${encodeURIComponent(lineText)}` : ''}`, label: 'Who’s it for?' }} />
+      <AppHeader title="New invoice" sub={c.name} back={{ href: withFrom(`/inbox/invoices/new${lineText ? `?line=${encodeURIComponent(lineText)}` : ''}`, from), label: 'Who’s it for?' }} />
       <form action={createInvoiceAction.bind(null, c.id)} className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
         <div className="group space-y-3 rounded-[12px] bg-white p-4" data-testid="job-address">

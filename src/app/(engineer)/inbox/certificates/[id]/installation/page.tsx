@@ -21,7 +21,7 @@ export default async function InstallationPage({ params, searchParams }: { param
   const i = r.installation;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Installation checks" sub={doc.number} back={{ href: `/inbox/certificates/${id}`, label: 'Record' }} />
+      <AppHeader title="Installation checks" sub={doc.number} back={{ href: `/inbox/certificates/${id}`, label: doc.number }} />
       <form action={installationAction.bind(null, id)} className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
         <Choice name="tightness" label="Gas tightness test" value={i.tightness} options={PFN} />
