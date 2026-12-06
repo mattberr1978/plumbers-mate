@@ -58,6 +58,18 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 > **Next run (5 Dec 2026):** night 1 = N1, U1, W1, B4 · night 2 = C9, J1, W2, Y1. Matt's goal: slicker website, search for customers and dates, next boiler service booked automatically, small touches that make engineers smile.
 
+### G5 · Fault codes in the inbox
+**Flag:** `faultCodes` (demo on, live off)
+**Needs:** night 2 merged
+**Why:** customers often say "my boiler's showing F28" or "it says EA". If the inbox card says what that code usually means for that make, Gary knows the likely fault and what to put in the van before he calls back. Manufacturer apps already do plain lookups; reading the code from the customer's own message is what only we can do.
+**Done when:**
+- **Fault code data** in `src/domain/fault-codes.ts`: for **Worcester Bosch, Vaillant, Baxi, Ideal, Glow-worm and Viessmann** (Assumed – the brands most common in UK homes; add a question for Gary: "Which boiler makes do you see most? Do you already use a manufacturer's fault-code app?"), the 10–15 commonest codes each: code, short meaning, 1–3 likely causes, and the manufacturer's own manual or support page as the source link. **Written in our own words from the manufacturers' published manuals – never copied from another site's fault-code list** (UK database right). Mark ranges where a code means different things on different model families, and leave those out rather than guess.
+- **The reader picks it up:** a code next to a known make in a voicemail transcript, text, or web form message ("F28", "f 28", "EA", "E119", "L.F.", "fault 22") is recognised; the make comes from the message or the data-badge photo label. A code with no known make is shown as "Code F28 – make not known" with no meaning.
+- **Inbox card and enquiry page** show a fault line: "Worcester Bosch · **EA** – no flame detected. Likely: gas supply, ignition electrode, condensate blockage." Tap for the full entry with the source link. The wording always says **likely** and ends "Check the manufacturer's instructions"; never "diagnosis".
+- A breakdown with a recognised lockout / no-flame / low-pressure code counts as **no heat** for inbox order (G2) when the message doesn't say otherwise.
+- Tests: recognition for each brand's code formats; unknown make; a code inside a phone number or postcode is not matched (e.g. "SE12 8AA", "07700 900128"); at least 20 real-sounding demo messages in `data/` (fictional customers).
+**Touches:** `src/domain/fault-codes.ts` (new), `src/server/reading.ts`, inbox card and enquiry page, `data/demo-enquiries.json` (a few examples), `data/gary-questions.json`, tests.
+
 ### W3 · "Engineer's notebook" – a website that looks like nobody else's
 **Flag:** none (engineer website look)
 **Needs:** night 2 merged (W2's live status line, FAQ, area pages)
