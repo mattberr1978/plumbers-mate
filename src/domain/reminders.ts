@@ -17,6 +17,17 @@ export function reminderText(business: string, first: string, address: string, d
   return `${business}: your gas safety check at ${address} is due by ${d}. Reply YES and ${first} will book you in. Reply STOP for no more texts.`;
 }
 
+/**
+ * B4: the reminder when Gary has already pencilled them in ("Tue 9 Nov at 3pm"). Landlord and homeowner records say
+ * when the check is due; boiler service records (no legal due date) just say it is due.
+ */
+export function pencilledReminderText(business: string, first: string, address: string, dueIso: string | null, when: string): string {
+  const due = dueIso
+    ? `your gas safety check at ${address} is due by ${new Date(`${dueIso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`
+    : `your boiler service at ${address} is due`;
+  return `${business}: ${due}. ${first} has pencilled you in for ${when}. Reply YES to confirm, or CHANGE and ${first} will call you. Reply STOP for no more texts.`;
+}
+
 export function isYes(body: string): boolean {
   return /^\s*(yes|yep|yeah|y)\s*[.!]*\s*$/i.test(body);
 }

@@ -8,6 +8,7 @@ import { getProviders } from '@/providers';
 import { createSampleDocument, revokeLink, sendDocument, voidDocument } from '@/server/documents';
 import { requireEngineer } from '@/server/session';
 import { sendTenantCopy } from '@/server/certificates';
+import { pencilInNextVisit } from '@/server/rebook';
 
 export async function sampleAction() {
   const eng = await requireEngineer();
@@ -20,6 +21,8 @@ export async function sendAction(id: string, via: 'sms' | 'email', form?: FormDa
   const db = await getDb();
   const p = getProviders(db);
   const res = await sendDocument(db, p, eng, id, via, systemClock);
+  // B4: a finished record that has gone to the customer pencils in next year's visit (does nothing when switched off).
+  if (res.ok) await pencilInNextVisit(db, eng, id, systemClock).catch((e) => console.error('Pencilling in the next visit failed:', (e as Error).message));
   let q = res.ok ? `sent=${via}` : `error=${encodeURIComponent(res.error ?? 'It didn’t send')}`;
   // "Text the tenant a copy too" (landlord records): only once the record itself has gone.
   if (res.ok && form?.get('tenant') === 'yes') {

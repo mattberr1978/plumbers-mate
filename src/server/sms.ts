@@ -9,6 +9,8 @@ import { response } from './voice';
 import { applyReading } from './reading';
 import { claimReminderReply, linkReminderToEnquiry } from './reminders';
 import { isYes } from '@/domain/reminders';
+import { isChange } from '@/domain/rebook';
+import { confirmPencilled, linkChangeToEnquiry, pencilledForReminder } from './rebook';
 import { longDate } from '@/domain/gsr';
 
 const STOP_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
@@ -39,7 +41,12 @@ async function processSms(db: Db, p: Providers, eng: Engineer, form: URLSearchPa
 
   // A YES to a "your gas safety check is due" text becomes a service job for that property (R4).
   const reminder = isYes(body) ? await claimReminderReply(db, eng, from, clock) : null;
-  const { enquiry, created } = await createOrAttachEnquiry(db, eng, { source: 'sms', rawPhone: rawFrom, text: body, ...(reminder ? { jobType: 'service_cert' as const } : {}) }, clock);
+  // B4: YES to a visit Gary pencilled in confirms it – nothing new in the inbox. CHANGE lands in the inbox for a call back.
+  const pencil = reminder ? await pencilledForReminder(db, eng, reminder) : null;
+  if (reminder && pencil) return confirmPencilled(db, p, eng, reminder, pencil, from, body, sid, clock);
+  const changeRem = !reminder && isChange(body) ? await claimReminderReply(db, eng, from, clock) : null;
+  const change = changeRem ? await pencilledForReminder(db, eng, changeRem) : null;
+  const { enquiry, created } = await createOrAttachEnquiry(db, eng, { source: 'sms', rawPhone: rawFrom, text: body, ...(reminder || change ? { jobType: 'service_cert' as const } : {}) }, clock);
   await withTenant(db, eng.id, (tx) =>
     tx.insert(messages).values({ engineerId: eng.id, enquiryId: enquiry.id, direction: 'in', kind: 'customer_reply', toNumber: eng.businessNumber, fromNumber: from, body, providerSid: sid, createdAt: now }),
   );
@@ -47,6 +54,10 @@ async function processSms(db: Db, p: Providers, eng: Engineer, form: URLSearchPa
   let read = await applyReading(db, p, eng, enquiry.id, clock);
   if (reminder) {
     await linkReminderToEnquiry(db, eng, reminder.id, enquiry.id, reminder.propertyAddress, longDate(reminder.dueDate));
+    read = (await getEnquiry(db, eng.id, enquiry.id)) ?? read;
+  }
+  if (changeRem && change) {
+    await linkChangeToEnquiry(db, eng, changeRem, change, enquiry.id);
     read = (await getEnquiry(db, eng.id, enquiry.id)) ?? read;
   }
   if (created) await acknowledge(db, p, eng, read, clock);
