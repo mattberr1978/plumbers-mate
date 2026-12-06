@@ -9,7 +9,11 @@ export interface Telephony { startBridgedCall(p: BridgeRequest): Promise<{ callS
 
 export interface Transcriber { transcribe(recordingUrl: string): Promise<string | null> }
 
-export interface TravelTime { minutesFrom(baseOutcode: string, destPostcode: string): Promise<number | null> }
+export interface TravelTime {
+  minutesFrom(baseOutcode: string, destPostcode: string): Promise<number | null>;
+  /** Driving minutes from one area to another (C6 day plan); null when unknown. */
+  minutesBetween(fromOutcode: string, toOutcode: string): Promise<number | null>;
+}
 
 export interface PostcodeInfo { postcode: string; outcode: string; areaName: string | null }
 export interface PostcodeLookup { lookup(pc: string): Promise<PostcodeInfo | null> }

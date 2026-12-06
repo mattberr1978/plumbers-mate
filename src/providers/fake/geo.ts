@@ -17,6 +17,17 @@ export function fakeTravelTime(): TravelTime {
       if (!table) return null;
       return table[outcodeOf(destPostcode)] ?? null;
     },
+    // Demo estimate from each area's distance to SE12 (no real map in the demo); a real provider replaces this.
+    async minutesBetween(from, to) {
+      const a = outcodeOf(from);
+      const b = outcodeOf(to);
+      if (a === b) return 5;
+      const table = TABLES.SE12;
+      const ta = table[a];
+      const tb = table[b];
+      if (ta === undefined || tb === undefined) return null;
+      return Math.max(5, Math.round(Math.abs(ta - tb) + Math.min(ta, tb) * 0.4));
+    },
   };
 }
 

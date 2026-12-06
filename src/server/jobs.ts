@@ -2,7 +2,7 @@ import { and, asc, eq, gte, lte } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { bookings, documents, enquiries, type Engineer } from '@/db/schema';
-import { bookingDays, dayLabel, slotWord } from '@/domain/booking';
+import { bookingDays, dayLabel, slotWord, type BookingSlot } from '@/domain/booking';
 import { dueDate, gsrFromContent, nextDue } from '@/domain/gsr';
 import { confirmMonth } from '@/domain/rebook';
 import type { Clock } from '@/domain/time';
@@ -11,6 +11,9 @@ import { isFeatureOn } from './features';
 import { inboxLabel } from './inbox';
 import { rebookOn } from './rebook';
 import { onMyWayOn } from './onmyway';
+import { planDay } from '@/domain/day-plan';
+import { outcodeOf } from '@/domain/postcode';
+import type { Providers } from '@/providers';
 
 /** Assumed: "this week" means today and the next 6 days. */
 export const JOBS_DAYS = 7;
@@ -35,6 +38,10 @@ export interface JobRow {
   canOnMyWay: boolean;
   /** C4: when the On my way text went out. */
   onMyWayAt: Date | null;
+  /** C6: for the day plan. */
+  outcode: string | null;
+  slot: BookingSlot;
+  time: string | null;
 }
 
 export interface JobDay { date: string; label: string; later: boolean; jobs: JobRow[] }
@@ -87,6 +94,7 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
               travelMinutes: null,
               canOnMyWay: false,
               onMyWayAt: null,
+              outcode: null, slot: b.slot, time: b.exactTime,
             };
           }
           const jobLabel = inboxLabel(e.jobType, e.source);
@@ -103,8 +111,36 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
             travelMinutes: e.travelMinutes,
             canOnMyWay: onMyWay && date === today && b.status === 'booked',
             onMyWayAt: b.onMyWayAt,
+            outcode: e.outcode, slot: b.slot, time: b.exactTime,
           };
         }),
     }))
     .filter((d) => d.jobs.length > 0);
+}
+
+export interface TodayPlan {
+  /** Today's jobs in the order booked, and in the suggested order. */
+  jobs: JobRow[];
+  suggested: JobRow[];
+  totalMinutes: number;
+  changed: boolean;
+  /** False when some job has no known area, so the total is a minimum. */
+  complete: boolean;
+}
+
+/** C6: today's jobs in a driving-friendly order. Null when the dayPlan feature is off, or nothing worth planning (fewer than two jobs). */
+export async function planToday(db: Db, p: Pick<Providers, 'travel'>, eng: Engineer, clock: Clock): Promise<TodayPlan | null> {
+  if (!isFeatureOn(eng, 'dayPlan')) return null;
+  const today = bookingDays(clock.now(), 1)[0].value;
+  const day = (await listJobs(db, eng, clock)).find((d) => d.date === today);
+  if (!day || day.jobs.length < 2) return null;
+  const base = outcodeOf(eng.basePostcode);
+  // All-day jobs aren't slot-based: they stay where they are.
+  const stops = day.jobs.map((j) => ({ id: j.bookingId, outcode: j.outcode, slot: j.slot === 'allday' ? ('exact' as const) : j.slot, time: j.time }));
+  const places = [...new Set([base, ...stops.flatMap((s) => (s.outcode ? [s.outcode] : []))])];
+  const grid = new Map<string, number | null>();
+  for (const a of places) for (const b of places) if (a !== b) grid.set(`${a}>${b}`, await p.travel.minutesBetween(a, b));
+  const plan = planDay(base, stops, (a, b) => (a === b ? 5 : (grid.get(`${a}>${b}`) ?? null)));
+  const byId = new Map(day.jobs.map((j) => [j.bookingId, j]));
+  return { jobs: day.jobs, suggested: plan.order.map((id) => byId.get(id)!), totalMinutes: plan.totalMinutes, changed: plan.changed, complete: plan.complete };
 }

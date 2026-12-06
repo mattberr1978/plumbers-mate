@@ -8,7 +8,8 @@ import { dueLabel } from '@/domain/reminders';
 import { longDate } from '@/domain/gsr';
 import { bookInDueAction } from '../actions';
 import { listInbox } from '@/server/inbox';
-import { listJobs } from '@/server/jobs';
+import { listJobs, planToday } from '@/server/jobs';
+import { getProviders } from '@/providers';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { TravelMinutes } from '@/components/inbox/bits';
@@ -34,6 +35,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const dueSoon = await listDueSoon(db, eng, systemClock);
   const pencilled = await listJobs(db, eng, systemClock, { pencilled: true });
   const today = londonDate(systemClock.now());
+  const plan = range ? null : await planToday(db, getProviders(db), eng, systemClock);
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
@@ -41,6 +43,19 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       {error && <p role="alert" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
       {moved && <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">Moved ✓</p>}
       {booking && <DateFilter path="/inbox/jobs" chips={JOB_CHIPS} state={sp} jump resultCount={days.length} active={Boolean(range)} />}
+      {plan && (
+        <section aria-labelledby="day-plan" data-testid="day-plan" className="mx-[18px] mt-3 rounded-[12px] border-2 border-van bg-white p-4">
+          <h2 id="day-plan" className="font-cond text-[22px] leading-tight font-bold">Today’s best order</h2>
+          <p className="mt-0.5 text-base text-van-2" data-testid="day-plan-total">
+            About {plan.totalMinutes} min driving{plan.complete ? '' : ' or more'}{plan.changed ? '' : ' – you’re already in a good order'}
+          </p>
+          <ol className="mt-2 list-decimal space-y-1 pl-6 text-lg">
+            {plan.suggested.map((j) => (
+              <li key={j.bookingId}><Link href={j.href} className="font-bold text-van underline">{j.name}</Link> <span className="text-dim">· {j.when}{j.area ? ` · ${j.area}` : ''}</span></li>
+            ))}
+          </ol>
+        </section>
+      )}
       {booking && (days.length === 0 ? (
         range ? null : (
         <p className="px-8 py-12 text-center text-lg text-dim" data-testid="jobs-empty">
