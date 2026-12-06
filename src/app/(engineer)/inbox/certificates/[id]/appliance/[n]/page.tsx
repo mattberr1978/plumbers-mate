@@ -43,7 +43,7 @@ export default async function AppliancePage({ params, searchParams }: { params: 
   const count = found.record.appliances.length;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={kind === 'service' ? 'The boiler' : idx >= 0 ? `Appliance ${idx + 1}` : `Appliance ${count + 1}`} sub={found.doc.number} back={{ href: `/inbox/certificates/${id}`, label: 'Record' }} />
+      <AppHeader title={kind === 'service' ? 'The boiler' : idx >= 0 ? `Appliance ${idx + 1}` : `Appliance ${count + 1}`} sub={found.doc.number} back={{ href: `/inbox/certificates/${id}`, label: found.doc.number }} />
       <form action={applianceAction.bind(null, id, n)} className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
         <Text name="location" label="Where is it? (e.g. Kitchen)" value={a.location} />

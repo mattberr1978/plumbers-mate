@@ -5,6 +5,7 @@ import { enquiryPrefill } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { PLACES } from '../../back';
 import { createCustomerAction } from '../actions';
 import { CustomerFields, KindButtons, PropertyFields, bigBtn, card } from '../fields';
 
@@ -26,7 +27,7 @@ export default async function NewCustomerPage({ searchParams }: { searchParams: 
   const href = (k: CustomerKind) => `/inbox/customers/new?${new URLSearchParams({ kind: k, ...keep })}`;
   const k = isCustomerKind(kind) ? kind : null;
   const finder = isFeatureOn(eng, 'addressFinder');
-  const back = then === 'record' ? { href: '/inbox/certificates/new', label: 'Who’s it for?' } : then === 'invoice' ? { href: '/inbox/invoices/new', label: 'Who’s it for?' } : pre ? { href: `/inbox/${pre.enquiryId}`, label: 'Enquiry' } : { href: '/inbox/customers', label: 'Customers' };
+  const back = then === 'record' ? { href: '/inbox/certificates/new', label: 'Who’s it for?' } : then === 'invoice' ? { href: '/inbox/invoices/new', label: 'Who’s it for?' } : pre ? { href: `/inbox/${pre.enquiryId}`, label: 'Enquiry' } : PLACES.customers;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={k === 'landlord' && then === 'record' ? 'New landlord' : 'Add a customer'} sub={pre ? 'From the enquiry – check it and tap Save' : undefined} back={back} />

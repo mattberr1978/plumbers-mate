@@ -9,6 +9,7 @@ import { billingAddress, getCustomer, listProperties, propertyAddress } from '@/
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { PLACES } from '../../back';
 import { bigBtn } from '../fields';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const needsProperty = props.length === 0 && c.kind !== 'homeowner';
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={c.name} sub={KIND_NAMES[c.kind]} back={{ href: '/inbox/customers', label: 'Customers' }} />
+      <AppHeader title={c.name} sub={KIND_NAMES[c.kind]} back={PLACES.customers} />
       <div className="space-y-4 px-[18px] pt-4">
         <div className="rounded-[12px] bg-white p-4" data-testid="customer-details">
           {c.phone && <p><span className="block text-sm text-dim">Mobile</span><PhoneLink phone={c.phone} className="text-[19px]" /></p>}

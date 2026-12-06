@@ -4,6 +4,7 @@ import { isFeatureOn } from '@/server/features';
 import { quickItems } from '@/server/invoices';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { PLACES } from '../../back';
 import { saveInvoiceSettingsAction } from '../actions';
 import { DEFAULT_TEMPLATES } from '@/server/templates';
 import { highestNumber } from '@/domain/documents';
@@ -28,7 +29,7 @@ export default async function InvoiceSettingsPage({ searchParams }: { searchPara
   const rows = [...items, ...Array.from({ length: 2 }, () => ({ description: '', pricePence: 0 }))];
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Invoice numbers and prices" sub="Set once, used on every invoice" back={{ href: '/inbox/invoices', label: 'Money' }} />
+      <AppHeader title="Invoice numbers and prices" sub="Set once, used on every invoice" back={PLACES.settings} />
       <form action={saveInvoiceSettingsAction} className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
         {saved && <p role="status" className="font-semibold text-van">Saved ✓</p>}
@@ -60,7 +61,7 @@ export default async function InvoiceSettingsPage({ searchParams }: { searchPara
         ))}
         <button className="min-h-14 w-full rounded-[12px] bg-van text-[17px] font-bold text-white">Save</button>
       </form>
-      <AppTabs eng={eng} active="paperwork" />
+      <AppTabs eng={eng} active="settings" />
     </main>
   );
 }

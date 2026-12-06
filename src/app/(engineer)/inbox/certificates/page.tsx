@@ -26,7 +26,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       <AppHeader title="Gas safety records" sub="Landlord (CP12), homeowner and boiler service records" back={{ href: '/inbox/paperwork', label: 'Paperwork' }} />
       <div className="space-y-4 px-[18px] pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
-        <Link href="/inbox/certificates/new" className={`${bigBtn} bg-van text-white`}>New gas safety record</Link>
+        <Link href="/inbox/certificates/new?from=records" className={`${bigBtn} bg-van text-white`}>New gas safety record</Link>
         <p className="text-dim">Landlord, homeowner and boiler service records. You’ll pick who it’s for first, so their details fill in for you.</p>
         <ul data-testid="records-list" className="space-y-2">
           {docs.length === 0 && <li className="text-dim">No records yet.</li>}

@@ -17,17 +17,18 @@ import { gsrFromContent, kindOf } from '@/domain/gsr';
 import { formatPhone } from '@/domain/customer';
 import { revokeAction, sendAction, voidAction } from '../actions';
 import { getBusinessDetails } from '@/server/business';
+import { docBack } from '../../back';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Document' };
 
 const btn = 'flex min-h-14 w-full items-center justify-center rounded-[12px] text-[17px] font-bold';
 
-export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; paid?: string; reminded?: string; tenant?: string }> }) {
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; paid?: string; reminded?: string; tenant?: string; from?: string }> }) {
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'paperwork')) notFound();
   const { id } = await params;
-  const { sent, error, paid, reminded, tenant: tenantSent } = await searchParams;
+  const { sent, error, paid, reminded, tenant: tenantSent, from } = await searchParams;
   const d = await getDocument(await getDb(), eng.id, id);
   if (!d) notFound();
   const void_ = d.status === 'void';
@@ -40,7 +41,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const tenant = gsr && kindOf(gsr) === 'landlord' && gsr.tenantPhone ? { name: gsr.tenantName ?? '', phone: gsr.tenantPhone } : null;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={d.number} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.customerName}`} back={{ href: '/inbox/documents', label: 'Documents' }} />
+      <AppHeader title={d.number} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.customerName}`} back={docBack(d.type, from, { invoices: isFeatureOn(eng, 'invoices'), certificates: isFeatureOn(eng, 'certificates') })} />
       <div className="space-y-3 px-[18px] pt-4">
         {sent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Sent by {sent === 'email' ? 'email' : 'text'} ✓</p>}
         {paid && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Marked as paid ✓</p>}
