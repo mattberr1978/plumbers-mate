@@ -29,7 +29,7 @@ Do this after **T1 · Real phones** is merged – until then the live copy has n
    `SESSION_SECRET` and `CRON_SECRET` are made up by Render automatically.
 3. Wait for the first deploy. The log should say `First start: installing an empty live database`. Later deploys say `Using the existing live database` – the start script never replaces or resets it.
 4. Check it: open the address. The front page shows only **Engineer login** – no Gary Gas demo site, no phone simulator. `/login` asks for a mobile number (no demo inbox buttons). `/api/health` says `{"ok":true}`.
-5. Set up the cron jobs for the live copy the same way as the demo's (same paths, the live `CRON_SECRET`).
+5. The same Blueprint also creates the live copy's two timers, `plumbers-mate-live-timers` and `plumbers-mate-live-daily` (see **Timers** below). They pick up the live `APP_URL` and `CRON_SECRET` by themselves – nothing to type. Check the price Render shows for them too.
 
 ## Add a real engineer
 
@@ -61,6 +61,29 @@ Open `https://<live address>/admin/features` (admin password) and, **for Gary on
 Leave **Ask for a Google review** (`reviewRequest`) **off** – Gary doesn't want automated review texts. Anything not listed stays off until you decide.
 
 Don't use `FEATURES_ON` on the live service for these: it switches a feature on for every engineer, not just Gary.
+
+## Timers (the 3pm summary, reminders, review texts, tidying up)
+
+The app does not keep its own clock running. Render **cron jobs** tap it on a schedule by calling `/api/cron/<job>` with the `CRON_SECRET`; the app then works out what is actually due, so a late or repeated tap never sends a text twice. They are written in `render.yaml` (demo) and `render-live.yaml` (live), so Render creates them from the Blueprint.
+
+| Cron job | When (Render uses UTC) | What it does |
+|---|---|---|
+| `…-timers` | every 15 min, 07:00–21:45 UTC | `digest` – the engineer's afternoon summary (3pm by default, his own time in Settings); `booking-reminders` – "see you tomorrow" texts at 6pm the day before; `reviews` – Google review texts at 10am the day after a job (only if switched on) |
+| `…-daily` | 09:00 UTC (9am winter, 10am summer) | `invoice-reminders` – overdue invoice nudges; `cert-reminders` – "your gas check is due" texts; `retention` – deletes recordings and photos older than the engineer's retention period |
+
+Customer texts only go out between 7am and about 11pm UK time, even if a run was missed.
+
+**Cost:** each cron job is a small paid Render service (starter plan, billed by the minute it runs – about $1 a month each at this rate). Two for the demo, two for the live copy.
+
+**Check they work:** Render dashboard → the cron job → **Logs**. Each run prints a line per job, e.g. `digest: Digest: 1 sent`. A failed run (shown red) says which job failed, e.g. `digest: FAILED (HTTP 401)` – 401 means the cron job's `CRON_SECRET` doesn't match the app's; anything else usually means the app was restarting (it tries once more after 30 seconds). **Trigger Run** on the cron job runs it straight away.
+
+**Run one by hand** (from your laptop, values from your password manager – don't save them in a file):
+
+```sh
+APP_URL=https://<address> CRON_SECRET=<secret> node scripts/run-cron.mjs digest
+```
+
+**Add a new timer:** add the `job === '…'` line in `src/app/api/cron/[job]/route.ts`, then add the job name to the `startCommand` of one of the cron jobs in **both** Blueprint files (a test fails until you do).
 
 ## If something goes wrong
 
