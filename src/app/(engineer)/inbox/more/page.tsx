@@ -55,6 +55,7 @@ export default async function SettingsHubPage() {
             <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Your business</h2>
             <div className="overflow-hidden rounded-[12px]">
               <Row href="/inbox/settings/business" title="Business details" sub={biz ? 'Name, Gas Safe number, bank details and logo' : 'Not filled in yet – they go on every record and invoice'} alert={!biz} />
+              {isFeatureOn(eng, 'calendarFeed') && isFeatureOn(eng, 'bookIt') && <Row href="/inbox/settings/calendar" title="Add to my phone calendar" sub="Booked jobs show up in your phone’s calendar" />}
               {isFeatureOn(eng, 'invoices') && <Row href="/inbox/invoices/settings" title="Invoice numbers and prices" sub="Your next invoice number and the items you add often" />}
             </div>
           </section>
