@@ -72,7 +72,10 @@ export const messages = pgTable('messages', {
 export const bookings = pgTable('bookings', {
   id: uuid('id').primaryKey().defaultRandom(),
   engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
-  enquiryId: uuid('enquiry_id').notNull().references(() => enquiries.id),
+  /** The enquiry it was booked from. Empty for visits pencilled in from a record (B4). */
+  enquiryId: uuid('enquiry_id').references(() => enquiries.id),
+  /** B4: the gas safety / service record this next visit was pencilled in from. */
+  documentId: uuid('document_id').references(() => documents.id),
   /** London calendar day, YYYY-MM-DD. */
   bookedDate: text('booked_date').notNull(),
   slot: text('slot').$type<BookingSlot>().notNull(),

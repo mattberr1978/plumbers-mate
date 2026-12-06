@@ -3,7 +3,8 @@ export type JobType = (typeof JOB_TYPES)[number];
 export const ENQUIRY_SOURCES = ['call', 'missed_call', 'web_form', 'sms'] as const;
 export type EnquirySource = (typeof ENQUIRY_SOURCES)[number];
 export type EnquiryStatus = 'open' | 'snoozed' | 'done' | 'declined' | 'booked';
-export type BookingStatus = 'booked' | 'cancelled' | 'done';
+/** pencilled = next year's visit put in automatically from a record, not yet confirmed by the customer (B4). */
+export type BookingStatus = 'booked' | 'pencilled' | 'cancelled' | 'done';
 export type Outcome = 'won' | 'lost' | 'not_suitable';
 export type PhoneKind = 'mobile' | 'landline' | 'withheld';
 export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'photoLink' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel' | 'invoiceReminder';
@@ -47,6 +48,8 @@ export interface Branding {
   primaryColor?: string;
   /** A few plain sentences about the engineer, in their words. Shown in "Meet …" when present. */
   about?: string;
+  /** Job photos the engineer has chosen for "Recent work" on the website (W2). Missing or empty = the section is hidden. */
+  workPhotos?: { url: string; caption: string; width?: number; height?: number }[];
 }
 
 export const DEFAULT_SETTINGS: EngineerSettings = {

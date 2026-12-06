@@ -1,24 +1,25 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BadgeCheck, CalendarClock, CheckCircle2, ClipboardCheck, Flame, House, MapPin, MessageSquareText, PhoneCall, Star, Wrench, ShieldAlert } from 'lucide-react';
-import { config } from '@/config';
+import { BadgeCheck, CalendarClock, CheckCircle2, ClipboardCheck, Flame, House, MapPin, MessageSquareText, PhoneCall, Star, Wrench } from 'lucide-react';
 import { formatHour } from '@/domain/time';
 import { usualStart } from '@/domain/availability';
-import { buildLocalBusinessJsonLd, displayNumber } from '@/server/site';
-import { engineerForSite } from '@/server/site-data';
+import { systemClock } from '@/domain/time';
+import { buildFaqJsonLd, buildLocalBusinessJsonLd, jsonLdHtml } from '@/server/site';
+import { areaSlug, engineerForSite, siteFaqs, siteStatusLine, siteUrl } from '@/server/site-data';
 import { callHref, isDemo } from '@/server/demo';
-import { isFeatureOn } from '@/server/features';
-import EnquiryForm from '@/components/site/enquiry-form';
-import FlameMark from '@/components/site/flame-mark';
 import { CallButton, SecondaryButton } from '@/components/site/buttons';
 import MobileBar from '@/components/site/mobile-bar';
+import { GasEmergencyNote, SiteFooter, SiteHeader } from '@/components/site/site-chrome';
+import StatusLine from '@/components/site/status-line';
+import Faq from '@/components/site/faq';
+import RecentWork from '@/components/site/recent-work';
+import EnquirySection from '@/components/site/enquiry-section';
 
 export const dynamic = 'force-dynamic';
 
 type Props = { params: Promise<{ slug: string }> };
 
-const siteUrl = (eng: { slug: string; domain: string | null }) => (eng.domain ? `https://${eng.domain}` : `${config().APP_URL}/site/${eng.slug}`);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const eng = await engineerForSite((await params).slug);
@@ -60,37 +61,16 @@ export default async function EngineerSite({ params }: Props) {
   const demo = isDemo();
   const jsonLd = buildLocalBusinessJsonLd(eng, siteUrl(eng));
   const realReviews = eng.branding.reviews.filter((r) => !r.text.startsWith('['));
+  const status = siteStatusLine(systemClock.now(), eng.settings, first);
+  const faqs = siteFaqs({ first, areas, gasSafeNumber: eng.gasSafeNumber });
 
   return (
     <div data-site className="bg-cream pb-20 font-sans text-[17px] leading-[27px] text-body md:pb-0">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(buildFaqJsonLd(faqs)) }} />
 
-      <div role="note" className="flex items-center justify-center gap-2 bg-[#fef2f2] px-4 py-2 text-center text-[15px] font-semibold text-[#991b1b]">
-        <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
-        <span>Smell gas? Call the National Gas Emergency number <a className="underline underline-offset-2" href="tel:08001119999">0800 111 999</a> now.</span>
-      </div>
-
-      <header className="sticky top-0 z-20 border-b border-line bg-cream/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
-          <a href="#top" className="flex items-center gap-3">
-            {eng.branding.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- a small SVG; next/image adds nothing here
-              <img src={eng.branding.logoUrl} alt={eng.businessName} width={162} height={44} className="h-11 w-auto" />
-            ) : (
-              <>
-                <FlameMark className="size-10" />
-                <span className="font-display text-xl font-extrabold tracking-[-0.02em] text-ink">{eng.businessName}</span>
-              </>
-            )}
-          </a>
-          <nav aria-label="Main" className="hidden items-center gap-6 text-[15px] font-semibold text-ink md:flex">
-            <a href="#services" className="hover:text-primary">Services</a>
-            <a href="#areas" className="hover:text-primary">Areas</a>
-            <a href="#enquiry" className="hover:text-primary">Message {first}</a>
-          </nav>
-          <span className="hidden sm:block"><CallButton number={eng.businessNumber} href={call} size="sm" /></span>
-        </div>
-      </header>
+      <GasEmergencyNote />
+      <SiteHeader eng={eng} call={call} first={first} />
 
       <main id="top">
         {/* Hero: personal headline on ink, with facts in a trust card */}
@@ -106,7 +86,8 @@ export default async function EngineerSite({ params }: Props) {
               <p className="mt-5 max-w-prose text-[19px] leading-[30px] text-on-ink-muted">
                 Boilers fitted, serviced and fixed by {first} – one local, Gas Safe registered engineer. The person you speak to is the person who turns up.
               </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <StatusLine {...status} />
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <CallButton number={eng.businessNumber} href={call} />
                 <SecondaryButton href="#enquiry" onInk quote>Get a boiler quote</SecondaryButton>
               </div>
@@ -201,7 +182,9 @@ export default async function EngineerSite({ params }: Props) {
               <ul aria-label="Areas covered" className="mt-5 flex flex-wrap gap-2">
                 {areas.map((a, i) => (
                   <li key={a} className={`inline-flex items-center gap-1.5 text-[15px] font-semibold text-ink ${i === 0 ? 'border-b-2 border-primary pb-0.5' : ''}`}>
-                    <MapPin className="size-4 text-primary" aria-hidden="true" />{a}{i === 0 && <span className="font-normal text-muted"> · Based here</span>}
+                    <MapPin className="size-4 text-primary" aria-hidden="true" />
+                    <Link href={`/site/${eng.slug}/${areaSlug(a)}`} className="inline-flex min-h-8 items-center underline decoration-line underline-offset-4 hover:text-primary hover:decoration-primary">{a}</Link>
+                    {i === 0 && <span className="font-normal text-muted"> · Based here</span>}
                   </li>
                 ))}
               </ul>
@@ -227,41 +210,14 @@ export default async function EngineerSite({ params }: Props) {
           </section>
         )}
 
-        {/* Contact: reassurance + form */}
-        <section id="enquiry" aria-labelledby="enquiry-h" className="scroll-mt-20">
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-[0.8fr_1.2fr] md:py-24">
-            <div>
-              <p className={`${eyebrow} text-primary`}>Get in touch</p>
-              <h2 id="enquiry-h" className={`mt-2 ${h2}`}>Tell {first} what you need</h2>
-              <p className="mt-4 max-w-prose">Fill in the form and you’ll get a text to confirm. {first} calls back after {after}.</p>
-              <div className="mt-6 rounded-lg border border-line bg-paper p-5">
-                <p className="font-bold text-ink">Rather talk?</p>
-                <p className="mt-1 text-[15px] text-muted">If {first} can’t answer, leave a message – it goes straight to him.</p>
-                <CallButton number={eng.businessNumber} href={call} className="mt-4 w-full" />
-              </div>
-            </div>
-            <div className="rounded-xl border border-line bg-paper p-6 shadow-card md:p-8">
-              <EnquiryForm slug={slug} first={first} callbackFrom={after} askHeardAbout={isFeatureOn(eng, 'heardAbout')} boilerPhotos={isFeatureOn(eng, 'boilerPhotos')} />
-            </div>
-          </div>
-        </section>
+        <RecentWork photos={eng.branding.workPhotos ?? []} demo={demo} />
+
+        <Faq faqs={faqs} />
+
+        <EnquirySection eng={eng} first={first} after={after} call={call} />
       </main>
 
-      <footer className="bg-ink text-on-ink-muted">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 text-[15px] md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-3">
-            {eng.branding.markUrl
-              // eslint-disable-next-line @next/next/no-img-element -- a small SVG
-              ? <img src={eng.branding.markUrl} alt="" width={32} height={32} className="size-8" />
-              : <FlameMark className="size-8" />}
-            <p><span className="font-display font-bold text-cream">{eng.businessName}</span> · Gas Safe registered No. {eng.gasSafeNumber}</p>
-          </div>
-          <div className="flex gap-5">
-            <a href={call} className="underline underline-offset-2 hover:text-cream">{displayNumber(eng.businessNumber)}</a>
-            <Link href={`/site/${eng.slug}/privacy`} className="underline underline-offset-2 hover:text-cream">Privacy</Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter eng={eng} call={call} />
 
       {/* Mobile: call and enquire always within thumb reach */}
       <MobileBar first={first} callHref={call} number={eng.businessNumber} />

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestDb, type Db } from '@/db/client';
 import { enquiries, type Engineer } from '@/db/schema';
 import { FEATURES } from '@/domain/features';
-import { addProperty, billingAddress, createCustomer, customerForEnquiry, enquiryPrefill, getCustomer, getProperty, listCustomers, listProperties, pickList, propertyAddress, updateCustomer, updateProperty, CustomerError } from '@/server/customers';
+import { addProperty, billingAddress, createCustomer, customerForEnquiry, enquiryPrefill, getCustomer, getProperty, listCustomers, listProperties, pickList, propertyAddress, searchCustomers, updateCustomer, updateProperty, CustomerError } from '@/server/customers';
 import { insertEngineer } from '../helpers';
 
 let db: Db; let eng: Engineer;
@@ -35,6 +35,38 @@ describe('customers and properties', () => {
     expect((await listCustomers(db, eng.id, 'se129xx')).map((c) => c.name)).toEqual(['Lena Landlord']);
     expect((await listCustomers(db, eng.id, 'br1')).map((c) => c.name)).toEqual(['Bob Brown']);
     expect(await listCustomers(db, eng.id)).toHaveLength(2);
+  });
+  describe('searchCustomers (find a customer fast)', () => {
+    const names = async (q: string) => (await searchCustomers(db, eng.id, q)).map((c) => c.name);
+    beforeEach(async () => {
+      const a = await createCustomer(db, eng, { name: 'Lena Landlord', phone: '07700 900123', email: 'lena@example.test', billingAddress: '9 High St', billingTown: 'Lee', billingPostcode: 'SE12 8AA' });
+      await addProperty(db, eng, a.id, { address: '4 Elm Road', town: 'Blackheath', postcode: 'SE3 9XX', tenantName: 'Tom Tenant', tenantPhone: '07700 900555' });
+      await createCustomer(db, eng, { name: 'Bob Brown', phone: '+447700900777', billingPostcode: 'BR1 1AA' });
+    });
+    it.each([['lena'], ['LANDLORD'], ['elm road'], ['high st'], ['blackheath'], ['lee'], ['tom tenant'], ['lena@example']])('finds by %s', async (q) => {
+      expect(await names(q)).toEqual(['Lena Landlord']);
+    });
+    it('finds by phone in any format', async () => {
+      for (const q of ['07700 900123', '+447700900123', '447700 900123', '900123', '07700900123', '0044 7700 900123']) expect(await names(q)).toEqual(['Lena Landlord']);
+      expect(await names('07700 900777')).toEqual(['Bob Brown']);
+      expect(await names('900555')).toEqual(['Lena Landlord']);
+    });
+    it('finds by postcode with or without the space, in any case', async () => {
+      for (const q of ['SE12 8AA', 'se128aa', 'se12']) expect(await names(q)).toEqual(['Lena Landlord']);
+      for (const q of ['SE3 9XX', 'se39xx']) expect(await names(q)).toEqual(['Lena Landlord']);
+      expect(await names('br11aa')).toEqual(['Bob Brown']);
+    });
+    it('needs every word to match', async () => {
+      expect(await names('lena elm')).toEqual(['Lena Landlord']);
+      expect(await names('lena brown')).toEqual([]);
+    });
+    it('shows the 10 most recent under 3 characters', async () => {
+      for (let i = 0; i < 12; i++) await createCustomer(db, eng, { name: `Extra ${i}` });
+      expect(await names('')).toHaveLength(10);
+      expect(await names('le')).toHaveLength(10);
+      expect((await names('')).includes('Extra 11')).toBe(true);
+    });
+    it('says nothing for no match', async () => { expect(await names('xyzzy')).toEqual([]); });
   });
   it('is off when the flag is off', async () => {
     const off = await make(false);

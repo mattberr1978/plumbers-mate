@@ -99,6 +99,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  autoRebook: {
+    label: 'Next service pencilled in',
+    description: 'When Gary sends a gas safety or boiler service record, next year’s visit goes in his Jobs as Pencilled in (51 weeks on, never a weekend or bank holiday, never after a landlord’s due date). The due reminder text asks the customer to reply YES to confirm or CHANGE for a call back. Needs Book it and Gas certificates on too.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

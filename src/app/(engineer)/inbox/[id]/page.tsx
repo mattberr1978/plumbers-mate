@@ -15,6 +15,7 @@ import { getEnquiry } from '@/server/enquiries';
 import { activeBooking, bookingText } from '@/server/bookings';
 import { requireEngineer } from '@/server/session';
 import { FlagBadges, PIPE_BG, pipeTone, travelText, whenLabel } from '@/components/inbox/bits';
+import { UndoBar } from '@/components/inbox/undo-bar';
 import { cancelBookingAction, declineAction, doneAction, outcomeAction, reopenAction, snoozeAction } from '../actions';
 import { customerForEnquiry } from '@/server/customers';
 import { PhoneLink } from '@/components/phone-link';
@@ -28,8 +29,9 @@ const ANSWER_LABELS: Record<string, string> = {
   propertyType: 'Property', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', boilerType: 'Current boiler', boilerLocation: 'Boiler location', timescale: 'Timescale',
 };
 
-export default async function EnquiryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ undo?: string }> }) {
   const { id } = await params;
+  const { undo } = await searchParams;
   const eng = await requireEngineer();
   const db = await getDb();
   const e = await getEnquiry(db, eng.id, id);
@@ -80,6 +82,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
             </div>
           </div>
         )}
+        {undo === 'done' && e.status === 'done' && <div className="mt-4"><UndoBar message="Marked as done." undo={reopenAction.bind(null, e.id)} /></div>}
         {closed && <p className="mt-4 rounded-[12px] bg-white px-3.5 py-2.5 font-bold">{e.status === 'done' ? 'Done' : 'Not for me'}{e.outcome === 'won' ? ' – got the job' : e.outcome === 'lost' ? ' – didn’t get it' : ''}</p>}
 
         {repeat && (

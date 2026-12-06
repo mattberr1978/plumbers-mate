@@ -21,7 +21,7 @@ export async function doneAction(id: string) {
   await closeEnquiry(db, eng.id, id);
   await scheduleReviewRequest(db, eng, id, systemClock);
   revalidatePath('/inbox');
-  redirect(`/inbox/${id}`);
+  redirect(`/inbox/${id}?undo=done`);
 }
 
 /** Optional, after Done: did they get the job? */
@@ -51,6 +51,7 @@ export async function reopenAction(id: string) {
   const eng = await requireEngineer();
   await reopenEnquiry(await getDb(), eng.id, id);
   revalidatePath(`/inbox/${id}`);
+  redirect(`/inbox/${id}`);
 }
 
 export async function callBackAction(id: string): Promise<{ ok: boolean; message: string }> {

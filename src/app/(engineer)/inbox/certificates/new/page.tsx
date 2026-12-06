@@ -6,6 +6,8 @@ import { KIND_LABEL, type RecordKind } from '@/domain/gsr';
 import { getCustomer, listProperties, pickList, propertyAddress } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
+import { CustomerSearchBox } from '@/components/inbox/customer-search';
+import { Highlight } from '@/components/inbox/highlight';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { startAction } from '../actions';
 import { bigBtn } from '../fields';
@@ -68,16 +70,12 @@ export default async function NewRecordPage({ searchParams }: { searchParams: Pr
           <Link href="/inbox/customers/new?kind=landlord&then=record" className={`${bigBtn} bg-van text-white`}>New landlord</Link>
           <Link href="/inbox/customers/new?then=record" className={`${bigBtn} border-2 border-van bg-white text-van`}>New customer</Link>
         </div>
-        <form className="flex gap-2" role="search">
-          {from && <input type="hidden" name="from" value={from} />}
-          <input name="q" defaultValue={q ?? ''} placeholder="Name, street or postcode" aria-label="Search customers" className="min-h-12 min-w-0 flex-1 rounded-[12px] border-2 border-steel bg-white px-3 text-base" />
-          <button className="min-h-12 rounded-[12px] border-2 border-steel px-4 font-bold">Search</button>
-        </form>
+        <CustomerSearchBox q={q} keep={{ ...(from ? { from } : {}) }} />
         <ul data-testid="pick-customer" className="space-y-2">
-          {list.length === 0 && <li className="text-dim">{q ? 'Nobody found. Add them as a new landlord or customer above.' : 'No customers yet. Add a new landlord or customer above.'}</li>}
+          {list.length === 0 && <li className="text-dim">{q?.trim() ? <>No one called <b>{q.trim()}</b>. Add them as a new landlord or customer above.</> : 'No customers yet. Add a new landlord or customer above.'}</li>}
           {list.map(({ customer: x, properties }) => (
             <li key={x.id} className="rounded-[12px] bg-white p-4">
-              <Link href={withFrom(`/inbox/certificates/new?customer=${x.id}`, from)} className="block"><b className="text-[17px]">{x.name}</b> <span className="text-sm text-dim">{KIND_NAMES[x.kind]}</span></Link>
+              <Link href={withFrom(`/inbox/certificates/new?customer=${x.id}`, from)} className="block"><b className="text-[17px]"><Highlight text={x.name} q={q} /></b> <span className="text-sm text-dim">{KIND_NAMES[x.kind]}</span></Link>
               {properties.map((p) => <Link key={p.id} href={withFrom(`/inbox/certificates/new?customer=${x.id}&property=${p.id}`, from)} className="flex min-h-12 items-center font-semibold text-van underline">{propertyAddress(p)}</Link>)}
             </li>
           ))}

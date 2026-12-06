@@ -7,28 +7,48 @@ import { listDueSoon, remindersOn } from '@/server/reminders';
 import { dueLabel } from '@/domain/reminders';
 import { longDate } from '@/domain/gsr';
 import { bookInDueAction } from '../actions';
+import { listInbox } from '@/server/inbox';
 import { listJobs } from '@/server/jobs';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { TravelMinutes } from '@/components/inbox/bits';
 import { travelBand } from '@/domain/travel';
+import { londonDate } from '@/domain/time';
+import { movePencilledAction, removePencilledAction } from './actions';
+import { JOB_CHIPS, parseRange } from '@/domain/date-range';
+import { DateFilter } from '@/components/inbox/date-filter';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Jobs' };
 
-export default async function JobsPage() {
+export default async function JobsPage({ searchParams }: { searchParams: Promise<{ error?: string; moved?: string; range?: string; from?: string; to?: string }> }) {
+  const { error, moved } = await searchParams;
   const eng = await requireEngineer();
   const booking = isFeatureOn(eng, 'bookIt');
   if (!booking && !remindersOn(eng)) redirect('/inbox');
   const db = await getDb();
-  const days = await listJobs(db, eng, systemClock);
+  const sp = await searchParams;
+  const range = parseRange(sp, systemClock.now());
+  const days = await listJobs(db, eng, systemClock, { range });
+  const waiting = (await listInbox(db, eng.id, systemClock)).length;
   const dueSoon = await listDueSoon(db, eng, systemClock);
+  const pencilled = await listJobs(db, eng, systemClock, { pencilled: true });
+  const today = londonDate(systemClock.now());
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Jobs" sub={booking ? "Everything booked, soonest first" : "Coming up"} />
+      <AppHeader title="Jobs" sub={booking ? (range ? 'Jobs on the days you picked' : "Everything booked, soonest first") : "Coming up"} />
+      {error && <p role="alert" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
+      {moved && <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">Moved ✓</p>}
+      {booking && <DateFilter path="/inbox/jobs" chips={JOB_CHIPS} state={sp} jump resultCount={days.length} active={Boolean(range)} />}
       {booking && (days.length === 0 ? (
-        <p className="px-8 py-12 text-center text-lg text-dim">Nothing booked yet</p>
+        range ? null : (
+        <p className="px-8 py-12 text-center text-lg text-dim" data-testid="jobs-empty">
+          {waiting > 0
+            ? <>Nothing booked today – <Link href="/inbox" className="font-bold text-van underline">{waiting} {waiting === 1 ? 'enquiry' : 'enquiries'} waiting</Link></>
+            : <>Nothing booked today – <Link href="/inbox" className="font-bold text-van underline">check your inbox</Link></>}
+        </p>
+        )
       ) : (
         <div data-testid="jobs-list">
           {days.map((d, i) => (
@@ -38,7 +58,7 @@ export default async function JobsPage() {
               <ul className="bg-white">
                 {d.jobs.map((j) => (
                   <li key={j.bookingId} className="border-b border-steel">
-                    <Link href={`/inbox/${j.enquiryId}`} className="flex min-h-[76px] items-center gap-4 px-[18px] py-3 active:bg-enamel">
+                    <Link href={j.href} className="flex min-h-[76px] items-center gap-4 px-[18px] py-3 active:bg-enamel">
                       <span className="w-[5.5rem] shrink-0 font-cond text-[22px] leading-none font-bold">{j.when}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-cond text-[23px] leading-[1.05] font-bold">{j.name}</span>
@@ -54,6 +74,37 @@ export default async function JobsPage() {
           ))}
         </div>
       ))}
+      {pencilled.length > 0 && (
+        <section aria-labelledby="pencilled-in" data-testid="pencilled-list">
+          <h2 id="pencilled-in" className="px-[18px] pt-6 pb-1.5 font-cond text-[22px] font-semibold text-dim">Pencilled in</h2>
+          <p className="px-[18px] pb-2 text-sm text-dim">Next year’s visits from your records. The customer is asked to confirm by text; YES books it.</p>
+          <ul className="space-y-2 px-[10px]">
+            {pencilled.flatMap((d) => d.jobs.map((j) => (
+              <li key={j.bookingId} className="rounded-[12px] border-2 border-dashed border-steel bg-enamel" data-testid="pencilled-job">
+                <Link href={j.href} className="flex min-h-[76px] items-center gap-4 px-[14px] py-3">
+                  <span className="w-[5.5rem] shrink-0 font-cond text-[20px] leading-tight font-bold text-dim">{d.label}<span className="block text-[17px]">{j.when}</span></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold tracking-wide text-ochre-ink uppercase">Pencilled in</span>
+                    <span className="block truncate font-cond text-[23px] leading-[1.05] font-bold text-van-2">{j.name}</span>
+                    {j.area && <span className="block truncate text-base text-dim">{j.area}</span>}
+                    <span className="block text-sm text-dim">{j.jobLabel}</span>
+                  </span>
+                </Link>
+                <div className="flex flex-wrap items-center gap-2 px-[14px] pb-3">
+                  <form action={movePencilledAction.bind(null, j.bookingId)} className="flex items-center gap-2">
+                    <label className="sr-only" htmlFor={`move-${j.bookingId}`}>New day for {j.name}</label>
+                    <input id={`move-${j.bookingId}`} type="date" name="date" required defaultValue={d.date} min={today} max={j.dueBy ?? undefined} className="min-h-12 rounded-[12px] border-2 border-steel bg-white px-2 text-van" />
+                    <button className="min-h-12 rounded-[12px] bg-van px-4 font-cond text-lg font-bold text-white">Move</button>
+                  </form>
+                  <form action={removePencilledAction.bind(null, j.bookingId)}>
+                    <button className="min-h-12 px-2 font-semibold text-alarm underline">Remove</button>
+                  </form>
+                </div>
+              </li>
+            )))}
+          </ul>
+        </section>
+      )}
       {dueSoon.length > 0 && (
         <section aria-labelledby="due-soon" data-testid="due-soon">
           <h2 id="due-soon" className="px-[18px] pt-6 pb-1.5 font-cond text-[22px] font-semibold text-dim">Due soon</h2>

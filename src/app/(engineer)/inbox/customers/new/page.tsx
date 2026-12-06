@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { isCustomerKind, type CustomerKind } from '@/domain/customer';
+import { isCustomerKind, splitName, type CustomerKind } from '@/domain/customer';
 import { enquiryPrefill } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
@@ -12,18 +12,19 @@ import { CustomerFields, KindButtons, PropertyFields, bigBtn, card } from '../fi
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Add a customer' };
 
-type Search = { kind?: string; enquiry?: string; then?: string; error?: string };
+type Search = { name?: string; kind?: string; enquiry?: string; then?: string; error?: string };
 
 /**
  * Add a customer: first "Who are they?", then a form that fits. From an enquiry ("Save as customer") the form is
  * filled in from what we heard – nothing is saved until Gary taps Save.
  */
 export default async function NewCustomerPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const { kind, enquiry, then, error } = await searchParams;
+  const { name, kind, enquiry, then, error } = await searchParams;
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'paperwork')) notFound();
   const pre = enquiry ? await enquiryPrefill(await getDb(), eng.id, enquiry) : null;
-  const keep = { ...(pre ? { enquiry: pre.enquiryId } : {}), ...(then === 'record' || then === 'invoice' ? { then } : {}) };
+  const typed = !pre && name?.trim() ? splitName(name.trim().slice(0, 80)) : null;
+  const keep = { ...(typed ? { name: name!.trim().slice(0, 80) } : {}), ...(pre ? { enquiry: pre.enquiryId } : {}), ...(then === 'record' || then === 'invoice' ? { then } : {}) };
   const href = (k: CustomerKind) => `/inbox/customers/new?${new URLSearchParams({ kind: k, ...keep })}`;
   const k = isCustomerKind(kind) ? kind : null;
   const finder = isFeatureOn(eng, 'addressFinder');
@@ -39,7 +40,7 @@ export default async function NewCustomerPage({ searchParams }: { searchParams: 
           <form action={createCustomerAction} className="space-y-4">
             {pre && <input type="hidden" name="enquiry" value={pre.enquiryId} />}
             {keep.then && <input type="hidden" name="then" value={keep.then} />}
-            <CustomerFields kind={k} value={pre ? { firstName: pre.firstName, surname: pre.surname, phone: pre.phone, address: { line1: pre.line1, town: pre.town, postcode: pre.postcode } } : {}} finder={finder} />
+            <CustomerFields kind={k} value={typed ? { firstName: typed.firstName, surname: typed.surname } : pre ? { firstName: pre.firstName, surname: pre.surname, phone: pre.phone, address: { line1: pre.line1, town: pre.town, postcode: pre.postcode } } : {}} finder={finder} />
             {k === 'homeowner' ? (
               <div className={card}>
                 <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="same" value="yes" defaultChecked className="size-6 accent-van" /><span className="font-semibold">Same as their address – this is where the work is</span></label>

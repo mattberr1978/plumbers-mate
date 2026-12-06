@@ -68,3 +68,21 @@ describe('booked jobs', () => {
     expect(days[0].jobs[0].name).toBe('No heating');
   });
 });
+
+describe('jobs by date range', () => {
+  it('includes past days inside the range and leaves out days outside it; no range = from today as before', async () => {
+    const a = await add({ customerName: 'Past Pat' });
+    const b = await add({ customerName: 'Now Nell' });
+    const c = await add({ customerName: 'Later Len' });
+    const earlier = fixedClock('2026-11-25T10:00:00Z');
+    await bookEnquiry(db, p, eng, a.id, { date: '2026-11-30', slot: 'morning' }, earlier);
+    await bookEnquiry(db, p, eng, b.id, { date: '2026-12-02', slot: 'morning' }, WED);
+    await bookEnquiry(db, p, eng, c.id, { date: '2026-12-20', slot: 'morning' }, WED);
+    const last = await listJobs(db, eng, WED, { range: { from: '2026-11-23', to: '2026-11-30' } });
+    expect(last.map((d) => d.jobs[0].name)).toEqual(['Past Pat']);
+    expect(last[0].label).toBe('Mon 30 Nov');
+    const week = await listJobs(db, eng, WED, { range: { from: '2026-11-30', to: '2026-12-06' } });
+    expect(week.map((d) => d.jobs[0].name)).toEqual(['Past Pat', 'Now Nell']);
+    expect((await listJobs(db, eng, WED)).map((d) => d.jobs[0].name)).toEqual(['Now Nell', 'Later Len']);
+  });
+});

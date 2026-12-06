@@ -4,7 +4,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox`);
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Jobs', exact: true }).click();
   await g.getByText('Everything booked, soonest first').waitFor({ timeout: 10000 });
-  const empty = await g.getByText('Nothing booked yet').count();
+  const empty = await g.getByTestId('jobs-empty').count();
   check('JB1', 'Jobs tab: nothing booked yet shows the friendly empty message', empty === 1);
 
   await g.goto(`${BASE}/inbox`);
@@ -30,7 +30,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByRole('button', { name: 'Cancel', exact: true }).click();
   await g.getByRole('link', { name: 'Book it' }).waitFor({ timeout: 10000 });
   await g.goto(`${BASE}/inbox/jobs`);
-  check('JB4', 'Jobs tab: a cancelled job disappears', (await g.getByText('Nothing booked yet').count()) === 1);
+  check('JB4', 'Jobs tab: a cancelled job disappears', (await g.getByTestId('jobs-empty').count()) === 1);
 
   // Booking well ahead: pick a later date (about six weeks out) and it shows after this week.
   const ahead = new Date(Date.now() + 42 * 86400000).toISOString().slice(0, 10);
