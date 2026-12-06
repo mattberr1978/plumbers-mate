@@ -8,7 +8,7 @@ import { demoBusinessDetails } from '@/domain/business';
 import { FEATURES } from '@/domain/features';
 import { getBusinessDetails, saveBusinessDetails } from '@/server/business';
 import { readPdf } from '../lib/pdf-helpers';
-import { createDocument, createSampleDocument, documentPdf, getDocument, getPublicDocument, listDocuments, revokeLink, sendDocument, voidDocument } from '@/server/documents';
+import { markShared, createDocument, createSampleDocument, documentPdf, getDocument, getPublicDocument, listDocuments, revokeLink, sendDocument, voidDocument } from '@/server/documents';
 import { insertEngineer } from '../helpers';
 
 const clock = fixedClock('2026-12-02T10:00:00Z');
@@ -172,5 +172,39 @@ describe('demo logo', () => {
     };
     expect(await hasImage(withLogo)).toBe(true);
     expect(await hasImage(plain)).toBe(false);
+  });
+});
+
+describe('D2 share from the phone', () => {
+  const on = async () => { const e = await insertEngineer(db, { settings: { features: { paperwork: true, shareDocs: true } } }); await saveBusinessDetails(db, e.id, demoBusinessDetails()); return e; };
+  const finished = async (e: Engineer) => { const d = await createDocument(db, e, { type: 'sample', customerName: 'Sam Example', customerEmail: 'sam@example.com' }, clock); return d; };
+  it('marks a draft as sent and shared, with a private link, and sends no text', async () => {
+    const e = await on(); const d = await finished(e);
+    const r = await markShared(db, e, d.id, clock);
+    expect(r.ok).toBe(true);
+    const after = (await getDocument(db, e.id, d.id))!;
+    expect(after.status).toBe('sent'); expect(after.sharedAt).toEqual(clock.now()); expect(after.shareToken).toBeTruthy();
+    expect(r.ok && r.url).toContain(after.shareToken!);
+    expect(await db.select().from(messages)).toHaveLength(0);
+  });
+  it('keeps the same link when shared again, and a paid invoice stays paid', async () => {
+    const e = await on(); const d = await finished(e);
+    const a = await markShared(db, e, d.id, clock); const b = await markShared(db, e, d.id, clock);
+    expect(a.ok && b.ok && a.url === b.url).toBe(true);
+    await withTenant(db, e.id, (tx) => tx.update(documents).set({ status: 'paid' }).where(sql`id = ${d.id}`));
+    await markShared(db, e, d.id, clock);
+    expect((await getDocument(db, e.id, d.id))!.status).toBe('paid');
+  });
+  it('cancelled documents can’t be shared', async () => {
+    const e = await on(); const d = await finished(e);
+    await voidDocument(db, e, d.id, clock);
+    expect(await markShared(db, e, d.id, clock)).toMatchObject({ ok: false });
+  });
+  it('is refused when the flag is off', async () => {
+    const e = await insertEngineer(db, { settings: { features: { paperwork: true, shareDocs: false } } });
+    await saveBusinessDetails(db, e.id, demoBusinessDetails());
+    const d = await finished(e);
+    expect(await markShared(db, e, d.id, clock)).toMatchObject({ ok: false });
+    expect((await getDocument(db, e.id, d.id))!.sharedAt).toBeNull();
   });
 });

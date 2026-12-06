@@ -117,6 +117,7 @@ export const documents = pgTable('documents', {
   shareToken: text('share_token').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   sentAt: timestamp('sent_at', { withTimezone: true }),
+  sharedAt: timestamp('shared_at', { withTimezone: true }),
   voidedAt: timestamp('voided_at', { withTimezone: true }),
   keepUntil: timestamp('keep_until', { withTimezone: true }).notNull(),
 }, (t) => [unique().on(t.engineerId, t.number)]);

@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { DOCUMENT_TYPES, type DocumentType } from '@/domain/documents';
-import { systemClock } from '@/domain/time';
+import { londonDate, systemClock } from '@/domain/time';
 import { getDocument, shareUrl } from '@/server/documents';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
@@ -17,7 +17,11 @@ import { noticesForRecord } from '@/server/notices';
 import { invoiceLinkFor } from '@/server/certificates';
 import { gsrFromContent, kindOf } from '@/domain/gsr';
 import { formatPhone } from '@/domain/customer';
-import { revokeAction, sendAction, voidAction } from '../actions';
+import { revokeAction, sendAction, shareDoneAction, voidAction } from '../actions';
+import { ShareButton } from '@/components/inbox/share-button';
+import { shareFileName, shareText } from '@/domain/share';
+import { dueDate as dueIn } from '@/domain/invoices';
+import { dueDate as recordDue } from '@/domain/gsr';
 import { getBusinessDetails } from '@/server/business';
 import { pencilledFor } from '@/server/rebook';
 import { docBack } from '../../back';
@@ -43,10 +47,25 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const gsr = isRecord ? gsrFromContent(d.content) : null;
   const nextVisit = isRecord && !void_ ? await pencilledFor(await getDb(), eng, d.id) : null;
   const tenant = gsr && kindOf(gsr) === 'landlord' && gsr.tenantPhone ? { name: gsr.tenantName ?? '', phone: gsr.tenantPhone } : null;
+  const canShare = !void_ && isFeatureOn(eng, 'shareDocs') && (d.type !== 'invoice' || isInvoice);
+  let share: { title: string; text: string; fileName: string } | null = null;
+  if (canShare) {
+    const biz = await getBusinessDetails(await getDb(), eng.id);
+    const name = biz?.tradingName ?? eng.businessName;
+    const m = shareText({
+      type: d.type, number: d.number, tradingName: name, firstName: eng.branding.ownerFirstName ?? '',
+      address: gsr ? gsr.propertyAddress : d.propertyAddress, totalPence: inv?.totalPence,
+      dueDate: inv ? (d.status === 'draft' ? dueIn(systemClock.now(), biz?.paymentTermsDays ?? 14) : inv.dueDate) : undefined,
+      nextDue: gsr ? recordDue(gsr) : null,
+      bank: biz && (biz.sortCode || biz.accountNumber) ? { accountName: biz.accountName || biz.companyName || biz.tradingName, sortCode: biz.sortCode, accountNumber: biz.accountNumber } : null,
+    });
+    share = { ...m, fileName: shareFileName(d.number, name) };
+  }
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={d.number} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.customerName}`} back={docBack(d.type, from, { invoices: isFeatureOn(eng, 'invoices'), certificates: isFeatureOn(eng, 'certificates') })} />
       <div className="space-y-3 px-[18px] pt-4">
+        {d.sharedAt && <p role="status" data-testid="shared-note" className="rounded-[12px] bg-white p-4 font-semibold text-van">Shared {new Date(`${londonDate(d.sharedAt)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} ✓</p>}
         {sent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Sent by {sent === 'email' ? 'email' : 'text'} ✓</p>}
         {paid && inv && d.status === 'paid' && (
           <>
@@ -104,6 +123,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
             <button formAction={sendAction.bind(null, d.id, 'email')} className={`${btn} border-2 border-van bg-white text-van`}>{d.status === 'sent' ? 'Email it again' : 'Email it to the customer'}</button>
           </form>
         )}
+        {share && <ShareButton id={d.id} fileName={share.fileName} title={share.title} text={share.text} email={d.customerEmail} done={shareDoneAction} />}
         {isRecord && d.status === 'sent' && isFeatureOn(eng, 'invoices') && <Link href={invoiceLinkFor(d)} className={`${btn} border-2 border-van bg-white text-van`}>Turn into invoice</Link>}
         {d.shareToken && (
           <div className="rounded-[12px] bg-white p-4">
