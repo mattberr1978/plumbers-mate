@@ -54,7 +54,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'on_my_way';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -83,6 +83,8 @@ export const bookings = pgTable('bookings', {
   startAt: timestamp('start_at', { withTimezone: true }).notNull(),
   endAt: timestamp('end_at', { withTimezone: true }).notNull(),
   status: text('status').$type<BookingStatus>().notNull().default('booked'),
+  /** C4: when the On my way text went out for this booking's day (once per booking per day). */
+  onMyWayAt: timestamp('on_my_way_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

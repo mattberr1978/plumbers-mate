@@ -45,6 +45,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  onMyWay: {
+    label: 'On my way',
+    description: 'A big On my way button on today’s bookings texts the customer “Gary’s on his way – about 20 minutes.” (travel time from his base postcode). One text per booking per day.',
+    demo: true,
+    live: false,
+  },
   copyToGasApp: {
     label: 'Copy to GasApp',
     description: 'A Copy to GasApp button on each enquiry puts the customer’s name, address, postcode and phone on the phone’s clipboard in GasApp’s order, so Gary can paste it instead of retyping.',

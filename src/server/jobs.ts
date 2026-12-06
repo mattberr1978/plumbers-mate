@@ -10,6 +10,7 @@ import type { DateRange } from '@/domain/date-range';
 import { isFeatureOn } from './features';
 import { inboxLabel } from './inbox';
 import { rebookOn } from './rebook';
+import { onMyWayOn } from './onmyway';
 
 /** Assumed: "this week" means today and the next 6 days. */
 export const JOBS_DAYS = 7;
@@ -30,6 +31,10 @@ export interface JobRow {
   jobLabel: string;
   area: string | null;
   travelMinutes: number | null;
+  /** C4: show the On my way button (feature on, a confirmed job today). */
+  canOnMyWay: boolean;
+  /** C4: when the On my way text went out. */
+  onMyWayAt: Date | null;
 }
 
 export interface JobDay { date: string; label: string; later: boolean; jobs: JobRow[] }
@@ -45,6 +50,7 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
   const range = opts.range ?? null;
   if (!isFeatureOn(eng, 'bookIt')) return [];
   const rebook = rebookOn(eng);
+  const onMyWay = onMyWayOn(eng);
   if (opts.pencilled && !rebook) return [];
   const week = bookingDays(clock.now(), JOBS_DAYS);
   const today = week[0].value;
@@ -79,6 +85,8 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
               jobLabel: pencilled ? `Next service – confirm by text in ${confirmMonth(b.bookedDate, d!.type === 'gas_safety_record' && r?.checkDate ? nextDue(r.checkDate) : null)}` : 'Next service – confirmed',
               area: (r?.propertyAddress || d!.propertyAddress || '').trim() || null,
               travelMinutes: null,
+              canOnMyWay: false,
+              onMyWayAt: null,
             };
           }
           const jobLabel = inboxLabel(e.jobType, e.source);
@@ -93,6 +101,8 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
             jobLabel,
             area: e.outcode ? `${e.outcode}${e.areaName ? ` ${e.areaName}` : ''}` : null,
             travelMinutes: e.travelMinutes,
+            canOnMyWay: onMyWay && date === today && b.status === 'booked',
+            onMyWayAt: b.onMyWayAt,
           };
         }),
     }))
