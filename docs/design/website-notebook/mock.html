@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gary Gas – mock</title>
+<style>
+@font-face{font-family:BC;src:url(../../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2);font-weight:800}
+@font-face{font-family:BC;src:url(../../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:AT;src:url(../../../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:AT;src:url(../../../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2);font-weight:700}
+:root{--van:#1f2d36;--van2:#2c3d48;--pipe:#e0a526;--pipe-ink:#6b4a05;--paper:#f6f1e7;--grid:#e6dfd0;--ink:#1b2328;--dim:#5c6870;--go:#1f7a4d;--alarm:#b3261e}
+*{box-sizing:border-box;margin:0}
+body{font-family:AT,system-ui,sans-serif;color:var(--ink);background:var(--paper);
+ background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.cond{font-family:BC,sans-serif;text-transform:uppercase;letter-spacing:.01em}
+/* live strip */
+.live{background:var(--pipe);color:var(--van);font:600 15px/1 BC;letter-spacing:.08em;text-transform:uppercase}
+.live .wrap{display:flex;gap:10px;align-items:center;height:40px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--alarm);box-shadow:0 0 0 0 rgba(179,38,30,.6);animation:p 1.8s infinite}
+@keyframes p{70%{box-shadow:0 0 0 10px rgba(179,38,30,0)}100%{box-shadow:0 0 0 0 rgba(179,38,30,0)}}
+.live a{margin-left:auto;color:var(--van);text-decoration:underline;text-underline-offset:3px}
+/* header */
+header{background:var(--van);color:#fff}
+header .wrap{display:flex;align-items:center;gap:12px;height:68px}
+header img{width:40px;height:40px}
+header .name{font:800 26px/1 BC;text-transform:uppercase;letter-spacing:.02em}
+header .gs{font:600 13px/1 BC;letter-spacing:.12em;color:var(--pipe);text-transform:uppercase;display:block;margin-top:3px}
+.call{margin-left:auto;background:var(--pipe);color:var(--van);font:800 18px/1 BC;text-transform:uppercase;letter-spacing:.04em;padding:12px 18px;border-radius:10px;text-decoration:none}
+/* hero */
+.hero{background:var(--van);color:#fff;padding:40px 0 72px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:22px;height:14px;background:var(--pipe)} /* the gas pipe */
+.hero .wrap{display:grid;gap:28px;align-items:center}
+@media(min-width:900px){.hero .wrap{grid-template-columns:1.3fr .9fr}}
+h1{font:800 clamp(64px,13vw,132px)/.86 BC;text-transform:uppercase;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--pipe)}
+.lede{font-size:19px;line-height:1.5;color:#cfd8dc;max-width:34ch;margin-top:18px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.btn{font:800 20px/1 BC;text-transform:uppercase;letter-spacing:.04em;padding:16px 22px;border-radius:12px;text-decoration:none}
+.btn.y{background:var(--pipe);color:var(--van)} .btn.o{border:2px solid #fff;color:#fff}
+/* safety tag */
+.tag{background:#fffdf6;color:var(--ink);border-radius:14px;padding:18px 20px 16px;transform:rotate(-3deg);box-shadow:0 18px 40px rgba(0,0,0,.35);max-width:320px;justify-self:center;position:relative;border-top:10px solid var(--go)}
+.tag::before{content:"";position:absolute;top:10px;right:16px;width:16px;height:16px;border-radius:50%;border:3px solid var(--grid);background:var(--paper)}
+.tag .k{font:600 13px/1 BC;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.tag .big{font:800 44px/1 BC;margin:6px 0 2px} .tag .ok{color:var(--go)}
+.tag dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin-top:12px;font-size:15px}
+.tag dt{color:var(--dim)} .tag dd{font-weight:700;text-align:right}
+.tag .sig{margin-top:12px;border-top:1px dashed var(--grid);padding-top:8px;font:600 14px BC;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+/* sections */
+section{padding:56px 0}
+.kicker{font:600 15px/1 BC;letter-spacing:.16em;text-transform:uppercase;color:var(--pipe-ink);display:flex;gap:10px;align-items:center}
+.kicker::before{content:"";width:28px;height:6px;background:var(--pipe);border-radius:3px}
+h2{font:800 clamp(40px,7vw,64px)/.95 BC;text-transform:uppercase;margin:10px 0 26px}
+/* pipe run */
+.run{position:relative;padding-left:44px}
+.run::before{content:"";position:absolute;left:14px;top:8px;bottom:8px;width:10px;background:var(--pipe);border-radius:5px}
+.stop{position:relative;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:16px 18px;margin-bottom:14px;box-shadow:4px 4px 0 var(--ink)}
+.stop::before{content:"";position:absolute;left:-40px;top:20px;width:22px;height:22px;border-radius:50%;background:var(--van);border:5px solid var(--pipe)}
+.stop h3{font:800 26px/1 BC;text-transform:uppercase}
+.stop p{color:var(--dim);margin-top:6px;line-height:1.45}
+.stop .chip{display:inline-block;margin-top:10px;font:600 13px/1 BC;letter-spacing:.1em;text-transform:uppercase;background:var(--paper);border:1.5px solid var(--ink);padding:6px 8px;border-radius:6px}
+.stop.big{background:var(--van);color:#fff;box-shadow:4px 4px 0 var(--pipe)} .stop.big p{color:#cfd8dc} .stop.big .chip{background:var(--pipe);color:var(--van);border-color:var(--pipe)}
+@media(min-width:900px){.grid2{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}}
+/* job sheet */
+.sheet{background:#fff;border:2px solid var(--ink);border-radius:16px;box-shadow:6px 6px 0 var(--ink);overflow:hidden}
+.sheet .top{background:var(--ink);color:#fff;display:flex;justify-content:space-between;padding:12px 18px;font:800 20px BC;text-transform:uppercase;letter-spacing:.04em}
+.sheet .top span{color:var(--pipe)}
+.sheet form{padding:18px;display:grid;gap:14px}
+label{font:600 15px BC;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:grid;gap:6px}
+input,select{font:17px AT;padding:13px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--paper)}
+.send{background:var(--pipe);color:var(--van);border:0;font:800 22px BC;text-transform:uppercase;padding:16px;border-radius:12px;box-shadow:3px 3px 0 var(--ink)}
+/* route */
+.route{display:flex;flex-wrap:wrap;gap:0;align-items:center;font:800 20px BC;text-transform:uppercase}
+.route span{display:flex;align-items:center}
+.route span::after{content:"";width:28px;height:6px;background:var(--pipe);margin:0 6px}
+.route span:last-child::after{display:none}
+.route b{background:var(--van);color:#fff;padding:6px 10px;border-radius:8px}
+footer{background:var(--van);color:#fff;padding:36px 0}
+footer .van{font:800 clamp(44px,9vw,96px)/.9 BC;text-transform:uppercase}
+footer .van span{color:var(--pipe)}
+footer p{font:600 18px BC;letter-spacing:.1em;text-transform:uppercase;color:#cfd8dc;margin-top:10px}
+</style></head><body>
+<div class="live"><div class="wrap"><span class="dot"></span>On a job · back on the phone at 3pm<a href="#sheet">Leave a note</a></div></div>
+<header><div class="wrap"><img src="../../../public/demo/gary-gas-mark.svg" alt=""><div><div class="name">Gary Gas</div><span class="gs">Gas Safe reg. 000000</span></div><a class="call" href="#">Call Gary</a></div></header>
+<div class="hero"><div class="wrap">
+ <div><h1>Boilers<br>sorted <em>in&nbsp;Lee.</em></h1>
+  <p class="lede">One local gas engineer. The person you speak to is the person who turns up – and leaves your boiler safe.</p>
+  <div class="btns"><a class="btn y" href="#">Get a boiler quote</a><a class="btn o" href="#">Call 07700 900100</a></div></div>
+ <div class="tag"><div class="k">Last check · Lee SE12</div><div class="big">20 mbar <span class="ok">✓</span></div><div class="k" style="color:var(--go)">Safe to use</div>
+  <dl><dt>Gas tightness</dt><dd>Pass</dd><dt>Flue checks</dt><dd>Pass</dd><dt>CO alarm</dt><dd>Fitted ✓</dd></dl>
+  <div class="sig">Checked by Gary · Gas Safe 000000</div></div>
+</div></div>
+<section><div class="wrap grid2">
+ <div><div class="kicker">The pipe run</div><h2>What Gary does</h2>
+  <div class="run">
+   <div class="stop big"><h3>New boilers</h3><p>Send a few photos of your old one and Gary talks you through the options before he visits.</p><span class="chip">Quote from photos</span></div>
+   <div class="stop"><h3>Breakdowns</h3><p>No heating or hot water? Leave a message – you get a text straight away.</p><span class="chip">Text back in seconds</span></div>
+   <div class="stop"><h3>Boiler servicing</h3><p>About an hour. Gary pencils next year's in for you.</p><span class="chip">Booked a year ahead</span></div>
+   <div class="stop"><h3>Landlord certificates</h3><p>Gas safety records for landlords and agents, sent the same day.</p><span class="chip">CP12 same day</span></div>
+  </div></div>
+ <div id="sheet"><div class="kicker">Get in touch</div><h2>Job sheet</h2>
+  <div class="sheet"><div class="top">Job sheet <span>No. 0001</span></div><form>
+   <label>Your name<input placeholder="Sam Smith"></label>
+   <label>Mobile<input placeholder="07…"></label>
+   <label>Postcode<input placeholder="SE12"></label>
+   <label>What's up?<select><option>New boiler / quote</option></select></label>
+   <button class="send" type="button">Send to Gary →</button></form></div></div>
+</div></section>
+<section style="padding-top:0"><div class="wrap"><div class="kicker">Gary's patch</div><h2>Areas covered</h2>
+ <div class="route"><span><b>Lee</b></span><span>Lewisham</span><span>Hither Green</span><span>Blackheath</span><span>Eltham</span><span>Catford</span></div></div></section>
+<footer><div class="wrap"><div class="van">Gary <span>Gas</span></div><p>Gas &amp; heating · Lee SE12 · 07700 900100</p></div></footer>
+</body></html>

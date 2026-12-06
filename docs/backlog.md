@@ -58,6 +58,23 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 > **Next run (5 Dec 2026):** night 1 = N1, U1, W1, B4 · night 2 = C9, J1, W2, Y1. Matt's goal: slicker website, search for customers and dates, next boiler service booked automatically, small touches that make engineers smile.
 
+### W3 · "Engineer's notebook" – a website that looks like nobody else's
+**Flag:** none (engineer website look)
+**Needs:** night 2 merged (W2's live status line, FAQ, area pages)
+**Why:** Matt: the site is "very generic". Chosen direction (5 Dec): **Engineer's notebook** – built from the trade itself. The look is fixed by the mock: `docs/design/website-notebook/mock.html` (open it in a browser) and `desktop.png` / `phone.png`. Match it closely; don't invent a different style.
+**Done when:**
+- **Palette and type (from the mock):** van navy `#1f2d36`, gas-pipe yellow `#e0a526` (text on it is navy), squared-paper cream `#f6f1e7` with a faint 24px grid, ink `#1b2328`, green `#1f7a4d` for "safe", red only for gas emergencies. Headings in **Barlow Condensed** 800 uppercase (very large in the hero), body in **Atkinson Hyperlegible** – both already installed. Hard ink borders with offset shadows (`4px 4px 0`) instead of soft cards.
+- **Live strip** at the very top in pipe yellow, from W2's live status ("● On a job · back on the phone at 3pm", "Free to talk now", "Away until Mon 12 Jan"), with a "Leave a note" link to the form. The **"Smell gas? Call 0800 111 999"** emergency line must stay visible above or inside it – never removed.
+- **Header:** logo mark, name in condensed caps, "Gas Safe reg. …" underneath, yellow **Call Gary** button.
+- **Hero:** huge "Boilers sorted in Lee." (the area from the engineer's base, yellow), short lede, yellow **Get a boiler quote** + outline **Call** buttons, and the tilted **safety-tag card** (20 mbar ✓ Safe to use, gas tightness / flue / CO alarm, "Checked by Gary · Gas Safe …"), clearly labelled as an example ("What you get after every check") – not presented as a real customer's record. A yellow pipe line runs along the bottom of the hero.
+- **Services as a pipe run:** a vertical yellow pipe with valve dots joining each service; New boilers is the dark, highlighted stop; each has a short chip ("Quote from photos", "Booked a year ahead", "CP12 same day").
+- **Enquiry form as a "Job sheet"** card (dark title bar "Job sheet No. 0001", ink-bordered fields on cream, yellow **Send to Gary →** button). Keeps all W1 behaviour (errors focus, quote pre-pick, photos for boilers).
+- **Areas as a route line** (Lee highlighted as the base, stops joined by pipe), linking to W2's area pages. FAQ, reviews and "Meet Gary" restyled to match (notebook cards, condensed headings).
+- **Footer like the side of a van:** huge "GARY **GAS**", trade line, number.
+- Works for any engineer (name, area, colours from their data), not hard-coded to Gary. Contrast AA everywhere (navy on yellow, never white on yellow); focus rings visible; reduced-motion stops the pulsing dot; mobile first (375px) with the sticky Call / Message bar restyled to match; Lighthouse mobile ≥ 95 / accessibility 100.
+- Screenshots at 375 / 768 / 1440 in the PR, next to the mock.
+**Touches:** `src/app/site/[slug]/`, `src/components/site/`, `src/app/globals.css` (site tokens only – the engineer app keeps its look).
+
 ### E1 · Share invoices and records from the phone
 **Flag:** `shareDocs` (demo on, live off)
 **Needs:** night 2 merged (same document page)
