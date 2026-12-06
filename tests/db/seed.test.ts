@@ -12,7 +12,7 @@ describe('seedDemo', () => {
     expect(engs.map((e) => e.slug)).toEqual(['gary-gas']);
     const gary = engs.find((e) => e.slug === 'gary-gas')!;
     const rows = await withTenant(db, gary.id, (tx) => tx.select().from(enquiries));
-    expect(rows).toHaveLength(31);
+    expect(rows).toHaveLength(34);
   });
 
   it('reads the demo week like real voicemails: names, summaries, flags, and older non-urgent jobs done', async () => {

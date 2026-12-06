@@ -7,6 +7,7 @@ import type { SeenBefore } from '@/domain/repeat';
 import { installCylinderNote, type InstallAnswersLike } from '@/domain/install-summary';
 import { nextWorkdayAt, type Clock } from '@/domain/time';
 import { travelBand, type TravelBand } from '@/domain/travel';
+import { faultCopyText, faultLine, faultMeansNoHeat, findFaultCode, type FaultMatch } from '@/domain/fault-codes';
 import type { EnquirySource, JobType, Outcome, PhoneKind } from '@/domain/types';
 import type { Providers } from '@/providers';
 import type { Flag } from '@/providers/types';
@@ -40,6 +41,20 @@ export interface InboxRow {
   conversionNote: string | null;
   /** Earlier enquiries from the same number. Always null while the repeatCustomer feature is off. */
   seenBefore: SeenBefore | null;
+  /** "Vaillant · F28 – failed to light… Likely: …". Always null while the faultCodes feature is off. */
+  fault: string | null;
+  /** A lockout / no-flame / low-pressure code: sorted with the no-heat jobs. Always false while faultCodes is off. */
+  faultNoHeat: boolean;
+}
+
+export interface EnquiryFault { match: FaultMatch; line: string; copy: string; noHeat: boolean }
+
+/** The fault code in what the customer said (voicemail, texts, web form), if any. Null while the faultCodes feature is off. */
+export function enquiryFault(eng: Engineer, e: { transcript: string | null; boilerMake: string | null }): EnquiryFault | null {
+  if (!isFeatureOn(eng, 'faultCodes')) return null;
+  const match = findFaultCode(e.transcript, e.boilerMake);
+  if (!match) return null;
+  return { match, line: faultLine(match), copy: faultCopyText(match), noHeat: faultMeansNoHeat(match, e.transcript) };
 }
 
 const SOURCE_LABELS: Record<EnquirySource, string> = { missed_call: 'Missed call', call: 'Voicemail', sms: 'Text message', web_form: 'Website enquiry' };
@@ -65,33 +80,38 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
   const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
   const seen = eng.lastSeenAt;
   const repeats = isFeatureOn(eng, 'repeatCustomer') ? await seenBefore(db, engId, rows) : new Map<string, SeenBefore>();
-  const mapped = rows.map<InboxRow>((e) => ({
-    id: e.id,
-    isNew: !seen || e.createdAt > seen,
-    jobType: e.jobType,
-    jobLabel: inboxLabel(e.jobType, e.source),
-    urgency: e.urgency,
-    outcode: e.outcode,
-    areaName: e.areaName,
-    travelMinutes: e.travelMinutes,
-    band: travelBand(e.travelMinutes, eng.settings),
-    name: e.customerName,
-    phoneKind: e.phoneKind,
-    createdAt: e.createdAt,
-    hasRecording: !!e.recordingKey,
-    hasTranscript: !!e.transcript,
-    photoCount: e.photoKeys.length,
-    postcodeMissing: !e.postcode,
-    summary: e.summary,
-    flags: bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job'),
-    bigJob: bigJobsOn && e.flags.includes('big_job'),
-    conversionNote: bigJobsOn ? (e.transcript ? conversionNote(e.transcript) : null) ?? (e.installAnswers ? installCylinderNote(e.installAnswers as InstallAnswersLike) : null) : null,
-    seenBefore: repeats.get(e.id) ?? null,
-  }));
+  const mapped = rows.map<InboxRow>((e) => {
+    const fault = enquiryFault(eng, e);
+    return {
+      id: e.id,
+      isNew: !seen || e.createdAt > seen,
+      jobType: e.jobType,
+      jobLabel: inboxLabel(e.jobType, e.source),
+      urgency: e.urgency,
+      outcode: e.outcode,
+      areaName: e.areaName,
+      travelMinutes: e.travelMinutes,
+      band: travelBand(e.travelMinutes, eng.settings),
+      name: e.customerName,
+      phoneKind: e.phoneKind,
+      createdAt: e.createdAt,
+      hasRecording: !!e.recordingKey,
+      hasTranscript: !!e.transcript,
+      photoCount: e.photoKeys.length,
+      postcodeMissing: !e.postcode,
+      summary: e.summary,
+      flags: bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job'),
+      bigJob: bigJobsOn && e.flags.includes('big_job'),
+      conversionNote: bigJobsOn ? (e.transcript ? conversionNote(e.transcript) : null) ?? (e.installAnswers ? installCylinderNote(e.installAnswers as InstallAnswersLike) : null) : null,
+      seenBefore: repeats.get(e.id) ?? null,
+      fault: fault?.line ?? null,
+      faultNoHeat: !!fault?.noHeat,
+    };
+  });
   // A mentioned gas smell always goes to the top, whatever option they pressed.
   // With big jobs on: big jobs come next (Gary's choice), then vulnerable / no-heat, then the rest. Their alerts are unchanged.
   const gas = (r: InboxRow) => Number(r.flags.includes('gas_smell'));
-  const safety = (r: InboxRow) => Number(bigJobsOn && (r.flags.includes('vulnerable') || r.flags.includes('no_heat')));
+  const safety = (r: InboxRow) => Number(bigJobsOn && (r.flags.includes('vulnerable') || r.flags.includes('no_heat') || r.faultNoHeat));
   return mapped.sort(
     (a, b) =>
       gas(b) - gas(a) ||

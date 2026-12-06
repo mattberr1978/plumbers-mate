@@ -374,5 +374,27 @@
       "Free for new boilers, a charge for anything else",
       "I charge for a quote visit"
     ]
+  },
+  {
+    "id": "manuals-app",
+    "relatesTo": [
+      "G5",
+      "faultCodes"
+    ],
+    "question": "Which app do you use for boiler manuals and fault codes?",
+    "why": "The Copy make, model and code button is for pasting into it. If it can open from a link, we can add an \"Open in …\" button later.",
+    "type": "text",
+    "hint": "e.g. YourGasFault, a manufacturer's app…"
+  },
+  {
+    "id": "boiler-makes",
+    "relatesTo": [
+      "G5",
+      "faultCodes"
+    ],
+    "question": "Which boiler makes do you see most? Do you already use a manufacturer's fault-code app?",
+    "why": "We've started with Worcester Bosch, Vaillant, Baxi, Ideal, Glow-worm and Viessmann. Tell us if we've missed one you see a lot.",
+    "type": "text",
+    "hint": "e.g. mostly Worcester and Vaillant, some Baxi…"
   }
 ]

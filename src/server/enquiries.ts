@@ -255,6 +255,8 @@ export async function acknowledge(
     const parts = [render(eng, variant, { ackPhrase: ackPhrase(now, eng.settings) })];
     if (askPostcode) parts.push(render(eng, 'postcodeRequest'));
     if (sendPhotoLink) parts.push(photoText());
+    // faultCodes on: a breakdown also asks for the code on the boiler and the make (one line).
+    if (enquiry.jobType === 'no_heat' && isFeatureOn(eng, 'faultCodes')) parts.push(render(eng, 'faultCodeAsk'));
     const sent = await sendCustomerSms(db, p, eng, enquiry, variant === 'ack' ? 'ack' : 'missed_call', parts.join(' '));
     if (sent) {
       await withTenant(db, eng.id, async (tx) => {
