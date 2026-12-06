@@ -1,9 +1,10 @@
-import { and, asc, eq, gte } from 'drizzle-orm';
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { bookings, enquiries, type Engineer } from '@/db/schema';
 import { bookingDays, dayLabel, slotWord } from '@/domain/booking';
 import type { Clock } from '@/domain/time';
+import type { DateRange } from '@/domain/date-range';
 import { isFeatureOn } from './features';
 import { inboxLabel } from './inbox';
 
@@ -25,8 +26,8 @@ export interface JobDay { date: string; label: string; later: boolean; jobs: Job
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** All booked jobs from today on, grouped by London day, earliest first. `later` marks days after this week. Needs the bookIt feature. */
-export async function listJobs(db: Db, eng: Engineer, clock: Clock): Promise<JobDay[]> {
+/** All booked jobs from today on (or inside `range`, which may be in the past), grouped by London day, earliest first. `later` marks days after this week. Needs the bookIt feature. */
+export async function listJobs(db: Db, eng: Engineer, clock: Clock, range?: DateRange | null): Promise<JobDay[]> {
   if (!isFeatureOn(eng, 'bookIt')) return [];
   const week = bookingDays(clock.now(), JOBS_DAYS);
   const today = week[0].value;
@@ -35,7 +36,7 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock): Promise<Job
       .select({ b: bookings, e: enquiries })
       .from(bookings)
       .innerJoin(enquiries, eq(bookings.enquiryId, enquiries.id))
-      .where(and(eq(bookings.status, 'booked'), gte(bookings.bookedDate, today)))
+      .where(and(eq(bookings.status, 'booked'), range ? and(gte(bookings.bookedDate, range.from), lte(bookings.bookedDate, range.to)) : gte(bookings.bookedDate, today)))
       .orderBy(asc(bookings.bookedDate), asc(bookings.startAt), asc(bookings.createdAt)),
   );
   const dates = [...new Set(rows.map((r) => r.b.bookedDate))];
