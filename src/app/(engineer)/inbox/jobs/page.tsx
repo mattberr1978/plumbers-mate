@@ -7,6 +7,7 @@ import { listDueSoon, remindersOn } from '@/server/reminders';
 import { dueLabel } from '@/domain/reminders';
 import { longDate } from '@/domain/gsr';
 import { bookInDueAction } from '../actions';
+import { listInbox } from '@/server/inbox';
 import { listJobs } from '@/server/jobs';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
@@ -22,13 +23,18 @@ export default async function JobsPage() {
   if (!booking && !remindersOn(eng)) redirect('/inbox');
   const db = await getDb();
   const days = await listJobs(db, eng, systemClock);
+  const waiting = (await listInbox(db, eng.id, systemClock)).length;
   const dueSoon = await listDueSoon(db, eng, systemClock);
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title="Jobs" sub={booking ? "Everything booked, soonest first" : "Coming up"} />
       {booking && (days.length === 0 ? (
-        <p className="px-8 py-12 text-center text-lg text-dim">Nothing booked yet</p>
+        <p className="px-8 py-12 text-center text-lg text-dim" data-testid="jobs-empty">
+          {waiting > 0
+            ? <>Nothing booked today – <Link href="/inbox" className="font-bold text-van underline">{waiting} {waiting === 1 ? 'enquiry' : 'enquiries'} waiting</Link></>
+            : <>Nothing booked today – <Link href="/inbox" className="font-bold text-van underline">check your inbox</Link></>}
+        </p>
       ) : (
         <div data-testid="jobs-list">
           {days.map((d, i) => (

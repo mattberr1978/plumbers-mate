@@ -6,7 +6,8 @@ import { getDb } from '@/db/client';
 import { parseMoney } from '@/domain/invoices';
 import { systemClock } from '@/domain/time';
 import { CustomerError } from '@/server/customers';
-import { InvoiceError, createInvoice, markPaid, reissueInvoice, sendInvoiceReminder, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
+import { InvoiceError, createInvoice, markPaid, markUnpaid, reissueInvoice, sendInvoiceReminder, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
+import { getDocument } from '@/server/documents';
 import { getProviders } from '@/providers';
 import { requireEngineer } from '@/server/session';
 
@@ -58,11 +59,21 @@ export async function updateInvoiceAction(id: string, form: FormData) {
 
 export async function markPaidAction(id: string) {
   const eng = await requireEngineer();
+  const was = (await getDocument(await getDb(), eng.id, id))?.status === 'draft' ? 'draft' : 'sent';
   try { await markPaid(await getDb(), eng, id, systemClock); }
   catch (e) { if (e instanceof InvoiceError) return fail(`/inbox/documents/${id}`, e.message); throw e; }
   revalidatePath(`/inbox/documents/${id}`);
   revalidatePath('/inbox/invoices');
-  redirect(`/inbox/documents/${id}?paid=1`);
+  redirect(`/inbox/documents/${id}?paid=1&was=${was}`);
+}
+
+/** Undo for Mark paid. */
+export async function undoPaidAction(id: string, was: 'draft' | 'sent') {
+  const eng = await requireEngineer();
+  await markUnpaid(await getDb(), eng, id, was === 'draft' ? 'draft' : 'sent');
+  revalidatePath(`/inbox/documents/${id}`);
+  revalidatePath('/inbox/invoices');
+  redirect(`/inbox/documents/${id}`);
 }
 
 export async function remindAction(id: string) {

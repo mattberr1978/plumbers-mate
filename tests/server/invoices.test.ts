@@ -8,7 +8,7 @@ import { FEATURES } from '@/domain/features';
 import { saveBusinessDetails } from '@/server/business';
 import { addProperty, createCustomer } from '@/server/customers';
 import { getDocument, sendDocument, documentPdf } from '@/server/documents';
-import { InvoiceError, createInvoice, invoiceContent, listInvoices, markPaid, quickItems, reissueInvoice, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
+import { InvoiceError, createInvoice, invoiceContent, listInvoices, markPaid, markUnpaid, quickItems, reissueInvoice, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
 import { insertEngineer } from '../helpers';
 import { findEngineerById } from '@/server/enquiries';
 import { withTenant } from '@/db/client';
@@ -96,6 +96,15 @@ describe('statuses', () => {
     expect(invoiceContent(paid).paidAt).toBe('2026-12-03');
     await sendDocument(db, p, eng, d.id, 'sms', clock);
     expect((await getDocument(db, eng.id, d.id))!.status).toBe('paid');
+  });
+  it('undoing mark paid puts it back as sent, with no paid date', async () => {
+    const d = await inv();
+    await sendDocument(db, p, eng, d.id, 'sms', clock);
+    await markPaid(db, eng, d.id, clock);
+    await markUnpaid(db, eng, d.id, 'sent');
+    const back = (await getDocument(db, eng.id, d.id))!;
+    expect(back.status).toBe('sent');
+    expect(invoiceContent(back).paidAt).toBeUndefined();
   });
   it('re-issue voids the old one and makes a fresh draft with the same lines', async () => {
     const d = await inv();

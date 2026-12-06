@@ -8,8 +8,10 @@ import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import Link from 'next/link';
 import { formatMoney, isOverdue, longDate } from '@/domain/invoices';
-import { invoiceContent } from '@/server/invoices';
-import { markPaidAction, reissueAction, remindAction } from '../../invoices/actions';
+import { friendlyDay, paidWin } from '@/domain/friendly';
+import { UndoBar } from '@/components/inbox/undo-bar';
+import { invoiceContent, listInvoices } from '@/server/invoices';
+import { markPaidAction, undoPaidAction, reissueAction, remindAction } from '../../invoices/actions';
 import { correctAction } from '../../certificates/actions';
 import { noticesForRecord } from '@/server/notices';
 import { invoiceLinkFor } from '@/server/certificates';
@@ -24,11 +26,11 @@ export const metadata = { title: 'Document' };
 
 const btn = 'flex min-h-14 w-full items-center justify-center rounded-[12px] text-[17px] font-bold';
 
-export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; paid?: string; reminded?: string; tenant?: string; from?: string }> }) {
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; paid?: string; was?: string; reminded?: string; tenant?: string; from?: string }> }) {
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'paperwork')) notFound();
   const { id } = await params;
-  const { sent, error, paid, reminded, tenant: tenantSent, from } = await searchParams;
+  const { sent, error, paid, was, reminded, tenant: tenantSent, from } = await searchParams;
   const d = await getDocument(await getDb(), eng.id, id);
   if (!d) notFound();
   const void_ = d.status === 'void';
@@ -44,7 +46,12 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       <AppHeader title={d.number} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.customerName}`} back={docBack(d.type, from, { invoices: isFeatureOn(eng, 'invoices'), certificates: isFeatureOn(eng, 'certificates') })} />
       <div className="space-y-3 px-[18px] pt-4">
         {sent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Sent by {sent === 'email' ? 'email' : 'text'} ✓</p>}
-        {paid && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Marked as paid ✓</p>}
+        {paid && inv && d.status === 'paid' && (
+          <>
+            <p role="status" data-testid="paid-win" className="rounded-[12px] bg-white p-4 font-semibold text-van">{paidWin(inv.totalPence, (await listInvoices(await getDb(), eng.id, systemClock)).owedPence)}</p>
+            <UndoBar message="Marked as paid ✓" undo={undoPaidAction.bind(null, d.id, was === 'draft' ? 'draft' : 'sent')} />
+          </>
+        )}
         {tenantSent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Tenant’s copy sent by text ✓</p>}
         {reminded && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Reminder sent by text ✓</p>}
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
@@ -52,7 +59,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         {inv && (
           <div data-testid="invoice-summary" className="rounded-[12px] bg-white p-4">
             <b className="text-[22px]">{formatMoney(inv.totalPence)}</b>
-            <span className="block text-dim">{d.status === 'paid' ? `Paid ${inv.paidAt ? longDate(inv.paidAt) : ''}` : `${d.status === 'draft' ? 'Not sent yet · ' : ''}Due ${longDate(inv.dueDate)}`}</span>
+            <span className="block text-dim">{d.status === 'paid' ? `Paid ${inv.paidAt ? friendlyDay(inv.paidAt) : ''}` : `${d.status === 'draft' ? 'Not sent yet · ' : ''}Due ${friendlyDay(inv.dueDate)}`}</span>
             {inv.jobAddress && <span className="block text-dim">Job address: {inv.jobAddress}</span>}
           </div>
         )}

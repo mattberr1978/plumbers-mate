@@ -25,7 +25,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         </form>
         <Link href="/inbox/customers/new" className="flex min-h-14 w-full items-center justify-center rounded-[12px] bg-van text-[17px] font-bold text-white">Add a customer</Link>
         <ul data-testid="customers-list" className="space-y-2">
-          {list.length === 0 && <li className="text-dim">{q ? 'Nobody found.' : 'No customers yet.'}</li>}
+          {list.length === 0 && <li className="text-dim">{q ? 'Nobody found.' : <Link href="/inbox/customers/new" className="flex min-h-14 items-center justify-center rounded-[12px] border-2 border-van font-bold text-van" data-testid="empty-action">Add your first customer</Link>}</li>}
           {list.map((c) => (
             <li key={c.id}>
               <Link href={`/inbox/customers/${c.id}`} className="block rounded-[12px] bg-white p-4">
