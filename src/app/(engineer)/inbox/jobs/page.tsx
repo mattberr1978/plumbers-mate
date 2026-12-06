@@ -14,7 +14,7 @@ import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { TravelMinutes } from '@/components/inbox/bits';
 import { travelBand } from '@/domain/travel';
 import { londonDate } from '@/domain/time';
-import { movePencilledAction, removePencilledAction } from './actions';
+import { onMyWayAction, movePencilledAction, removePencilledAction } from './actions';
 import { JOB_CHIPS, parseRange } from '@/domain/date-range';
 import { DateFilter } from '@/components/inbox/date-filter';
 
@@ -67,6 +67,19 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       </span>
                       {j.travelMinutes !== null && <TravelMinutes band={travelBand(j.travelMinutes, eng.settings)} minutes={j.travelMinutes} />}
                     </Link>
+                    {j.canOnMyWay && (
+                      <div className="px-[18px] pb-3">
+                        {j.onMyWayAt ? (
+                          <p className="flex min-h-14 items-center justify-center rounded-[12px] bg-enamel font-cond text-xl font-bold text-van-2" data-testid="on-my-way-sent">
+                            On my way – sent {new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false }).format(j.onMyWayAt)}
+                          </p>
+                        ) : (
+                          <form action={onMyWayAction.bind(null, j.bookingId)}>
+                            <button className="min-h-14 w-full rounded-[12px] bg-van font-cond text-xl font-bold text-white" data-testid="on-my-way">On my way</button>
+                          </form>
+                        )}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
