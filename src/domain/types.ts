@@ -47,6 +47,8 @@ export interface Branding {
   primaryColor?: string;
   /** A few plain sentences about the engineer, in their words. Shown in "Meet …" when present. */
   about?: string;
+  /** Job photos the engineer has chosen for "Recent work" on the website (W2). Missing or empty = the section is hidden. */
+  workPhotos?: { url: string; caption: string; width?: number; height?: number }[];
 }
 
 export const DEFAULT_SETTINGS: EngineerSettings = {

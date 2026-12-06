@@ -330,5 +330,19 @@
       "Make and model too",
       "Always the reason why"
     ]
+  },
+  {
+    "id": "free-quotes",
+    "relatesTo": [
+      "W2"
+    ],
+    "question": "Do you give free boiler quotes? (it goes in the questions on your website)",
+    "why": "Right now the website leaves price questions out until you tell us.",
+    "type": "choice",
+    "options": [
+      "Yes, always free",
+      "Free for new boilers, a charge for anything else",
+      "I charge for a quote visit"
+    ]
   }
 ]
