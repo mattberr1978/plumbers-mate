@@ -1,13 +1,14 @@
 export const JOB_TYPES = ['no_heat', 'service_cert', 'install', 'plumbing', 'other'] as const;
 export type JobType = (typeof JOB_TYPES)[number];
-export const ENQUIRY_SOURCES = ['call', 'missed_call', 'web_form', 'sms'] as const;
+/** manual = a job Gary added himself (J2): never counted as a missed call caught. */
+export const ENQUIRY_SOURCES = ['call', 'missed_call', 'web_form', 'sms', 'manual'] as const;
 export type EnquirySource = (typeof ENQUIRY_SOURCES)[number];
 export type EnquiryStatus = 'open' | 'snoozed' | 'done' | 'declined' | 'booked';
 /** pencilled = next year's visit put in automatically from a record, not yet confirmed by the customer (B4). */
 export type BookingStatus = 'booked' | 'pencilled' | 'cancelled' | 'done';
 export type Outcome = 'won' | 'lost' | 'not_suitable';
 export type PhoneKind = 'mobile' | 'landline' | 'withheld';
-export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'photoLink' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel' | 'invoiceReminder';
+export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'photoLink' | 'faultCodeAsk' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel' | 'invoiceReminder' | 'bookingReminder';
 
 export interface AnsweringWindow { days: number[]; from: string; to: string }
 
@@ -34,6 +35,8 @@ export interface EngineerSettings {
   away: { until: string } | null;
   /** Feature flags switched for this engineer (see src/domain/features.ts). Missing = use the default. */
   features?: Record<string, boolean>;
+  /** C5: secret in the private phone-calendar address (feature calendarFeed). Reset to make the old link stop working. */
+  calendarSecret?: string;
   /** Invoice choices (feature invoices): the next invoice number to use, and the quick-add items. */
   invoice?: { startNumber?: number; /** Invoice number prefix (I3, Assumed: one prefix; missing = INV). */ prefix?: string; quickItems?: { description: string; pricePence: number }[]; /** Text once, 7 days after the due date (Assumed: off). */ autoReminder?: boolean };
 }

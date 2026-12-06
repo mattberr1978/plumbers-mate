@@ -34,6 +34,14 @@ describe('fake providers', () => {
     expect(await p.travel.minutesFrom('N1', 'SE9 4AB')).toBeNull();
   });
 
+  it('travel between two areas is a demo estimate, 5 minutes within one area, null when unknown', async () => {
+    const p = createFakeProviders(db);
+    expect(await p.travel.minutesBetween('SE9', 'SE9')).toBe(5);
+    expect(await p.travel.minutesBetween('SE13', 'SE9')).toBe(await p.travel.minutesBetween('SE9', 'SE13'));
+    expect(await p.travel.minutesBetween('SE13', 'SE1')).toBeGreaterThan(5);
+    expect(await p.travel.minutesBetween('SE13', 'ZZ1')).toBeNull();
+  });
+
   it('postcode lookup normalises and names the area', async () => {
     const p = createFakeProviders(db);
     expect(await p.postcodes.lookup('se9 4ab')).toEqual({ postcode: 'SE9 4AB', outcode: 'SE9', areaName: 'Eltham' });

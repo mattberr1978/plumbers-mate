@@ -1,26 +1,30 @@
 import localFont from 'next/font/local';
 
 /*
- * The engineer website's two faces, loaded with next/font: preloaded, and with a size-matched
- * fallback so the big headline doesn't jump when the font arrives (W2: mobile Lighthouse ≥ 95).
- * Same font files and names as the design tokens; only the website's pages use these.
+ * The engineer website's two faces (W3 "engineer's notebook"), loaded with next/font: preloaded, and with a
+ * size-matched fallback so the big headline doesn't jump when the font arrives (mobile Lighthouse ≥ 95).
+ * Barlow Condensed for the signage-style headings, Atkinson Hyperlegible for reading. Only the website uses these.
  */
-const display = localFont({
-  src: '../../../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2',
-  weight: '200 800',
+const head = localFont({
+  src: [
+    { path: '../../../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2', weight: '800' },
+    { path: '../../../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2', weight: '600' },
+  ],
   display: 'swap',
   fallback: ['ui-sans-serif', 'system-ui', 'sans-serif'],
 });
-const sans = localFont({
-  src: '../../../../node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2',
-  weight: '100 900',
+const body = localFont({
+  src: [
+    { path: '../../../../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2', weight: '400' },
+    { path: '../../../../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2', weight: '700' },
+  ],
   display: 'swap',
   fallback: ['ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Arial', 'sans-serif'],
 });
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="contents" style={{ '--font-display': display.style.fontFamily, '--font-sans': sans.style.fontFamily } as React.CSSProperties}>
+    <div className="contents" style={{ '--font-nb-head': head.style.fontFamily, '--font-nb-body': body.style.fontFamily } as React.CSSProperties}>
       {children}
     </div>
   );

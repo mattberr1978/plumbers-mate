@@ -374,5 +374,51 @@
       "Free for new boilers, a charge for anything else",
       "I charge for a quote visit"
     ]
+  },
+  {
+    "id": "manuals-app",
+    "relatesTo": [
+      "G5",
+      "faultCodes"
+    ],
+    "question": "Which app do you use for boiler manuals and fault codes?",
+    "why": "The Copy make, model and code button is for pasting into it. If it can open from a link, we can add an \"Open in …\" button later.",
+    "type": "text",
+    "hint": "e.g. YourGasFault, a manufacturer's app…"
+  },
+  {
+    "id": "boiler-makes",
+    "relatesTo": [
+      "G5",
+      "faultCodes"
+    ],
+    "question": "Which boiler makes do you see most? Do you already use a manufacturer's fault-code app?",
+    "why": "We've started with Worcester Bosch, Vaillant, Baxi, Ideal, Glow-worm and Viessmann. Tell us if we've missed one you see a lot.",
+    "type": "text",
+    "hint": "e.g. mostly Worcester and Vaillant, some Baxi…"
+  },
+  {
+    "id": "working-hours",
+    "relatesTo": [
+      "J2"
+    ],
+    "question": "What hours do you usually work on jobs? (we assumed 8am to 6pm on your working days)",
+    "why": "When you add a job yourself, we warn you if it's outside these hours – it never stops you booking it.",
+    "type": "text",
+    "hint": "e.g. 8am–6pm weekdays, Saturdays till 1pm"
+  },
+  {
+    "id": "quote-visit-length",
+    "relatesTo": [
+      "J2"
+    ],
+    "question": "How long does a new boiler quote visit usually take?",
+    "why": "When you add a quote yourself at a set time, we put it in your diary for this long (we assumed an hour).",
+    "type": "choice",
+    "options": [
+      "Half an hour",
+      "About an hour",
+      "Longer"
+    ]
   }
 ]

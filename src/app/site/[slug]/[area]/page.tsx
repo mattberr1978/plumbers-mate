@@ -1,16 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, BadgeCheck, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { formatHour, systemClock } from '@/domain/time';
 import { usualStart } from '@/domain/availability';
 import { buildLocalBusinessJsonLd, jsonLdHtml } from '@/server/site';
 import { areaFromSlug, areaUrl, engineerForSite, siteStatusLine } from '@/server/site-data';
 import { callHref } from '@/server/demo';
 import { CallButton, SecondaryButton } from '@/components/site/buttons';
-import MobileBar from '@/components/site/mobile-bar';
-import { GasEmergencyNote, SiteFooter, SiteHeader } from '@/components/site/site-chrome';
-import StatusLine from '@/components/site/status-line';
+import { SiteShell } from '@/components/site/site-chrome';
+import { nbH2, nbKicker } from '@/components/site/notebook';
+import PipeRun from '@/components/site/pipe-run';
 import EnquirySection from '@/components/site/enquiry-section';
 
 /* One page per area covered (W2), e.g. /site/gary-gas/lewisham – for "gas engineer Lewisham" searches. */
@@ -48,51 +48,39 @@ export default async function AreaPage({ params }: Props) {
   const jsonLd = buildLocalBusinessJsonLd(eng, areaUrl(eng, area));
 
   return (
-    <div data-site className="bg-cream pb-20 font-sans text-[17px] leading-[27px] text-body md:pb-0">
+    <SiteShell eng={eng} call={call} first={first} status={status} home={home}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
-      <GasEmergencyNote />
-      <SiteHeader eng={eng} call={call} first={first} home={home} />
-
       <main id="top">
-        <section className="bg-ink text-cream">
-          <div className="mx-auto max-w-3xl px-5 py-14 md:py-20">
-            <Link href={home} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-on-ink-muted underline underline-offset-4 hover:text-cream">
+        <section className="nb-dark relative overflow-hidden bg-van pt-8 pb-[72px] text-white after:absolute after:inset-x-0 after:bottom-[22px] after:h-3.5 after:bg-pipe">
+          <div className="mx-auto max-w-6xl px-5">
+            <Link href={home} className="inline-flex min-h-11 items-center gap-1.5 font-nb-head text-[17px] font-semibold tracking-[0.08em] text-on-van uppercase underline underline-offset-4 hover:text-white">
               <ArrowLeft className="size-4" aria-hidden="true" /> {eng.businessName} home
             </Link>
-            <p className="mt-4 flex items-center gap-2 text-[13px] font-bold uppercase tracking-[0.08em] text-accent">
-              <BadgeCheck className="size-4" aria-hidden="true" /> Gas Safe registered · No. {eng.gasSafeNumber}
-            </p>
-            <h1 className="mt-4 font-display text-[40px] leading-[44px] font-extrabold tracking-[-0.025em] md:text-[56px] md:leading-[60px]">Gas engineer in {area}</h1>
-            <p className="mt-5 max-w-prose text-[19px] leading-[30px] text-on-ink-muted">
+            <h1 className="mt-4 font-nb-head text-[clamp(52px,10vw,104px)] leading-[0.9] font-extrabold uppercase">Gas engineer <span className="text-pipe">in {area}</span></h1>
+            <p className="mt-[18px] max-w-[46ch] text-[19px] leading-[1.5] text-on-van">
               {area === base
                 ? `${first} is a Gas Safe registered engineer based right here in ${area}.`
                 : `${first} is a Gas Safe registered engineer based in ${base} and covers ${area}.`}{' '}
               New boilers, boiler services, breakdowns and landlord gas safety certificates – one local engineer, so the person you speak to is the person who turns up.
             </p>
-            <StatusLine {...status} />
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <CallButton number={eng.businessNumber} href={call} />
-              <SecondaryButton href="#enquiry" onInk quote>Get a boiler quote</SecondaryButton>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <SecondaryButton href="#enquiry" quote>Get a boiler quote</SecondaryButton>
+              <CallButton number={eng.businessNumber} href={call} tone="outline" />
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="area-services-h">
-          <div className="mx-auto max-w-3xl px-5 py-14">
-            <h2 id="area-services-h" className="font-display text-[28px] leading-[34px] font-extrabold tracking-[-0.02em] text-ink">What {first} does in {area}</h2>
-            <ul className="mt-6 space-y-3">
-              {['New boilers and replacements – quote from a quick visit or a few photos', 'Yearly boiler servicing', 'Breakdowns and repairs', 'Landlord gas safety certificates', 'General plumbing'].map((t) => (
-                <li key={t} className="flex gap-3"><CheckCircle2 className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" /><span className="text-ink">{t}</span></li>
-              ))}
-            </ul>
+        <section className="py-14">
+          <div className="mx-auto grid max-w-6xl items-start gap-12 px-5 lg:grid-cols-2 lg:gap-10">
+            <div id="services" className="scroll-mt-24">
+              <p className={nbKicker}>The pipe run</p>
+              <h2 className={nbH2}>What {first} does in {area}</h2>
+              <PipeRun first={first} />
+            </div>
+            <EnquirySection eng={eng} first={first} after={after} call={call} />
           </div>
         </section>
-
-        <EnquirySection eng={eng} first={first} after={after} call={call} />
       </main>
-
-      <SiteFooter eng={eng} call={call} />
-      <MobileBar first={first} callHref={call} number={eng.businessNumber} />
-    </div>
+    </SiteShell>
   );
 }

@@ -66,15 +66,15 @@ function london(date: string, hhmm: string): Date {
   return fromZonedTime(`${date}T${hhmm}:00`, TZ);
 }
 
-/** Real start and end instants for a booking (the day and hours are London wall-clock time). */
-export function bookingWindow(date: string, slot: BookingSlot, jobType: JobType | null | undefined, time?: string | null): { start: Date; end: Date } {
+/** Real start and end instants for a booking (the day and hours are London wall-clock time). `minutes` overrides the job type's length. */
+export function bookingWindow(date: string, slot: BookingSlot, jobType: JobType | null | undefined, time?: string | null, minutes?: number | null): { start: Date; end: Date } {
   parseDate(date);
   if (slot === 'exact') {
     if (!time || !/^\d{2}:\d{2}$/.test(time) || !exactTimeOptions().includes(time)) {
       throw new Error(time && /^\d{2}:\d{2}$/.test(time) ? 'Times go in 15-minute steps, 7am to 8pm' : 'Pick a time');
     }
     const start = london(date, time);
-    return { start, end: new Date(start.getTime() + defaultMinutes(jobType) * 60000) };
+    return { start, end: new Date(start.getTime() + (minutes ?? defaultMinutes(jobType)) * 60000) };
   }
   const hours = SLOT_HOURS[slot];
   if (!hours) throw new Error('Pick a time of day');

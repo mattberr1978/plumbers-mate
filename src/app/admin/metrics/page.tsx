@@ -7,7 +7,7 @@ import { weeklyMetrics } from '@/server/metrics';
 
 export const dynamic = 'force-dynamic';
 
-const SOURCE_LABELS: Record<string, string> = { call: 'Voicemail', missed_call: 'Missed call', web_form: 'Website', sms: 'Text' };
+const SOURCE_LABELS: Record<string, string> = { call: 'Voicemail', missed_call: 'Missed call', web_form: 'Website', sms: 'Text', manual: 'Added by hand (not a missed call)' };
 
 export default async function MetricsPage() {
   const db = await getDb();

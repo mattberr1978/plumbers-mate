@@ -1,5 +1,6 @@
-import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey, unique } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey, unique, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { HeardAbout } from '@/domain/heard-about';
+import type { ContactWay } from '@/domain/new-job';
 import type { BookingSlot } from '@/domain/booking';
 import type { Flag } from '@/providers/types';
 import type { BusinessDetails } from '@/domain/business';
@@ -40,6 +41,10 @@ export const enquiries = pgTable('enquiries', {
   summary: text('summary'),
   boilerMake: text('boiler_make'),
   heardAbout: text('heard_about').$type<HeardAbout>(),
+  /** J2: how they got in touch, for jobs Gary added himself (source 'manual'). */
+  contactVia: text('contact_via').$type<ContactWay>(),
+  /** J2: the saved customer a job added by hand is for. */
+  customerId: uuid('customer_id').references((): AnyPgColumn => customers.id),
   flags: text('flags').array().$type<Flag[]>().notNull().default([]),
   recordingKey: text('recording_key'),
   installToken: text('install_token').notNull().unique(),
@@ -54,7 +59,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -80,9 +85,13 @@ export const bookings = pgTable('bookings', {
   bookedDate: text('booked_date').notNull(),
   slot: text('slot').$type<BookingSlot>().notNull(),
   exactTime: text('exact_time'),
+  /** C3: when the day-before reminder text went out (empty = not yet). */
+  reminderSentAt: timestamp('reminder_sent_at', { withTimezone: true }),
   startAt: timestamp('start_at', { withTimezone: true }).notNull(),
   endAt: timestamp('end_at', { withTimezone: true }).notNull(),
   status: text('status').$type<BookingStatus>().notNull().default('booked'),
+  /** C4: when the On my way text went out for this booking's day (once per booking per day). */
+  onMyWayAt: timestamp('on_my_way_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -117,6 +126,7 @@ export const documents = pgTable('documents', {
   shareToken: text('share_token').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   sentAt: timestamp('sent_at', { withTimezone: true }),
+  sharedAt: timestamp('shared_at', { withTimezone: true }),
   voidedAt: timestamp('voided_at', { withTimezone: true }),
   keepUntil: timestamp('keep_until', { withTimezone: true }).notNull(),
 }, (t) => [unique().on(t.engineerId, t.number)]);

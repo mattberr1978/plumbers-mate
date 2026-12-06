@@ -8,6 +8,7 @@ import { FlagBadges, PIPE_BG, TravelMinutes, pipeTone, whenLabel } from '@/compo
 import { logoutAction } from '../login/actions';
 import StatusBar from '@/components/inbox/status-bar';
 import { AppTabs } from '@/components/inbox/tabs';
+import { NewJobButton } from '@/components/inbox/new-job-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,7 @@ export async function generateMetadata() {
 }
 
 const ROW_FLAGS = ['gas_smell', 'vulnerable', 'no_heat', 'big_job'];
+
 
 export default async function InboxPage() {
   const eng = await requireEngineer();
@@ -29,7 +31,10 @@ export default async function InboxPage() {
       <header className="bg-van px-[18px] pt-3 pb-4 text-white">
         <div className="flex items-baseline justify-between gap-3">
           <h1 className="truncate font-cond text-[30px] leading-tight font-bold tracking-[0.01em]">{eng.businessName}</h1>
-          <form action={logoutAction}><button className="min-h-8 text-[15px] text-van-mute underline underline-offset-[3px]">Log out</button></form>
+          <div className="flex shrink-0 items-center gap-3">
+            <NewJobButton from="inbox" />
+            <form action={logoutAction}><button className="min-h-8 text-[15px] text-van-mute underline underline-offset-[3px]">Log out</button></form>
+          </div>
         </div>
         <p className="mt-0.5 text-base text-van-mute">
           <b className="text-white">{rows.length} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}
@@ -52,6 +57,7 @@ export default async function InboxPage() {
                       <span className="truncate">{r.name ?? (r.phoneKind === 'withheld' ? 'Number withheld' : r.jobLabel)}</span>
                     </span>
                     <span className="mt-[3px] block truncate text-base leading-snug text-van-2">{r.summary ?? (r.name ? r.jobLabel : 'Listen to the message')}</span>
+                    {r.fault && <span className="mt-1 block truncate text-sm font-bold text-van" data-testid="fault-line">{r.fault}</span>}
                     {r.seenBefore && <span className="mt-1 block truncate text-sm font-bold text-ochre-ink" data-testid="seen-before">{seenBeforeNote(r.seenBefore)}</span>}
                     <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
                       <FlagBadges flags={flags} />

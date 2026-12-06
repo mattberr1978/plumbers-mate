@@ -205,8 +205,12 @@ export async function pickList(db: Db, engId: string, search?: string): Promise<
 /** The customer already saved from this enquiry, if there is one. */
 export async function customerForEnquiry(db: Db, engId: string, enquiryId: string): Promise<Customer | null> {
   if (!UUID.test(enquiryId)) return null;
-  const [row] = await withTenant(db, engId, (tx) => tx.select().from(customers).where(eq(customers.enquiryId, enquiryId)));
-  return row ?? null;
+  return withTenant(db, engId, async (tx) => {
+    // J2: a job Gary added himself points straight at its customer.
+    const [e] = await tx.select({ customerId: enquiries.customerId }).from(enquiries).where(eq(enquiries.id, enquiryId));
+    const [row] = await tx.select().from(customers).where(e?.customerId ? eq(customers.id, e.customerId) : eq(customers.enquiryId, enquiryId));
+    return row ?? null;
+  });
 }
 
 export interface CustomerPrefill { enquiryId: string; firstName: string; surname: string; phone: string; line1: string; town: string; postcode: string }
