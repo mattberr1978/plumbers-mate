@@ -73,8 +73,15 @@ export default async function EngineerSite({ params }: Props) {
       <header className="sticky top-0 z-20 border-b border-line bg-cream/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
           <a href="#top" className="flex items-center gap-3">
-            <FlameMark className="size-10" />
-            <span className="font-display text-xl font-extrabold tracking-[-0.02em] text-ink">{eng.businessName}</span>
+            {eng.branding.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a small SVG; next/image adds nothing here
+              <img src={eng.branding.logoUrl} alt={eng.businessName} width={162} height={44} className="h-11 w-auto" />
+            ) : (
+              <>
+                <FlameMark className="size-10" />
+                <span className="font-display text-xl font-extrabold tracking-[-0.02em] text-ink">{eng.businessName}</span>
+              </>
+            )}
           </a>
           <nav aria-label="Main" className="hidden items-center gap-6 text-[15px] font-semibold text-ink md:flex">
             <a href="#services" className="hover:text-primary">Services</a>
@@ -243,7 +250,10 @@ export default async function EngineerSite({ params }: Props) {
       <footer className="bg-ink text-on-ink-muted">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 text-[15px] md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <FlameMark className="size-8" />
+            {eng.branding.markUrl
+              // eslint-disable-next-line @next/next/no-img-element -- a small SVG
+              ? <img src={eng.branding.markUrl} alt="" width={32} height={32} className="size-8" />
+              : <FlameMark className="size-8" />}
             <p><span className="font-display font-bold text-cream">{eng.businessName}</span> · Gas Safe registered No. {eng.gasSafeNumber}</p>
           </div>
           <div className="flex gap-5">
