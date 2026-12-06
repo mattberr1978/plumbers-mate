@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { systemClock } from '@/domain/time';
 import { getProviders } from '@/providers';
-import { createSampleDocument, revokeLink, sendDocument, voidDocument } from '@/server/documents';
+import { createSampleDocument, markShared, revokeLink, sendDocument, voidDocument } from '@/server/documents';
 import { requireEngineer } from '@/server/session';
 import { sendTenantCopy } from '@/server/certificates';
 import { pencilInNextVisit } from '@/server/rebook';
@@ -43,4 +43,12 @@ export async function voidAction(id: string) {
   const eng = await requireEngineer();
   await voidDocument(await getDb(), eng, id, systemClock);
   revalidatePath(`/inbox/documents/${id}`);
+}
+
+/** D2: called by the Share button after the phone's share sheet (or the email fallback) was used. */
+export async function shareDoneAction(id: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+  const eng = await requireEngineer();
+  const res = await markShared(await getDb(), eng, id, systemClock);
+  revalidatePath(`/inbox/documents/${id}`);
+  return res.ok ? { ok: true, url: res.url } : { ok: false, error: res.error };
 }

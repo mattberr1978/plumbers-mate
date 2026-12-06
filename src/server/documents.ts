@@ -146,6 +146,16 @@ function demoLogo(eng: Pick<Engineer, 'branding'>): string {
   try { return readFileSync(path.join(process.cwd(), 'public', url.replace(/\.svg$/, '.png'))).toString('base64'); } catch { return ''; }
 }
 
+/** Why a document can't go out yet (not finished, no business details), or null. Shared by sending and sharing. */
+async function finishedProblem(db: Db, eng: Engineer, d: Document): Promise<string | null> {
+  const gsr = isRecordType(d.type) ? gsrFromContent(d.content) : null;
+  if (isRecordType(d.type) && (!gsr || recordProblems(gsr).length)) return 'This record isn’t finished yet';
+  const wn = d.type === 'warning_notice' ? noticeFromContent(d.content) : null;
+  if (d.type === 'warning_notice' && (!wn || noticeProblems(wn).length)) return 'This notice isn’t finished yet';
+  if (!(await getBusinessDetails(db, eng.id))) return 'Fill in your business details first';
+  return null;
+}
+
 export interface SendResult { ok: boolean; error?: string }
 
 /**
@@ -157,11 +167,8 @@ export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: stri
   const d = await getDocument(db, eng.id, id);
   if (!d) throw new DocumentError('Document not found');
   if (d.status === 'void') return { ok: false, error: 'This document has been cancelled' };
-  const gsr = isRecordType(d.type) ? gsrFromContent(d.content) : null;
-  if (isRecordType(d.type) && (!gsr || recordProblems(gsr).length)) return { ok: false, error: 'This record isn’t finished yet' };
-  const wn = d.type === 'warning_notice' ? noticeFromContent(d.content) : null;
-  if (d.type === 'warning_notice' && (!wn || noticeProblems(wn).length)) return { ok: false, error: 'This notice isn’t finished yet' };
-  if (!(await getBusinessDetails(db, eng.id))) return { ok: false, error: 'Fill in your business details first' };
+  const bad = await finishedProblem(db, eng, d);
+  if (bad) return { ok: false, error: bad };
   if (via === 'sms' && !d.customerPhone) return { ok: false, error: 'No mobile number for this customer' };
   if (via === 'email' && !d.customerEmail) return { ok: false, error: 'No email address for this customer' };
   if (via === 'sms' && (await isOptedOut(db, eng.id, d.customerPhone!))) return { ok: false, error: 'This customer has asked not to get texts' };
@@ -224,4 +231,23 @@ export async function createSampleDocument(db: Db, eng: Engineer, clock: Clock):
     propertyAddress: '4 Elm Road, Lee, London SE12 8AA',
     content: { sections: [{ heading: 'About this page', rows: [['What it is', 'A sample, so you can see how your documents will look.'], ['Your details', 'Your business details are in the header above.']] }] },
   }, clock);
+}
+
+/**
+ * D2: Gary shared the document from his phone (share sheet or email app). Makes the private link if there isn't one,
+ * moves a draft to sent (a paid invoice stays paid) and remembers when. Sends nothing itself.
+ */
+export async function markShared(db: Db, eng: Engineer, id: string, clock: Clock): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  mustBeOn(eng);
+  if (!isFeatureOn(eng, 'shareDocs')) return { ok: false, error: 'Sharing is switched off' };
+  const d = await getDocument(db, eng.id, id);
+  if (!d) throw new DocumentError('Document not found');
+  if (d.status === 'void') return { ok: false, error: 'This document has been cancelled' };
+  const bad = await finishedProblem(db, eng, d);
+  if (bad) return { ok: false, error: bad };
+  await setDueOnSend(db, eng, d, clock);
+  const token = d.shareToken ?? randomBytes(24).toString('base64url');
+  const now = clock.now();
+  await withTenant(db, eng.id, (tx) => tx.update(documents).set({ shareToken: token, status: d.status === 'paid' ? 'paid' : 'sent', sentAt: d.sentAt ?? now, sharedAt: now }).where(eq(documents.id, d.id)));
+  return { ok: true, url: shareUrl(token) };
 }

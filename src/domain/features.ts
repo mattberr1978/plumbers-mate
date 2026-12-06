@@ -105,6 +105,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  shareDocs: {
+    label: 'Share invoices and records from the phone',
+    description: 'A Share button on each finished invoice, gas record and warning notice opens the phone’s share sheet (email, WhatsApp Business…) with the PDF attached and a ready-made message. On a computer it opens the email app instead. Needs “Business details and documents” on too.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;
