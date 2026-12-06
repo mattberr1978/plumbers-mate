@@ -42,7 +42,7 @@ export async function bookEnquiry(db: Db, p: Providers, eng: Engineer, enquiryId
   const { start, end } = bookingWindow(input.date, input.slot, e.jobType, input.time);
   if (end <= now) throw new Error('That time has already gone');
   const exactTime = input.slot === 'exact' ? input.time! : null;
-  const values = { bookedDate: input.date, slot: input.slot, exactTime, startAt: start, endAt: end, updatedAt: now };
+  const values = { bookedDate: input.date, slot: input.slot, exactTime, startAt: start, endAt: end, updatedAt: now, reminderSentAt: null };
   const existing = await activeBooking(db, eng.id, enquiryId);
   const row = await withTenant(db, eng.id, async (tx) => {
     const [b] = existing

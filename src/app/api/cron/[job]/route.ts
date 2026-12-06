@@ -3,6 +3,7 @@ import { requestContext } from '@/server/http';
 import { runReviewRequests } from '@/server/reviews';
 import { runInvoiceReminders } from '@/server/invoices';
 import { runCertReminders } from '@/server/reminders';
+import { runBookingReminders } from '@/server/booking-reminders';
 import { runDigest, runRetention } from '@/server/digest';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,7 @@ async function handle(req: Request, { params }: { params: Promise<{ job: string 
   if (job === 'reviews') return new Response(`Reviews: ${await runReviewRequests(db, p, clock)} sent`);
   if (job === 'invoice-reminders') return new Response(`Invoice reminders: ${await runInvoiceReminders(db, p, clock)} sent`);
   if (job === 'cert-reminders') return new Response(`Certificate reminders: ${await runCertReminders(db, p, clock)} sent`);
+  if (job === 'booking-reminders') return new Response(`Booking reminders: ${await runBookingReminders(db, p, clock)} sent`);
   return new Response('Not found', { status: 404 });
 }
 
