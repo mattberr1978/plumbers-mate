@@ -3,13 +3,14 @@ import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { certReminders, documents, engineers, enquiries, type Engineer } from '@/db/schema';
 import { gsrFromContent, longDate, nextDue } from '@/domain/gsr';
-import { DUE_SOON_DAYS, REMIND_DAYS, REPLY_WINDOW_DAYS, daysUntil, reminderText } from '@/domain/reminders';
+import { DUE_SOON_DAYS, REMIND_DAYS, REPLY_WINDOW_DAYS, daysUntil, pencilledReminderText, reminderText } from '@/domain/reminders';
 import { phoneKind, storedPhone } from '@/domain/phone';
 import type { Clock } from '@/domain/time';
 import { londonDate } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { createOrAttachEnquiry, isOptedOut, recordOutbound } from './enquiries';
 import { isFeatureOn } from './features';
+import { pencilledServices, pencilledWhen } from './rebook';
 
 export const remindersOn = (eng: Engineer) => isFeatureOn(eng, 'certReminders') && isFeatureOn(eng, 'certificates') && isFeatureOn(eng, 'paperwork');
 
@@ -68,6 +69,7 @@ export async function listDueSoon(db: Db, eng: Engineer, clock: Clock): Promise<
  */
 export async function runCertReminders(db: Db, p: Providers, clock: Clock): Promise<number> {
   const now = clock.now();
+  const today = londonDate(now);
   let sent = 0;
   for (const eng of await db.select().from(engineers)) {
     if (!remindersOn(eng)) continue;
@@ -79,19 +81,36 @@ export async function runCertReminders(db: Db, p: Providers, clock: Clock): Prom
       );
       if (!claim.length) continue;
       if (!phone || phoneKind(phone) !== 'mobile' || (await isOptedOut(db, eng.id, phone))) continue;
-      const body = reminderText(eng.businessName, eng.branding.ownerFirstName || eng.businessName, d.address, d.dueDate);
-      try {
-        const { sid } = await p.messenger.send({ from: eng.businessNumber, to: phone, body });
-        await recordOutbound(db, eng, null, 'cert_reminder', phone, body, sid);
-      } catch (e) {
-        console.error('Certificate reminder failed:', (e as Error).message);
-        continue;
-      }
-      await withTenant(db, eng.id, (tx) => tx.update(certReminders).set({ status: 'sent' }).where(eq(certReminders.id, claim[0].id)));
-      sent++;
+      const first = eng.branding.ownerFirstName || eng.businessName;
+      const when = await pencilledWhen(db, eng, d.documentId);
+      const body = when ? pencilledReminderText(eng.businessName, first, d.address, d.dueDate, when) : reminderText(eng.businessName, first, d.address, d.dueDate);
+      if (await textReminder(db, p, eng, phone, body, claim[0].id)) sent++;
+    }
+    // B4: boiler service customers with next year's visit pencilled in get the same "confirm" text, 30 days before it.
+    for (const s of await pencilledServices(db, eng, today)) {
+      if (daysUntil(s.date, today) > REMIND_DAYS) continue;
+      const phone = s.phone ? storedPhone(s.phone) : null;
+      const claim = await withTenant(db, eng.id, (tx) =>
+        tx.insert(certReminders).values({ engineerId: eng.id, documentId: s.documentId, phone: phone ?? s.phone ?? '', propertyAddress: s.address, dueDate: s.date, status: 'skipped', sentAt: now }).onConflictDoNothing().returning(),
+      );
+      if (!claim.length || !phone || phoneKind(phone) !== 'mobile' || (await isOptedOut(db, eng.id, phone))) continue;
+      const first = eng.branding.ownerFirstName || eng.businessName;
+      if (await textReminder(db, p, eng, phone, pencilledReminderText(eng.businessName, first, s.address, null, s.when), claim[0].id)) sent++;
     }
   }
   return sent;
+}
+
+async function textReminder(db: Db, p: Providers, eng: Engineer, phone: string, body: string, claimId: string): Promise<boolean> {
+  try {
+    const { sid } = await p.messenger.send({ from: eng.businessNumber, to: phone, body });
+    await recordOutbound(db, eng, null, 'cert_reminder', phone, body, sid);
+  } catch (e) {
+    console.error('Certificate reminder failed:', (e as Error).message);
+    return false;
+  }
+  await withTenant(db, eng.id, (tx) => tx.update(certReminders).set({ status: 'sent' }).where(eq(certReminders.id, claimId)));
+  return true;
 }
 
 /**

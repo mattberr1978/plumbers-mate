@@ -17,6 +17,7 @@ import { gsrFromContent, kindOf } from '@/domain/gsr';
 import { formatPhone } from '@/domain/customer';
 import { revokeAction, sendAction, voidAction } from '../actions';
 import { getBusinessDetails } from '@/server/business';
+import { pencilledFor } from '@/server/rebook';
 import { docBack } from '../../back';
 
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const inv = isInvoice ? invoiceContent(d) : null;
   const isRecord = (d.type === 'gas_safety_record' || d.type === 'service_record') && isFeatureOn(eng, 'certificates');
   const gsr = isRecord ? gsrFromContent(d.content) : null;
+  const nextVisit = isRecord && !void_ ? await pencilledFor(await getDb(), eng, d.id) : null;
   const tenant = gsr && kindOf(gsr) === 'landlord' && gsr.tenantPhone ? { name: gsr.tenantName ?? '', phone: gsr.tenantPhone } : null;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
@@ -49,6 +51,12 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         {reminded && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Reminder sent by text ✓</p>}
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         {void_ && <p className="rounded-[12px] bg-white p-4 font-semibold text-alarm">This document is cancelled. It’s kept for your records.</p>}
+        {nextVisit && (
+          <Link href="/inbox/jobs" data-testid="next-visit" className={`block rounded-[12px] border-2 p-4 ${nextVisit.status === 'pencilled' ? 'border-dashed border-steel bg-enamel' : 'border-transparent bg-white'}`}>
+            <b>{nextVisit.status === 'pencilled' ? 'Next service pencilled in' : 'Next service booked'}:</b> {nextVisit.text}
+            <span className="block text-sm text-dim">{nextVisit.status === 'pencilled' ? 'The customer is asked to confirm by text nearer the time. Move or remove it on Jobs.' : 'The customer confirmed by text.'}</span>
+          </Link>
+        )}
         {inv && (
           <div data-testid="invoice-summary" className="rounded-[12px] bg-white p-4">
             <b className="text-[22px]">{formatMoney(inv.totalPence)}</b>

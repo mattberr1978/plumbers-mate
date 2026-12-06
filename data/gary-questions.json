@@ -330,5 +330,35 @@
       "Make and model too",
       "Always the reason why"
     ]
+  },
+  {
+    "id": "rebook-when",
+    "relatesTo": [
+      "B4",
+      "autoRebook"
+    ],
+    "question": "When you finish a service or gas safety record, when should next year's visit be pencilled in?",
+    "why": "Right now it goes in 51 weeks later (same weekday, a week before the anniversary), at the time you started the record, never on a weekend or bank holiday.",
+    "type": "choice",
+    "options": [
+      "51 weeks later is right",
+      "Same date next year",
+      "A month before it's due"
+    ]
+  },
+  {
+    "id": "rebook-time",
+    "relatesTo": [
+      "B4",
+      "autoRebook"
+    ],
+    "question": "What time should a pencilled-in visit be?",
+    "why": "Right now it's the time you started last year's record (e.g. you started at 3pm, it's pencilled in for 3pm).",
+    "type": "choice",
+    "options": [
+      "Same time as last year",
+      "Always after 3pm on weekdays",
+      "Morning or afternoon – I'll sort the exact time"
+    ]
   }
 ]
