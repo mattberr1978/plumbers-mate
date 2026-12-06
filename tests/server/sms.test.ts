@@ -54,6 +54,18 @@ describe('inbound SMS', () => {
     expect(await rows()).toHaveLength(1);
   });
 
+  it.each(['Stop.', 'stop please', 'STOP!', 'Stop, thanks'])('"%s" counts as STOP', async (body) => {
+    await inbound('+447700900124', body, `SMX-${body}`);
+    const opted = await withTenant(db, eng.id, (tx) => tx.select().from(optOuts));
+    expect(opted).toEqual([{ engineerId: eng.id, phone: '+447700900124' }]);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it('a message that only contains the word later is not an opt-out', async () => {
+    await inbound('+447700900125', 'please do not stop the boiler SE9 4AB', 'SMY');
+    expect(await withTenant(db, eng.id, (tx) => tx.select().from(optOuts))).toHaveLength(0);
+  });
+
   it('a retried MessageSid is stored once', async () => {
     await inbound('+447700900131', 'hello SE9 4AB', 'SM4');
     await inbound('+447700900131', 'hello SE9 4AB', 'SM4');

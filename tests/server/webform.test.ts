@@ -83,5 +83,31 @@ describe('website enquiry form', () => {
     expect(row.summary).toMatch(/– 2-bed flat, 1 bathroom, combi now, wants it ASAP$/);
     expect(row.summary!.split('2-bed flat').length).toBe(2);
   });
-});
 
+  describe('spam caps (U1)', () => {
+    const phoneN = (n: number) => `07700 9${String(n).padStart(5, '0')}`;
+    it('the 21st enquiry in an hour stores nothing and sends no text', async () => {
+      for (let n = 0; n < 20; n++) expect(await submitWebEnquiry(db, p, eng, { ...valid, phone: phoneN(n) }, WED_10)).toEqual({ ok: true });
+      const smsBefore = (await db.select().from(simOutbox)).length;
+      expect(await submitWebEnquiry(db, p, eng, { ...valid, phone: phoneN(99) }, WED_10)).toEqual({ ok: true });
+      expect(await rows()).toHaveLength(20);
+      expect(await db.select().from(simOutbox)).toHaveLength(smsBefore);
+    });
+    it('an hour later it works again', async () => {
+      for (let n = 0; n < 20; n++) await submitWebEnquiry(db, p, eng, { ...valid, phone: phoneN(n) }, WED_10);
+      await submitWebEnquiry(db, p, eng, { ...valid, phone: phoneN(99) }, fixedClock('2026-12-02T11:30:00Z'));
+      expect(await rows()).toHaveLength(21);
+    });
+    it('at most 3 web enquiries per phone number per day', async () => {
+      for (let n = 0; n < 3; n++) {
+        await submitWebEnquiry(db, p, eng, valid, fixedClock(`2026-12-02T0${n + 1}:00:00Z`));
+        await withTenant(db, eng.id, (tx) => tx.update(enquiries).set({ status: 'done' as never }));
+      }
+      expect(await rows()).toHaveLength(3);
+      await submitWebEnquiry(db, p, eng, valid, fixedClock('2026-12-02T10:00:00Z'));
+      expect(await rows()).toHaveLength(3);
+      await submitWebEnquiry(db, p, eng, valid, fixedClock('2026-12-03T10:00:00Z'));
+      expect(await rows()).toHaveLength(4);
+    });
+  });
+});

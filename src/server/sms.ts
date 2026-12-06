@@ -23,13 +23,16 @@ export async function handleInboundSms(db: Db, p: Providers, form: URLSearchPara
   return empty;
 }
 
+/** First word, upper-case, punctuation removed: "Stop.", "stop please", "STOP!" all give STOP. */
+const firstWord = (body: string) => (body.trim().split(/\s+/)[0] ?? '').replace(/[^\p{L}\p{N}]/gu, '').toUpperCase();
+
 async function processSms(db: Db, p: Providers, eng: Engineer, form: URLSearchParams, sid: string, clock: Clock): Promise<void> {
   const rawFrom = form.get('From') ?? '';
   const from = storedPhone(rawFrom) ?? rawFrom;
   const body = (form.get('Body') ?? '').trim();
   const now = clock.now();
 
-  if (STOP_WORDS.has(body.toUpperCase())) {
+  if (STOP_WORDS.has(firstWord(body))) {
     await withTenant(db, eng.id, async (tx) => {
       await tx.insert(optOuts).values({ engineerId: eng.id, phone: from }).onConflictDoNothing();
       await tx.insert(messages).values({ engineerId: eng.id, direction: 'in', kind: 'customer_reply', toNumber: eng.businessNumber, fromNumber: from, body, providerSid: sid, createdAt: now });
