@@ -5,6 +5,8 @@ import { billingAddress, getCustomer, listProperties, pickList, propertyAddress 
 import { isFeatureOn } from '@/server/features';
 import { quickItems } from '@/server/invoices';
 import { requireEngineer } from '@/server/session';
+import { CustomerSearchBox } from '@/components/inbox/customer-search';
+import { Highlight } from '@/components/inbox/highlight';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { createInvoiceAction } from '../actions';
 import { LineRows } from '../lines-form';
@@ -28,17 +30,12 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         <AppHeader title="New invoice" sub="Who’s it for?" back={backTo(from, 'paperwork')} />
         <div className="space-y-4 px-[18px] pt-4">
           <Link href="/inbox/customers/new?then=invoice" className="flex min-h-14 w-full items-center justify-center rounded-[12px] bg-van text-[17px] font-bold text-white">New customer</Link>
-          <form className="flex gap-2" role="search">
-            {lineText && <input type="hidden" name="line" value={lineText} />}
-            {from && <input type="hidden" name="from" value={from} />}
-            <input name="q" defaultValue={q ?? ''} placeholder="Name, street or postcode" aria-label="Search customers" className="min-h-12 min-w-0 flex-1 rounded-[12px] border-2 border-steel bg-white px-3 text-base" />
-            <button className="min-h-12 rounded-[12px] border-2 border-steel px-4 font-bold">Search</button>
-          </form>
+          <CustomerSearchBox q={q} keep={{ ...(from ? { from } : {}), ...(lineText ? { line: lineText } : {}) }} />
           <ul data-testid="pick-customer" className="space-y-2">
-            {all.length === 0 && <li className="text-dim">{q ? 'Nobody found.' : 'No customers yet.'} Add them with New customer.</li>}
+            {all.length === 0 && <li className="text-dim">{q?.trim() ? <>No one called <b>{q.trim()}</b>.</> : 'No customers yet.'} Add them with New customer.</li>}
             {all.map(({ customer: x, properties }) => (
               <li key={x.id}>
-                <Link href={withFrom(`/inbox/invoices/new?customer=${x.id}${keepLine}`, from)} className="block rounded-[12px] bg-white p-4"><b className="text-[17px]">{x.name}</b>{properties[0] && <span className="block text-dim">{propertyAddress(properties[0])}{properties.length > 1 ? ` and ${properties.length - 1} more` : ''}</span>}</Link>
+                <Link href={withFrom(`/inbox/invoices/new?customer=${x.id}${keepLine}`, from)} className="block rounded-[12px] bg-white p-4"><b className="text-[17px]"><Highlight text={x.name} q={q} /></b>{properties[0] && <span className="block text-dim">{propertyAddress(properties[0])}{properties.length > 1 ? ` and ${properties.length - 1} more` : ''}</span>}</Link>
               </li>
             ))}
           </ul>

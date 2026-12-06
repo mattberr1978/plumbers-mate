@@ -1,10 +1,11 @@
-import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { customers, enquiries, properties, type Customer, type Engineer, type Property } from '@/db/schema';
 import { normalisePhone } from '@/domain/phone';
 import { displayName, formatAddress, formatPhone, isCustomerKind, splitName, usesCompanyName, type CustomerKind } from '@/domain/customer';
+import { RECENT_COUNT, isShortSearch, phoneDigits, searchWords, squash } from '@/domain/customer-search';
 import { isFeatureOn } from './features';
 
 export class CustomerError extends Error {}
@@ -148,6 +149,43 @@ export async function listCustomers(db: Db, engId: string, search?: string): Pro
   });
 }
 
+const SEARCH_LIMIT = 50;
+const likeOf = (s: string) => `%${s.replace(/[%_\\]/g, '\\$&')}%`;
+const digitsOf = (col: AnyPgColumn): SQL => sql`regexp_replace(coalesce(${col}, ''), '\\D', '', 'g')`;
+
+/**
+ * "Find a customer fast": matches name, phone (any format), postcode (with or without the space), street and town,
+ * on the customer and on any of their properties. Every word must match something. Under 3 characters there is no
+ * search: the 10 most recent customers come back instead. Done in the database so 2,000 customers is no trouble.
+ */
+export async function searchCustomers(db: Db, engId: string, search?: string): Promise<Customer[]> {
+  const q = search?.trim() ?? '';
+  return withTenant(db, engId, async (tx) => {
+    if (isShortSearch(q)) return tx.select().from(customers).orderBy(desc(customers.createdAt), asc(customers.name)).limit(RECENT_COUNT);
+    const fromProps = (cond: SQL) => exists(tx.select({ one: sql`1` }).from(properties).where(and(eq(properties.customerId, customers.id), cond)));
+    const wordMatch = (w: string): SQL => {
+      const like = likeOf(w);
+      const d = phoneDigits(w);
+      const textCols = [customers.name, customers.email, customers.billingAddress, customers.billingLine2, customers.billingTown, customers.billingPostcode];
+      const propCols = [properties.address, properties.line2, properties.town, properties.postcode, properties.tenantName];
+      const own = [...textCols.map((c) => ilike(c, like)), ilike(noSpace(customers.billingPostcode), likeOf(squash(w)))];
+      const theirs = [...propCols.map((c) => ilike(c, like)), ilike(noSpace(properties.postcode), likeOf(squash(w)))];
+      if (d) { own.push(sql`${digitsOf(customers.phone)} like ${likeOf(d)}`); theirs.push(sql`${digitsOf(properties.tenantPhone)} like ${likeOf(d)}`); }
+      return or(...own, fromProps(or(...theirs)!))!;
+    };
+    const noSpace = (col: AnyPgColumn): SQL => sql`replace(${col}, ' ', '')`;
+    const whole: SQL[] = [
+      ilike(noSpace(customers.billingPostcode), likeOf(squash(q))),
+      fromProps(ilike(noSpace(properties.postcode), likeOf(squash(q)))),
+    ];
+    const d = phoneDigits(q);
+    if (d) whole.push(sql`${digitsOf(customers.phone)} like ${likeOf(d)}`, fromProps(sql`${digitsOf(properties.tenantPhone)} like ${likeOf(d)}`));
+    const words = searchWords(q);
+    const all = words.length ? and(...words.map(wordMatch)) : undefined;
+    return tx.select().from(customers).where(or(all, ...whole)).orderBy(asc(customers.name)).limit(SEARCH_LIMIT);
+  });
+}
+
 export async function getProperty(db: Db, engId: string, customerId: string, propertyId: string): Promise<Property | null> {
   return (await listProperties(db, engId, customerId)).find((p) => p.id === propertyId) ?? null;
 }
@@ -158,7 +196,7 @@ export const billingAddress = (c: Pick<Customer, 'billingAddress' | 'billingLine
 
 /** "Who's it for?": customers matching the search (all if none), each with their properties. */
 export async function pickList(db: Db, engId: string, search?: string): Promise<{ customer: Customer; properties: Property[] }[]> {
-  const list = (await listCustomers(db, engId, search)).slice(0, 40);
+  const list = await searchCustomers(db, engId, search);
   if (!list.length) return [];
   const props = await withTenant(db, engId, (tx) => tx.select().from(properties).where(inArray(properties.customerId, list.map((c) => c.id))).orderBy(asc(properties.createdAt)));
   return list.map((customer) => ({ customer, properties: props.filter((p) => p.customerId === customer.id) }));
