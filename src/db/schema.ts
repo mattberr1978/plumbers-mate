@@ -54,7 +54,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -80,6 +80,8 @@ export const bookings = pgTable('bookings', {
   bookedDate: text('booked_date').notNull(),
   slot: text('slot').$type<BookingSlot>().notNull(),
   exactTime: text('exact_time'),
+  /** C3: when the day-before reminder text went out (empty = not yet). */
+  reminderSentAt: timestamp('reminder_sent_at', { withTimezone: true }),
   startAt: timestamp('start_at', { withTimezone: true }).notNull(),
   endAt: timestamp('end_at', { withTimezone: true }).notNull(),
   status: text('status').$type<BookingStatus>().notNull().default('booked'),

@@ -72,3 +72,10 @@ export function londonDate(now: Date): string {
   const p = londonParts(now);
   return `${p.year}-${String(p.month + 1).padStart(2, '0')}-${String(p.date).padStart(2, '0')}`;
 }
+
+/** 18:00 London time on the day before a booking date (YYYY-MM-DD); correct across the clock change. */
+export function reminderTime(bookedDate: string): Date {
+  const [y, m, d] = bookedDate.split('-').map(Number);
+  const prev = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+  return fromZonedTime(`${prev}T18:00:00`, TZ);
+}
