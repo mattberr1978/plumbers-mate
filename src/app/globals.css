@@ -50,6 +50,23 @@
   --radius-xl: 28px;
 
   --shadow-card: 0 1px 2px rgb(20 33 61 / 0.06), 0 8px 24px -12px rgb(20 33 61 / 0.18);
+
+  /* Engineer website – "engineer's notebook" (W3, docs/design/website-notebook). Website only; the app keeps its look.
+     Text on pipe is always van navy. --color-pipe can be swapped per engineer (src/components/site/notebook.ts). */
+  --color-pipe: #e0a526;
+  --color-pipe-ink: #6b4a05;
+  --color-notebook: #f6f1e7;
+  --color-grid: #e6dfd0;
+  --color-nb-ink: #1b2328;
+  --color-nb-dim: #5c6870;
+  --color-on-van: #cfd8dc;
+  --color-tag: #fffdf6;
+  --color-safe: #1f7a4d;
+  --color-gas-red: #b3261e;
+  --font-nb-head: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-nb-body: "Atkinson Hyperlegible", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --shadow-hard: 4px 4px 0 var(--color-nb-ink);
+  --shadow-sheet: 6px 6px 0 var(--color-nb-ink);
 }
 
 body {
@@ -61,8 +78,29 @@ body {
 /* Gas-smell pipe tag: striped like hazard tape so it reads without colour. */
 .pipe-alarm { background: repeating-linear-gradient(135deg, var(--color-alarm) 0 8px, var(--color-alarm-2) 8px 16px); }
 
-/* Customer website: a clear 2px orange ring for keyboard users on links, buttons and form boxes. */
-[data-site] a:focus-visible, [data-site] button:focus-visible, [data-site] input:focus-visible, [data-site] select:focus-visible, [data-site] textarea:focus-visible {
-  outline: 2px solid var(--color-accent);
+/* Customer website: a clear 3px ink ring for keyboard users on links, buttons and form boxes (pipe yellow on the dark van panels). */
+[data-site] a:focus-visible, [data-site] button:focus-visible, [data-site] input:focus-visible, [data-site] select:focus-visible, [data-site] textarea:focus-visible, [data-site] summary:focus-visible {
+  outline: 3px solid var(--color-nb-ink);
   outline-offset: 2px;
 }
+[data-site] .nb-dark a:focus-visible, [data-site] .nb-dark button:focus-visible, [data-site] .nb-dark summary:focus-visible { outline-color: var(--color-pipe); }
+
+/* Squared paper: cream with a faint 24px grid. */
+.nb-paper {
+  background-color: var(--color-notebook);
+  background-image: linear-gradient(var(--color-grid) 1px, transparent 1px), linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+/* Section kicker: a short pipe dash before the words. */
+.nb-kicker { display: flex; align-items: center; gap: 10px; }
+.nb-kicker::before { content: ""; width: 28px; height: 6px; border-radius: 3px; background: var(--color-pipe); flex-shrink: 0; }
+/* The live strip's dot pulses gently; never for people who ask for less motion. */
+.nb-dot { animation: nb-pulse 1.8s infinite; }
+@keyframes nb-pulse {
+  70% { box-shadow: 0 0 0 9px rgb(31 45 54 / 0); }
+  0% { box-shadow: 0 0 0 0 rgb(31 45 54 / 0.5); }
+  100% { box-shadow: 0 0 0 0 rgb(31 45 54 / 0); }
+}
+@media (prefers-reduced-motion: reduce) { .nb-dot { animation: none; } }
+/* Area route: stops joined by short lengths of pipe. */
+.nb-route > li:not(:last-child)::after { content: ""; display: inline-block; width: 24px; height: 6px; margin: 0 6px; background: var(--color-pipe); vertical-align: middle; }

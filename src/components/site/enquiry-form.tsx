@@ -5,7 +5,11 @@ import { HEARD_ABOUT } from '@/domain/heard-about';
 import InstallFields, { BoilerPhotoInputs, PhotoInputs } from '@/components/install-fields';
 import { sendEnquiry, type EnquiryFormState } from '@/app/site/[slug]/actions';
 
-const field = 'mt-1 w-full min-h-12 rounded-sm border border-line bg-paper px-3 py-3 text-base text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+/* Job sheet (W3): condensed caps labels, ink-bordered boxes on cream. */
+const field = 'mt-1.5 w-full min-h-12 rounded-[10px] border-2 border-nb-ink bg-notebook px-3 py-3 font-nb-body text-[17px] leading-[24px] normal-case tracking-normal text-nb-ink';
+const label = 'block font-nb-head text-[15px] font-semibold tracking-[0.08em] text-nb-dim uppercase';
+const optional = 'font-nb-body text-[14px] font-normal normal-case tracking-normal';
+const box = 'space-y-4 rounded-[12px] border-2 border-dashed border-nb-ink bg-notebook p-4';
 
 const JOBS = [
   { value: 'no_heat', label: 'No heating or hot water' },
@@ -16,7 +20,7 @@ const JOBS = [
 ];
 
 function Err({ msg, id }: { msg?: string; id: string }) {
-  return msg ? <p id={id} tabIndex={-1} role="alert" className="mt-1 text-[15px] font-semibold text-[#991b1b] focus:outline-none">{msg}</p> : null;
+  return msg ? <p id={id} tabIndex={-1} role="alert" className="mt-1 font-nb-body text-[15px] font-bold normal-case tracking-normal text-[#991b1b] focus:outline-none">{msg}</p> : null;
 }
 
 export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout = false, boilerPhotos = false }: { slug: string; first: string; callbackFrom: string; askHeardAbout?: boolean; boilerPhotos?: boolean }) {
@@ -46,9 +50,9 @@ export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout =
 
   if (state.ok) {
     return (
-      <div role="status" className="rounded-lg border border-green-200 bg-[#f0fdf4] p-6">
-        <p className="font-display text-xl font-bold text-[#166534]">Thanks – {first} has your details.</p>
-        <p className="mt-1 text-body">You’ll get a text to confirm, and {first} will call you back after {callbackFrom}.</p>
+      <div role="status" className="rounded-[12px] border-2 border-safe bg-tag p-6">
+        <p className="font-nb-head text-[26px] leading-[30px] font-extrabold text-safe uppercase">Thanks – {first} has your details.</p>
+        <p className="mt-1 text-nb-ink">You’ll get a text to confirm, and {first} will call you back after {callbackFrom}.</p>
       </div>
     );
   }
@@ -58,21 +62,21 @@ export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout =
       <div className="hidden" aria-hidden="true">
         <label>Website <input name="website" tabIndex={-1} autoComplete="off" /></label>
       </div>
-      <label className="block font-semibold text-ink">Your name
+      <label className={label}>Your name
         <input name="name" autoComplete="name" required className={field} aria-invalid={!!e.name} aria-describedby="err-name" />
         <Err id="err-name" msg={e.name} />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block font-semibold text-ink">Phone
+        <label className={label}>Phone
           <input name="phone" type="tel" inputMode="tel" autoComplete="tel" required className={field} aria-invalid={!!e.phone} aria-describedby="err-phone" />
           <Err id="err-phone" msg={e.phone} />
         </label>
-        <label className="block font-semibold text-ink">Postcode
+        <label className={label}>Postcode
           <input name="postcode" autoComplete="postal-code" required className={`${field} uppercase`} aria-invalid={!!e.postcode} aria-describedby="err-postcode" />
           <Err id="err-postcode" msg={e.postcode} />
         </label>
       </div>
-      <label className="block font-semibold text-ink">What do you need?
+      <label className={label}>What do you need?
         <select name="jobType" required value={job} onChange={(ev) => setJob(ev.target.value)} className={field} aria-invalid={!!e.jobType} aria-describedby="err-job">
           <option value="" disabled>Choose…</option>
           {JOBS.map((j) => <option key={j.value} value={j.value}>{j.label}</option>)}
@@ -80,8 +84,8 @@ export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout =
         <Err id="err-job" msg={e.jobType} />
       </label>
       {job === 'install' && (
-        <fieldset className="space-y-4 rounded-lg border border-[#f6d2b8] bg-primary-soft p-4">
-          <legend className="px-1 font-semibold">About your current boiler</legend>
+        <fieldset className={box}>
+          <legend className="bg-white px-1.5 font-bold">About your current boiler</legend>
           <InstallFields />
           <p className="font-medium">Photos help with an accurate quote (optional)</p>
           {boilerPhotos ? <BoilerPhotoInputs remaining={6} /> : <PhotoInputs remaining={6} />}
@@ -89,17 +93,17 @@ export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout =
         </fieldset>
       )}
       {boilerPhotos && (job === 'no_heat' || job === 'service_cert') && (
-        <fieldset className="space-y-3 rounded-lg border border-[#f6d2b8] bg-primary-soft p-4">
-          <legend className="px-1 font-semibold">Photos of your boiler help (optional)</legend>
+        <fieldset className={box}>
+          <legend className="bg-white px-1.5 font-bold">Photos of your boiler help (optional)</legend>
           <BoilerPhotoInputs remaining={6} />
           <Err id="err-photos" msg={e.photos} />
         </fieldset>
       )}
-      <label className="block font-semibold text-ink">Anything else? <span className="font-normal text-slate-500">(optional)</span>
+      <label className={label}>Anything else? <span className={optional}>(optional)</span>
         <textarea name="message" rows={3} maxLength={2000} className={field} />
       </label>
       {askHeardAbout && (
-        <label className="block font-semibold text-ink">How did you hear about us? <span className="font-normal text-slate-500">(optional)</span>
+        <label className={label}>How did you hear about us? <span className={optional}>(optional)</span>
           <select name="heardAbout" defaultValue="" className={field}>
             <option value="">Choose…</option>
             {HEARD_ABOUT.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
@@ -107,8 +111,8 @@ export default function EnquiryForm({ slug, first, callbackFrom, askHeardAbout =
         </label>
       )}
       <Err id="err-form" msg={e.form} />
-      <button disabled={pending} className="min-h-14 w-full rounded-md bg-primary px-6 text-lg font-bold text-white hover:bg-primary-hover focus:outline-none focus-visible:ring-[3px] focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60 sm:w-auto">
-        {pending ? 'Sending…' : `Send to ${first}`}
+      <button disabled={pending} className="min-h-14 w-full rounded-[12px] bg-pipe px-6 font-nb-head text-[22px] font-extrabold tracking-[0.04em] text-van uppercase shadow-[3px_3px_0_var(--color-nb-ink)] hover:brightness-95 disabled:opacity-60">
+        {pending ? 'Sending…' : <>Send to {first} <span aria-hidden="true">→</span></>}
       </button>
     </form>
   );
