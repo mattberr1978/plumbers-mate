@@ -4,7 +4,7 @@ import { enquiries, type Engineer } from '@/db/schema';
 import { createFakeProviders, type Providers } from '@/providers';
 import { fixedClock } from '@/domain/time';
 import { bookEnquiry, cancelBooking } from '@/server/bookings';
-import { listJobs } from '@/server/jobs';
+import { listJobs, planToday } from '@/server/jobs';
 import { insertEngineer } from '../helpers';
 
 const WED = fixedClock('2026-12-02T10:00:00Z');
@@ -84,5 +84,42 @@ describe('jobs by date range', () => {
     const week = await listJobs(db, eng, WED, { range: { from: '2026-11-30', to: '2026-12-06' } });
     expect(week.map((d) => d.jobs[0].name)).toEqual(['Past Pat', 'Now Nell']);
     expect((await listJobs(db, eng, WED)).map((d) => d.jobs[0].name)).toEqual(['Now Nell', 'Later Len']);
+  });
+});
+
+describe('today\'s plan (C6)', () => {
+  const planEng = () => insertEngineer(db, { settings: { features: { bookIt: true, dayPlan: true } } });
+  it('suggests the nearest-next order with the driving total, leaving exact times alone', async () => {
+    eng = await planEng();
+    const far = await add({ customerName: 'Far', outcode: 'SE1' });
+    const near = await add({ customerName: 'Near', outcode: 'SE13' });
+    const fixed = await add({ customerName: 'Fixed', outcode: 'SE9' });
+    await bookEnquiry(db, p, eng, far.id, { date: '2026-12-02', slot: 'afternoon' }, WED);
+    await bookEnquiry(db, p, eng, near.id, { date: '2026-12-02', slot: 'afternoon' }, WED);
+    await bookEnquiry(db, p, eng, fixed.id, { date: '2026-12-02', slot: 'exact', time: '10:00' }, WED);
+    const plan = await planToday(db, p, eng, WED);
+    expect(plan!.jobs.map((j) => j.name)).toEqual(['Fixed', 'Far', 'Near']);
+    expect(plan!.suggested.map((j) => j.name)).toEqual(['Fixed', 'Near', 'Far']);
+    expect(plan!.changed).toBe(true);
+    expect(plan!.totalMinutes).toBeGreaterThan(0);
+    expect(plan!.complete).toBe(true);
+  });
+
+  it('ignores other days and needs two jobs today', async () => {
+    eng = await planEng();
+    const a = await add({ customerName: 'A', outcode: 'SE9' });
+    const b = await add({ customerName: 'B', outcode: 'SE13' });
+    await bookEnquiry(db, p, eng, a.id, { date: '2026-12-02', slot: 'morning' }, WED);
+    await bookEnquiry(db, p, eng, b.id, { date: '2026-12-03', slot: 'morning' }, WED);
+    expect(await planToday(db, p, eng, WED)).toBeNull();
+  });
+
+  it('is off (null) when the dayPlan feature is off, even with jobs today', async () => {
+    eng = await insertEngineer(db, { settings: { features: { bookIt: true, dayPlan: false } } });
+    const a = await add({ customerName: 'A', outcode: 'SE9' });
+    const b = await add({ customerName: 'B', outcode: 'SE13' });
+    await bookEnquiry(db, p, eng, a.id, { date: '2026-12-02', slot: 'morning' }, WED);
+    await bookEnquiry(db, p, eng, b.id, { date: '2026-12-02', slot: 'morning' }, WED);
+    expect(await planToday(db, p, eng, WED)).toBeNull();
   });
 });

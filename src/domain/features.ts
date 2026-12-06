@@ -39,6 +39,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  dayPlan: {
+    label: 'Today\u2019s jobs in a sensible order',
+    description: 'On the Jobs tab, today\u2019s jobs that only have a morning / afternoon / evening slot are suggested in the order that cuts driving, with the total driving minutes. Exact-time jobs stay where they are.',
+    demo: true,
+    live: false,
+  },
   reviewRequest: {
     label: 'Ask for a Google review',
     description: 'When Gary taps Done on a job, the customer gets one friendly text the next morning at 10am asking for a Google review (only if he has added his review link in Hours).',
