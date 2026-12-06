@@ -8,6 +8,11 @@ import { movePencilled, removePencilled } from '@/server/rebook';
 import { sendOnMyWay } from '@/server/onmyway';
 import { getProviders } from '@/providers';
 import { requireEngineer } from '@/server/session';
+import { getProviders } from '@/providers';
+import { addressParts } from '@/domain/customer';
+import type { BookingSlot } from '@/domain/booking';
+import type { ContactWay, JobKind } from '@/domain/new-job';
+import { createManualJob, type ManualJobInput } from '@/server/new-job';
 
 /** B4: move a pencilled-in visit to another day (same time). */
 export async function movePencilledAction(bookingId: string, form: FormData) {
@@ -43,4 +48,47 @@ export async function onMyWayAction(bookingId: string) {
   }
   revalidatePath('/inbox/jobs');
   redirect(error ? `/inbox/jobs?error=${encodeURIComponent(error)}` : '/inbox/jobs');
+}
+
+/** J2: "+ New job" – a job Gary got outside the app. Saved, then off to the job itself. */
+export async function newJobAction(form: FormData) {
+  const eng = await requireEngineer();
+  const s = (k: string) => { const v = form.get(k); return typeof v === 'string' ? v.trim() : ''; };
+  const back = (msg: string) => {
+    const p = new URLSearchParams({ error: msg });
+    if (s('customerId')) p.set('customer', s('customerId'));
+    if (s('from')) p.set('from', s('from'));
+    return redirect(`/inbox/jobs/new?${p}`);
+  };
+  const day = s('day');
+  const date = s('pickDate') && (day === 'pick' || !day) ? s('pickDate') : day === 'pick' ? '' : day;
+  let when: ManualJobInput['when'] = null;
+  if (day !== 'later') {
+    if (!date) back('Pick a day, or “Not booked yet”');
+    if (!s('slot')) back('Pick a time');
+    when = { date, slot: s('slot') as BookingSlot, time: s('slot') === 'exact' ? s('time') : null };
+  }
+  const customerId = s('customerId') || null;
+  let id: string;
+  try {
+    const db = await getDb();
+    const { enquiry } = await createManualJob(db, getProviders(db), eng, {
+      customerId,
+      newCustomer: customerId ? null : { firstName: s('firstName'), surname: s('surname'), phone: s('phone') },
+      address: customerId ? null : addressParts(form, 'bill_'),
+      where: customerId ? s('where') : form.get('same') ? 'same' : 'new',
+      jobAddress: addressParts(form, 'job_'),
+      kind: s('kind') as JobKind,
+      when,
+      contact: (s('contact') || null) as ContactWay | null,
+      notes: s('notes'),
+      textThem: form.get('textThem') === 'yes',
+    }, systemClock);
+    id = enquiry.id;
+  } catch (e) {
+    return back((e as Error).message);
+  }
+  revalidatePath('/inbox');
+  revalidatePath('/inbox/jobs');
+  redirect(`/inbox/${id}`);
 }

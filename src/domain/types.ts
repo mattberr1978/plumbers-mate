@@ -1,6 +1,7 @@
 export const JOB_TYPES = ['no_heat', 'service_cert', 'install', 'plumbing', 'other'] as const;
 export type JobType = (typeof JOB_TYPES)[number];
-export const ENQUIRY_SOURCES = ['call', 'missed_call', 'web_form', 'sms'] as const;
+/** manual = a job Gary added himself (J2): never counted as a missed call caught. */
+export const ENQUIRY_SOURCES = ['call', 'missed_call', 'web_form', 'sms', 'manual'] as const;
 export type EnquirySource = (typeof ENQUIRY_SOURCES)[number];
 export type EnquiryStatus = 'open' | 'snoozed' | 'done' | 'declined' | 'booked';
 /** pencilled = next year's visit put in automatically from a record, not yet confirmed by the customer (B4). */
