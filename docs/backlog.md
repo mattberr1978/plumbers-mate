@@ -58,6 +58,22 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 > **Next run (5 Dec 2026):** night 1 = N1, U1, W1, B4 · night 2 = C9, J1, W2, Y1. Matt's goal: slicker website, search for customers and dates, next boiler service booked automatically, small touches that make engineers smile.
 
+### J2 · Add a job yourself (work that didn't come through the app)
+**Flag:** none
+**Needs:** night 2 merged (C9 customer search, J1 dates)
+**Why:** plenty of work arrives outside Plumbers Mate – a call Gary answered, a WhatsApp, a neighbour at the door, a regular. Today he can only book something that came in as an enquiry, so those jobs never reach his diary, reminders, records or invoices.
+**Done when:**
+- A **+ New job** button on the Jobs tab (top right) and in the Inbox. One short page, top to bottom, all on one screen:
+  1. **Who?** search customers as you type (C9); not found → name + mobile there and then (saved as a customer).
+  2. **Where?** their properties as tap-to-pick, or a new address with the postcode finder (A2); "same as their address" ticked by default.
+  3. **What?** chips: Breakdown · Boiler service · Landlord gas check · New boiler quote · Install · Other – with G3 job lengths.
+  4. **When?** date shortcuts (Today, Tomorrow, pick a date) + time / slot, warning (not blocking) if it clashes or is outside his hours; or **"Not booked yet"** which puts it in the inbox to sort later.
+  5. **How did they get in touch?** Phone · WhatsApp · In person · Recommended · Other (feeds "how did you hear" and the Monday numbers, but never counted as a missed call caught).
+  6. Notes (optional).
+- **Save** creates the enquiry (source `manual`) and, if a time was picked, the booking – so everything else just works: Jobs tab, records and invoices pre-filled, B4 next service, reminders. Optional tick "Text them a confirmation" (off by default; uses the normal booking text; never to opted-out numbers).
+- Under 30 seconds for a regular customer: name → pick property → Service → Tomorrow 9am → Save. A demo journey checks this and the "Not booked yet" path.
+**Touches:** Jobs page, Inbox page, `src/server/enquiries.ts` (manual source), `src/server/bookings.ts`, migration if the source list needs `manual`, journeys.
+
 ### G5 · Fault codes in the inbox
 **Flag:** `faultCodes` (demo on, live off)
 **Needs:** night 2 merged
