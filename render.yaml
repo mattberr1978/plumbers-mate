@@ -39,7 +39,7 @@ services:
   # repeated run never sends a text twice. Logs show e.g. "digest: Digest: 1 sent".
 
   # Every 15 minutes, 7am–10pm UTC (texts only in the daytime): the 3pm summary to the engineer,
-  # the 6pm day-before booking reminders and the 10am Google review texts.
+  # the 6pm day-before booking reminders, the 10am Google review texts and the Monday 8am "calls you would have missed" text.
   - type: cron
     name: plumbers-mate-timers
     runtime: node
@@ -47,7 +47,7 @@ services:
     region: frankfurt
     schedule: "*/15 7-21 * * *"
     buildCommand: echo "Nothing to build – the timer script is plain Node"
-    startCommand: node scripts/run-cron.mjs digest booking-reminders reviews
+    startCommand: node scripts/run-cron.mjs digest booking-reminders reviews weekly-report
     envVars:
       - key: NODE_VERSION
         value: "22"
