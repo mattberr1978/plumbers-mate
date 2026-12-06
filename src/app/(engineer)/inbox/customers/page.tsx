@@ -28,7 +28,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         <ul data-testid="customers-list" className="space-y-2">
           {list.length === 0 && (q?.trim() && !isShortSearch(q)
             ? <li className="text-dim">No one called <b>{q.trim()}</b> – <Link href={`/inbox/customers/new?name=${encodeURIComponent(q.trim())}`} className="font-bold text-van underline">Add them as a new customer</Link></li>
-            : <li className="text-dim">No customers yet.</li>)}
+            : <li><Link href="/inbox/customers/new" className="flex min-h-14 items-center justify-center rounded-[12px] border-2 border-van font-bold text-van" data-testid="empty-action">Add your first customer</Link></li>)}
           {list.map((c) => (
             <li key={c.id}>
               <Link href={`/inbox/customers/${c.id}`} className="block rounded-[12px] bg-white p-4">

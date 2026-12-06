@@ -158,6 +158,15 @@ export async function markPaid(db: Db, eng: Engineer, id: string, clock: Clock):
   await save(db, eng, id, buildContent(c.lines, c.vat, c.dueDate, whoOf(c), paidAt), { status: 'paid' });
 }
 
+/** Undo for Mark paid: back to how it was (sent, or still a draft), with the paid date and "PAID" removed. */
+export async function markUnpaid(db: Db, eng: Engineer, id: string, backTo: 'draft' | 'sent'): Promise<void> {
+  mustBeOn(eng);
+  const d = await mustGetInvoice(db, eng, id);
+  if (d.status !== 'paid') return;
+  const c = invoiceContent(d);
+  await save(db, eng, id, buildContent(c.lines, c.vat, c.dueDate, whoOf(c)), { status: backTo === 'draft' ? 'draft' : 'sent' });
+}
+
 /** Cancel this invoice and start a new draft with the same lines, ready to change and send. */
 export async function reissueInvoice(db: Db, eng: Engineer, id: string, clock: Clock): Promise<Document> {
   mustBeOn(eng);

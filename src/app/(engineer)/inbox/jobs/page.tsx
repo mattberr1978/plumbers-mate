@@ -7,6 +7,7 @@ import { listDueSoon, remindersOn } from '@/server/reminders';
 import { dueLabel } from '@/domain/reminders';
 import { longDate } from '@/domain/gsr';
 import { bookInDueAction } from '../actions';
+import { listInbox } from '@/server/inbox';
 import { listJobs } from '@/server/jobs';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
@@ -29,6 +30,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const range = parseRange(sp, systemClock.now());
   const days = await listJobs(db, eng, systemClock, { range });
+  const waiting = (await listInbox(db, eng.id, systemClock)).length;
   const dueSoon = await listDueSoon(db, eng, systemClock);
   const pencilled = await listJobs(db, eng, systemClock, { pencilled: true });
   const today = londonDate(systemClock.now());
@@ -40,7 +42,13 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       {moved && <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">Moved ✓</p>}
       {booking && <DateFilter path="/inbox/jobs" chips={JOB_CHIPS} state={sp} jump resultCount={days.length} active={Boolean(range)} />}
       {booking && (days.length === 0 ? (
-        range ? null : <p className="px-8 py-12 text-center text-lg text-dim">Nothing booked yet</p>
+        range ? null : (
+        <p className="px-8 py-12 text-center text-lg text-dim" data-testid="jobs-empty">
+          {waiting > 0
+            ? <>Nothing booked today – <Link href="/inbox" className="font-bold text-van underline">{waiting} {waiting === 1 ? 'enquiry' : 'enquiries'} waiting</Link></>
+            : <>Nothing booked today – <Link href="/inbox" className="font-bold text-van underline">check your inbox</Link></>}
+        </p>
+        )
       ) : (
         <div data-testid="jobs-list">
           {days.map((d, i) => (

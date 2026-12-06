@@ -37,7 +37,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
         <Link href="/inbox/certificates/new?from=records" className={`${bigBtn} bg-van text-white`}>New gas safety record</Link>
         <p className="text-dim">Landlord, homeowner and boiler service records. You’ll pick who it’s for first, so their details fill in for you.</p>
         <ul data-testid="records-list" className="space-y-2">
-          {docs.length === 0 && !active && <li className="text-dim">No records yet.</li>}
+          {docs.length === 0 && !active && <li><Link href="/inbox/certificates/new?from=records" className="flex min-h-14 items-center justify-center rounded-[12px] border-2 border-van font-bold text-van" data-testid="empty-action">Start a gas safety record</Link></li>}
           {docs.map((d) => (
             <li key={d.id}>
               <Link href={`/inbox/certificates/${d.id}`} className="block rounded-[12px] bg-white p-4">
