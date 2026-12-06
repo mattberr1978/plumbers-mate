@@ -3,7 +3,7 @@ import { engineers } from '@/db/schema';
 import { JOB_LABELS } from '@/domain/jobs';
 import { HEARD_ABOUT } from '@/domain/heard-about';
 import { isFeatureOn } from '@/server/features';
-import { weeklyMetrics } from '@/server/metrics';
+import { missedCallStats, weeklyMetrics } from '@/server/metrics';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,11 +14,11 @@ export default async function MetricsPage() {
   const to = new Date();
   const from = new Date(to.getTime() - 7 * 24 * 60 * 60 * 1000);
   const engs = await db.select().from(engineers).orderBy(engineers.createdAt);
-  const data = await Promise.all(engs.map(async (e) => ({ eng: e, m: await weeklyMetrics(db, e.id, from, to) })));
+  const data = await Promise.all(engs.map(async (e) => ({ eng: e, m: await weeklyMetrics(db, e.id, from, to), mc: await missedCallStats(db, e.id, from, to) })));
   return (
     <main className="mx-auto max-w-4xl space-y-8 p-6">
       <h1 className="text-2xl font-bold">Pilot metrics – last 7 days</h1>
-      {data.map(({ eng, m }) => {
+      {data.map(({ eng, m, mc }) => {
         const total = Object.values(m.bySource).reduce((a, b) => a + b, 0);
         const rows: [string, string | number][] = [
           ['Enquiries', total],
@@ -27,6 +27,11 @@ export default async function MetricsPage() {
           ...(isFeatureOn(eng, 'heardAbout') ? HEARD_ABOUT.filter((h) => m.byHeardAbout[h.value]).map((h) => [`  heard via ${h.label}`, m.byHeardAbout[h.value]] as [string, number]) : []),
           ['Calls answered live', m.callsLive],
           ['Calls captured (voicemail)', m.callsCaptured],
+          ['Real missed calls (not the simulator)', mc.missed],
+          ['  got a text back', mc.textedBack],
+          ['  became enquiries', mc.enquiries],
+          ['  new boilers', mc.newBoilers],
+          ['  average minutes to call back', mc.avgCallbackMinutes === null ? '–' : `${mc.avgCallbackMinutes} min`],
           ['Median time to call back', m.medianMinutesToCallback === null ? '–' : `${m.medianMinutesToCallback} min`],
           ['Jobs won', m.won],
           ['Boiler install enquiries', m.installs],

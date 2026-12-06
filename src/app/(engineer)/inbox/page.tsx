@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { getDb } from '@/db/client';
-import { systemClock } from '@/domain/time';
+import { systemClock, thisWeekStart } from '@/domain/time';
+import { isFeatureOn } from '@/server/features';
+import { missedCallStats } from '@/server/metrics';
 import { seenBeforeNote } from '@/domain/repeat';
 import { listInbox, markSeen } from '@/server/inbox';
 import { requireEngineer } from '@/server/session';
@@ -24,6 +26,7 @@ export default async function InboxPage() {
   const db = await getDb();
   const rows = await listInbox(db, eng.id, systemClock);
   await markSeen(db, eng.id, systemClock);
+  const week = isFeatureOn(eng, 'weeklyReport') ? await missedCallStats(db, eng.id, thisWeekStart(new Date()), new Date()) : null;
   const newCount = rows.filter((r) => r.isNew).length;
 
   return (
@@ -41,6 +44,20 @@ export default async function InboxPage() {
         </p>
         <StatusBar eng={eng} now={new Date()} />
       </header>
+      {week && (
+        <section className="border-b border-steel bg-enamel px-[18px] py-3" data-testid="week-card" aria-label="This week">
+          <h2 className="font-cond text-lg font-bold">This week</h2>
+          {week.missed === 0 ? (
+            <p className="text-base text-van-2">No missed calls yet this week.</p>
+          ) : (
+            <p className="text-base text-van-2">
+              <b>{week.missed}</b> {week.missed === 1 ? 'call' : 'calls'} you couldn’t answer · <b>{week.textedBack}</b> got your text back · <b>{week.enquiries}</b> became {week.enquiries === 1 ? 'an enquiry' : 'enquiries'}
+              {week.newBoilers > 0 && <> · <b>{week.newBoilers}</b> new {week.newBoilers === 1 ? 'boiler' : 'boilers'}</>}
+              {week.avgCallbackMinutes !== null && <> · called back in <b>{week.avgCallbackMinutes} min</b> on average</>}
+            </p>
+          )}
+        </section>
+      )}
       {rows.length === 0 ? (
         <p className="px-8 py-12 text-center text-lg text-dim">All caught up. New enquiries will appear here.</p>
       ) : (

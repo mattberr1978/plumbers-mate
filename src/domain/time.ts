@@ -79,3 +79,29 @@ export function reminderTime(bookedDate: string): Date {
   const prev = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
   return fromZonedTime(`${prev}T18:00:00`, TZ);
 }
+
+function londonMidnight(year: number, month: number, date: number): Date {
+  const d = new Date(Date.UTC(year, month, date));
+  const ymd = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  return fromZonedTime(`${ymd}T00:00:00`, TZ);
+}
+
+/** Midnight at the start of this week's Monday, London time. */
+export function thisWeekStart(now: Date): Date {
+  const p = londonParts(now);
+  return londonMidnight(p.year, p.month, p.date - ((p.day + 6) % 7));
+}
+
+/** Last Monday 00:00 to this Monday 00:00, London time (the week the Monday text is about). */
+export function lastWeekRange(now: Date): { from: Date; to: Date } {
+  const p = londonParts(now);
+  const mon = p.date - ((p.day + 6) % 7);
+  return { from: londonMidnight(p.year, p.month, mon - 7), to: londonMidnight(p.year, p.month, mon) };
+}
+
+/** The Monday text goes out from 08:00 London on a Monday, once. */
+export function isWeeklyReportDue(now: Date, lastSentAt: Date | null): boolean {
+  const p = londonParts(now);
+  if (p.day !== 1 || p.minutes < 8 * 60) return false;
+  return !lastSentAt || !sameLondonDay(lastSentAt, now);
+}
