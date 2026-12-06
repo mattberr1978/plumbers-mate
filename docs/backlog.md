@@ -58,6 +58,18 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 > **Next run (5 Dec 2026):** night 1 = N1, U1, W1, B4 · night 2 = C9, J1, W2, Y1. Matt's goal: slicker website, search for customers and dates, next boiler service booked automatically, small touches that make engineers smile.
 
+### E1 · Share invoices and records from the phone
+**Flag:** `shareDocs` (demo on, live off)
+**Needs:** night 2 merged (same document page)
+**Why:** Gary wants invoices and gas records to go from his own email or WhatsApp Business, with the PDF attached. No email service, domain or DNS needed.
+**Done when:**
+- A **Share** button on every finished invoice, gas safety record, service record and warning notice opens the phone's share sheet (Web Share API with files) with the **PDF attached** (`INV-0042 Gary Gas.pdf`) and a ready-made title and message, e.g. "Invoice INV-0042 from Gary Gas – £85.00, please pay by 18 Dec 2026", then the bank details and "Thanks, Gary". Records: "Your gas safety record for 4 Elm Road – next check due by 4 Dec 2027."
+- Where files can't be shared (some desktop browsers), the button opens the email app (`mailto:`) with the subject and message filled in plus the private link, and downloads the PDF so it can be dragged in. The customer's email is filled in when we have it.
+- After sharing, the document shows "Shared 6 Dec" and moves from draft to sent (same as Send by text, without a text). Cancelled documents can't be shared.
+- The existing Send by text button stays; Share sits next to it with the same size and style.
+- Tests for the message wording and the sent/shared status; a demo journey checks the button is there and the fallback link has the right subject.
+**Touches:** document page and its client button component, `src/server/documents.ts` (mark shared), templates, `src/domain/features.ts`.
+
 ### N1 · Navigation that does what it says
 **Flag:** none (wording and links)
 **Done when:**
