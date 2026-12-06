@@ -158,3 +158,19 @@ describe('documents – off', () => {
     await expect(sendDocument(db, p, off, '00000000-0000-0000-0000-000000000000', 'sms', clock)).rejects.toThrow(/switched off/);
   });
 });
+
+describe('demo logo', () => {
+  it('prints the demo business logo until the engineer uploads their own', async () => {
+    const db = await createTestDb();
+    const branding = { ownerFirstName: 'Gary', areas: ['Lee'], reviews: [], logoUrl: '/demo/gary-gas-logo.svg' };
+    const withLogo = await insertEngineer(db, { branding });
+    const plain = await insertEngineer(db);
+    const clock = fixedClock('2026-12-04T10:00:00Z');
+    const hasImage = async (eng: Engineer) => {
+      const d = await createSampleDocument(db, eng, clock);
+      return Buffer.from((await documentPdf(db, eng.id, d))!).toString('latin1').includes('/Subtype /Image');
+    };
+    expect(await hasImage(withLogo)).toBe(true);
+    expect(await hasImage(plain)).toBe(false);
+  });
+});
