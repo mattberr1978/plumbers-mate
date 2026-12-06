@@ -24,7 +24,7 @@ describe('pilot metrics', () => {
       { engineerId: eng.id, callSid: 'L3', kind: 'bridge', answeredLive: true, createdAt: at(15) },
     ]));
     const m = await weeklyMetrics(db, eng.id, new Date('2026-11-30T00:00:00Z'), new Date('2026-12-07T00:00:00Z'));
-    expect(m.bySource).toEqual({ call: 1, missed_call: 1, web_form: 1, sms: 2 });
+    expect(m.bySource).toEqual({ call: 1, missed_call: 1, web_form: 1, sms: 2, manual: 0 });
     expect(m.byJobType).toEqual({ install: 2, no_heat: 1, unknown: 2 });
     expect(m.callsLive).toBe(1);
     expect(m.callsCaptured).toBe(1);
@@ -37,6 +37,6 @@ describe('pilot metrics', () => {
   it('median is null with no callbacks', async () => {
     const m = await weeklyMetrics(db, eng.id, new Date('2026-11-30T00:00:00Z'), new Date('2026-12-07T00:00:00Z'));
     expect(m.medianMinutesToCallback).toBeNull();
-    expect(m.bySource).toEqual({ call: 0, missed_call: 0, web_form: 0, sms: 0 });
+    expect(m.bySource).toEqual({ call: 0, missed_call: 0, web_form: 0, sms: 0, manual: 0 });
   });
 });

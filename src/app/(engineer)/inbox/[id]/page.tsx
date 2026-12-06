@@ -18,6 +18,7 @@ import { FlagBadges, PIPE_BG, pipeTone, travelText, whenLabel } from '@/componen
 import { UndoBar } from '@/components/inbox/undo-bar';
 import { cancelBookingAction, declineAction, doneAction, outcomeAction, reopenAction, snoozeAction } from '../actions';
 import { customerForEnquiry } from '@/server/customers';
+import { CONTACT_LABELS } from '@/domain/new-job';
 import { PhoneLink } from '@/components/phone-link';
 import { gasAppText } from '@/server/gasapp';
 import CallBackButton from './call-back-button';
@@ -94,7 +95,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         {conversion && <p className="mt-3 border-l-4 border-ochre py-1 pl-3 text-[15.5px] text-ochre-ink">{conversion}</p>}
 
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[15.5px]">
-          <dt className="text-dim">Got in touch</dt><dd>{whenLabel(e.createdAt)}, via {e.source.replace('_', ' ')}</dd>
+          <dt className="text-dim">Got in touch</dt><dd>{whenLabel(e.createdAt)}, {e.source === 'manual' ? `added by you${e.contactVia ? ` (${CONTACT_LABELS[e.contactVia]})` : ''}` : `via ${e.source.replace('_', ' ')}`}</dd>
           {e.customerPhone && <><dt className="text-dim">Phone</dt><dd>{paperworkOn ? <PhoneLink phone={e.customerPhone} /> : e.customerPhone} <span className="text-dim">({e.phoneKind})</span></dd></>}
           {heardAboutLabel && <><dt className="text-dim">Heard about us</dt><dd>{heardAboutLabel}</dd></>}
           {e.boilerMake && <><dt className="text-dim">Boiler</dt><dd>{e.boilerMake}</dd></>}

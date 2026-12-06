@@ -26,7 +26,7 @@ module.exports = async ({ BASE, g, check }) => {
 
   // Save as customer opens the Add customer form, filled in from the enquiry – nothing is saved until Save.
   await g.goto(`${BASE}/inbox`);
-  await g.locator('a[href^="/inbox/"]').filter({ hasNotText: /Jobs|Hours|Inbox/ }).first().click().catch(() => {});
+  await g.getByTestId('inbox-list').locator('a[href^="/inbox/"]').first().click().catch(() => {});
   const btn = g.getByRole('link', { name: 'Save as customer' });
   const there = await wait(btn);
   if (there) await btn.click();

@@ -17,6 +17,7 @@ import { londonDate } from '@/domain/time';
 import { movePencilledAction, removePencilledAction } from './actions';
 import { JOB_CHIPS, parseRange } from '@/domain/date-range';
 import { DateFilter } from '@/components/inbox/date-filter';
+import { NewJobButton } from '@/components/inbox/new-job-button';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Jobs' };
@@ -37,7 +38,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Jobs" sub={booking ? (range ? 'Jobs on the days you picked' : "Everything booked, soonest first") : "Coming up"} />
+      <AppHeader title="Jobs" sub={booking ? (range ? 'Jobs on the days you picked' : "Everything booked, soonest first") : "Coming up"} right={<NewJobButton />} />
       {error && <p role="alert" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
       {moved && <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">Moved ✓</p>}
       {booking && <DateFilter path="/inbox/jobs" chips={JOB_CHIPS} state={sp} jump resultCount={days.length} active={Boolean(range)} />}

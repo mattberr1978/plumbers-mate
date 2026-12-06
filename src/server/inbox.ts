@@ -42,7 +42,7 @@ export interface InboxRow {
   seenBefore: SeenBefore | null;
 }
 
-const SOURCE_LABELS: Record<EnquirySource, string> = { missed_call: 'Missed call', call: 'Voicemail', sms: 'Text message', web_form: 'Website enquiry' };
+const SOURCE_LABELS: Record<EnquirySource, string> = { missed_call: 'Missed call', call: 'Voicemail', sms: 'Text message', web_form: 'Website enquiry', manual: 'Added by you' };
 
 /** What the job is, or failing that, how it came in – never "not sure". */
 /** Short enough to fit one line on a phone. */

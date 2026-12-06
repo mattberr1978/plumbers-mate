@@ -1,5 +1,6 @@
-import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey, unique } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey, unique, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { HeardAbout } from '@/domain/heard-about';
+import type { ContactWay } from '@/domain/new-job';
 import type { BookingSlot } from '@/domain/booking';
 import type { Flag } from '@/providers/types';
 import type { BusinessDetails } from '@/domain/business';
@@ -40,6 +41,10 @@ export const enquiries = pgTable('enquiries', {
   summary: text('summary'),
   boilerMake: text('boiler_make'),
   heardAbout: text('heard_about').$type<HeardAbout>(),
+  /** J2: how they got in touch, for jobs Gary added himself (source 'manual'). */
+  contactVia: text('contact_via').$type<ContactWay>(),
+  /** J2: the saved customer a job added by hand is for. */
+  customerId: uuid('customer_id').references((): AnyPgColumn => customers.id),
   flags: text('flags').array().$type<Flag[]>().notNull().default([]),
   recordingKey: text('recording_key'),
   installToken: text('install_token').notNull().unique(),
