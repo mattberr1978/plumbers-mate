@@ -56,6 +56,81 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 > **Top priority (30 Nov 2026): certificates and invoices** – the D, R and I jobs below go first, in order (D1, R5, I3 are the "look professional" jobs and M1, A2 the menu and address jobs added 1 Dec; P1, P2, R1, I1, R2, R3 are built). Each waits for its **Needs**. Use the GasApp screens and the example gas safety record Matt has as *layout references only* – never copy real names, addresses, numbers or bank details into the repo; demo data stays fictional.
 
+> **Next run (5 Dec 2026):** night 1 = N1, U1, W1, B4 · night 2 = C9, J1, W2, Y1. Matt's goal: slicker website, search for customers and dates, next boiler service booked automatically, small touches that make engineers smile.
+
+### N1 · Navigation that does what it says
+**Flag:** none (wording and links)
+**Done when:**
+- The words you tap are the title you land on, one name per page everywhere: "Invoices and money" row → page **Invoices** (was "Money"); "Everything you've sent" → page of that name (was "Documents"); "Ideas and questions" → page of that name (was "Questions & ideas"); record pages say back to **Gas safety records** or the record's number (not "Records"/"Record").
+- Back goes where you came from: New invoice / New gas safety record started from Paperwork go back to Paperwork; Invoice numbers and prices lives in Settings only and goes back to Settings (remove the copies on Paperwork and Invoices, or link them there with back to where you were); Change an invoice goes back to that invoice, labelled with its number.
+- The bottom bar lights up the right section on every page (Paperwork deep inside records and invoices).
+- A demo journey taps every row and back link from Paperwork and Settings and checks the title matches the tap and back returns to the start.
+**Touches:** `src/app/(engineer)/inbox/**` page headers and links, `scripts/uat-journeys/navigation.cjs`.
+
+### U1 · Three safety fixes from the 3 Dec audit
+**Flag:** none (fixes)
+**Done when:**
+1. **Website form spam cap:** before creating an enquiry, count this engineer's `web_form` enquiries in the last hour; above 20, return ok but store and send nothing (log a warning). Also at most 3 web enquiries per phone number per day. Test: the 21st in an hour sends no text and stores nothing.
+2. **Invoice "Pay by" date set when first sent:** sending a draft invoice resets `dueDate` to send date + payment terms and rebuilds its content. Test: drafted 1 Dec, 14-day terms, sent 20 Dec → due 3 Jan.
+3. **"Stop." counts as an opt-out:** match the first word with punctuation removed ("Stop.", "stop please", "STOP!"). Test for each.
+**Touches:** `src/server/webform.ts`, `src/server/documents.ts` / `invoices.ts`, `src/server/sms.ts`, tests.
+
+### B4 · Next boiler service pencilled in automatically
+**Flag:** `autoRebook` (demo on, live off)
+**Needs:** nothing new (uses bookings, records and certificate reminders)
+**What Gary gets:** when he finishes a boiler service record or a landlord / homeowner gas safety record, next year's visit is already in his diary as a **pencilled-in** booking, and the customer is asked to confirm a few weeks before. No admin.
+**Done when:**
+- Completing (signing) a service or gas safety record creates one provisional booking for the same property: **51 weeks after the visit** (same weekday, a week before the anniversary), at the same time of day.
+- **Never a weekend or UK bank holiday:** a Saturday, Sunday or bank holiday moves to the working day before (bank holidays for England & Wales 2026–2028 as a small list in `src/domain/`). If Gary already has a booking then, use the nearest free slot earlier that week. Landlord records keep their legal anniversary: the booking is always on or before the due date, never after.
+- Shows on the Jobs tab as **Pencilled in** (dashed, softer colour) with the customer, address and "Next service – confirm by text in Oct". Gary can move it (date picker) or remove it in one tap.
+- The existing certificate-due reminder text (R4) now says when Gary has pencilled them in: "…Gary has pencilled you in for Tue 9 Nov at 3pm. Reply YES to confirm, or CHANGE and he'll call you." YES confirms the booking; CHANGE puts it in the inbox for a call back. Opted-out numbers get nothing.
+- The record page and PDF-free summary say "Next service pencilled in: Tue 9 Nov 2027, 3pm".
+- Tests: weekend/bank-holiday shift, clash shift, landlord never after due date, YES confirms, CHANGE lands in inbox, flag off = nothing created.
+**Touches:** `src/domain/` (date rule + bank holidays), `src/server/certificates.ts`, `src/server/bookings.ts`, `src/server/reminders.ts`, Jobs page, record page, templates, migration if a booking status is needed.
+
+### C9 · Find a customer fast
+**Flag:** none
+**Done when:**
+- A search box at the top of **Customers and landlords** filters as you type (no Search button) on name, phone (any format: 07700 900123 / +447700… / 900123), postcode (with or without space), street and town, including the addresses of their properties. Matching text is highlighted.
+- Under 3 letters it shows the 10 most recent customers; no matches shows "No one called *xyz* – Add them as a new customer" with the name pre-filled.
+- The same search is offered when picking a customer for a new record or invoice.
+- Works for 2,000 customers without lag (server-side query, debounced).
+- Tests for each field and the phone/postcode forms.
+**Touches:** `src/server/customers.ts`, customers page, new record / new invoice pick pages.
+
+### J1 · Find jobs and paperwork by date
+**Flag:** none
+**Done when:**
+- **Jobs tab:** quick chips **Today · Tomorrow · This week · Next week · This month**, plus a date-range picker; "Jump to date" opens the day. Past jobs are reachable ("Last week", "Pick dates").
+- **Everything you've sent, Gas safety records, Invoices:** the same chips plus a search box (customer, address, record/invoice number). Invoices also filter by status (Not paid / Overdue / Paid).
+- Chips remember the last choice for the session; empty results say what was searched and offer "Clear".
+- Tests for the date ranges (London time, week starts Monday).
+**Touches:** Jobs page, documents / certificates / invoices list pages and their server queries.
+
+### W2 · A website that wins the job (after W1)
+**Flag:** none (engineer website)
+**Needs:** W1
+**Done when (best practice from UK trade-site guides, Dec 2026):**
+- **Live status line** under the hero: "Gary's on a job – he'll call you back after 3pm" / "Gary's free to talk now" / "Away until Mon 12 Jan", from his real hours (no new settings).
+- **FAQ block** answering what customers ask (and Google's AI answers pick up): How long does a boiler service take? (about an hour) · How often do I need a landlord gas safety certificate? (every 12 months) · Do you do free boiler quotes? (from Gary's settings – ask him; until then leave the price questions out) · What areas do you cover? With FAQ schema.
+- **LocalBusiness / Plumber schema** (JSON-LD) with name, phone, areas, Gas Safe number, opening hours.
+- **One page per area** (`/site/gary-gas/lewisham` …) with a short local intro and the same enquiry form – for "gas engineer Lewisham" searches. Linked from Areas covered.
+- **Speed:** mobile Lighthouse ≥ 95 performance and 100 accessibility on the demo site; images lazy and sized.
+- **Recent work** section that shows only real job photos Gary chooses from his inbox (hidden until he picks some; demo shows a tidy "Your job photos appear here").
+**Touches:** `src/app/site/[slug]/`, `src/components/site/`, `src/server/site-data.ts`.
+
+### Y1 · Little things that make it a pleasure (engineer app)
+**Flag:** none
+**Needs:** N1
+**Done when:**
+- **Undo, not "Are you sure?"** for Mark paid, Done, Remove appliance, Cancel booking: it happens at once with an Undo bar for 6 seconds.
+- **A small win on Mark paid:** "Nice one – £85 in. £340 still owed." (real numbers).
+- **Every empty list has one helpful action:** no customers → Add your first customer; no records → Start a gas safety record; no jobs today → "Nothing booked today – 3 enquiries waiting" linking to the inbox.
+- **Friendly times everywhere:** "today 3pm", "tomorrow", "Tue 9 Dec" (never ISO dates); money always £0.00.
+- **Buttons say what happens:** "Send to Sarah by text", not "Submit".
+- **Saved ticks:** forms show "Saved ✓" next to the button for 2 seconds instead of a banner.
+**Touches:** shared components (`src/components/inbox/`), invoices and jobs actions, list pages.
+
 ### W1 · Website fixes from the 4 Dec review
 **Flag:** none (fixes to the existing engineer website)
 **Why:** a review of Gary's demo site at 375 / 768 / 1440px found six things that lose or confuse customers. Each is small; do them as one PR.

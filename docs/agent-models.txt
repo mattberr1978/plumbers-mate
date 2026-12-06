@@ -34,3 +34,11 @@ S9 opus
 # Hardest, long-running
 T1 fable
 D1 fable
+N1 opus
+U1 sonnet
+W1 sonnet
+B4 opus
+C9 sonnet
+J1 sonnet
+W2 opus
+Y1 sonnet
