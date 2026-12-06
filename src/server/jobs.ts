@@ -1,4 +1,4 @@
-import { and, asc, eq, gte } from 'drizzle-orm';
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { bookings, documents, enquiries, type Engineer } from '@/db/schema';
@@ -6,6 +6,7 @@ import { bookingDays, dayLabel, slotWord } from '@/domain/booking';
 import { dueDate, gsrFromContent, nextDue } from '@/domain/gsr';
 import { confirmMonth } from '@/domain/rebook';
 import type { Clock } from '@/domain/time';
+import type { DateRange } from '@/domain/date-range';
 import { isFeatureOn } from './features';
 import { inboxLabel } from './inbox';
 import { rebookOn } from './rebook';
@@ -36,10 +37,12 @@ export interface JobDay { date: string; label: string; later: boolean; jobs: Job
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * All booked jobs from today on, grouped by London day, earliest first. `later` marks days after this week. Needs the bookIt feature.
+ * All booked jobs from today on (or inside `range`, which may be in the past), grouped by London day, earliest first.
+ * `later` marks days after this week. Needs the bookIt feature.
  * With `pencilled`, next year's visits pencilled in from records instead (B4) – not confirmed yet, so listed on their own.
  */
-export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { pencilled?: boolean } = {}): Promise<JobDay[]> {
+export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { pencilled?: boolean; range?: DateRange | null } = {}): Promise<JobDay[]> {
+  const range = opts.range ?? null;
   if (!isFeatureOn(eng, 'bookIt')) return [];
   const rebook = rebookOn(eng);
   if (opts.pencilled && !rebook) return [];
@@ -51,7 +54,7 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
       .from(bookings)
       .leftJoin(enquiries, eq(bookings.enquiryId, enquiries.id))
       .leftJoin(documents, eq(bookings.documentId, documents.id))
-      .where(and(eq(bookings.status, opts.pencilled ? 'pencilled' : 'booked'), gte(bookings.bookedDate, today)))
+      .where(and(eq(bookings.status, opts.pencilled ? 'pencilled' : 'booked'), range ? and(gte(bookings.bookedDate, range.from), lte(bookings.bookedDate, range.to)) : gte(bookings.bookedDate, today)))
       .orderBy(asc(bookings.bookedDate), asc(bookings.startAt), asc(bookings.createdAt)),
   );
   const rows = all.filter((r) => r.e || (rebook && r.d));

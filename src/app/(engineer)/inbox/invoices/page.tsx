@@ -9,6 +9,10 @@ import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { PLACES } from '../back';
 import type { Document } from '@/db/schema';
+import { CHIPS, inRange, matchesSearch, parseRange } from '@/domain/date-range';
+import { DateFilter } from '@/components/inbox/date-filter';
+
+const STATUSES = [{ key: 'unpaid', label: 'Not paid' }, { key: 'overdue', label: 'Overdue' }, { key: 'paid', label: 'Paid' }];
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Invoices' };
@@ -35,14 +39,24 @@ function Group({ title, docs, testId, tone }: { title: string; docs: Document[];
   );
 }
 
-export default async function InvoicesPage() {
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string; q?: string; status?: string }> }) {
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'invoices') || !isFeatureOn(eng, 'paperwork')) notFound();
-  const m = await listInvoices(await getDb(), eng.id, systemClock);
-  const empty = !m.drafts.length && !m.unpaid.length && !m.overdue.length && !m.paid.length;
+  const sp = await searchParams;
+  const range = parseRange(sp, systemClock.now());
+  const all = await listInvoices(await getDb(), eng.id, systemClock);
+  const status = STATUSES.some((s) => s.key === sp.status) ? sp.status : undefined;
+  const keep = (docs: Document[], group: string) => docs.filter((d) =>
+    (!status || (status === 'unpaid' ? group === 'unpaid' || group === 'overdue' : status === group)) &&
+    (!range || inRange(d.createdAt, range)) && matchesSearch([d.customerName, d.propertyAddress, d.number], sp.q ?? ''));
+  const m = { ...all, drafts: keep(all.drafts, 'drafts'), unpaid: keep(all.unpaid, 'unpaid'), overdue: keep(all.overdue, 'overdue'), paid: keep(all.paid, 'paid') };
+  const active = Boolean(range || sp.q?.trim() || status);
+  const count = m.drafts.length + m.unpaid.length + m.overdue.length + m.paid.length;
+  const empty = count === 0 && !active;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title="Invoices" sub="What you’re owed" back={PLACES.paperwork} />
+      <DateFilter path="/inbox/invoices" chips={CHIPS} state={{ ...sp, status }} search="Customer, address or number" statuses={STATUSES} resultCount={count} active={active} />
       <div className="space-y-5 px-[18px] pt-4">
         <p data-testid="owed" className="rounded-[12px] bg-white p-4"><span className="block text-sm text-dim">You’re owed</span><b className="text-[28px]">{formatMoney(m.owedPence)}</b></p>
         <Link href="/inbox/invoices/new?from=invoices" className="flex min-h-14 w-full items-center justify-center rounded-[12px] bg-van text-[17px] font-bold text-white">New invoice</Link>

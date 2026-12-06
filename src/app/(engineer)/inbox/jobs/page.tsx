@@ -14,28 +14,33 @@ import { TravelMinutes } from '@/components/inbox/bits';
 import { travelBand } from '@/domain/travel';
 import { londonDate } from '@/domain/time';
 import { movePencilledAction, removePencilledAction } from './actions';
+import { JOB_CHIPS, parseRange } from '@/domain/date-range';
+import { DateFilter } from '@/components/inbox/date-filter';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Jobs' };
 
-export default async function JobsPage({ searchParams }: { searchParams: Promise<{ error?: string; moved?: string }> }) {
+export default async function JobsPage({ searchParams }: { searchParams: Promise<{ error?: string; moved?: string; range?: string; from?: string; to?: string }> }) {
   const { error, moved } = await searchParams;
   const eng = await requireEngineer();
   const booking = isFeatureOn(eng, 'bookIt');
   if (!booking && !remindersOn(eng)) redirect('/inbox');
   const db = await getDb();
-  const days = await listJobs(db, eng, systemClock);
+  const sp = await searchParams;
+  const range = parseRange(sp, systemClock.now());
+  const days = await listJobs(db, eng, systemClock, { range });
   const dueSoon = await listDueSoon(db, eng, systemClock);
   const pencilled = await listJobs(db, eng, systemClock, { pencilled: true });
   const today = londonDate(systemClock.now());
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Jobs" sub={booking ? "Everything booked, soonest first" : "Coming up"} />
+      <AppHeader title="Jobs" sub={booking ? (range ? 'Jobs on the days you picked' : "Everything booked, soonest first") : "Coming up"} />
       {error && <p role="alert" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
       {moved && <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">Moved ✓</p>}
+      {booking && <DateFilter path="/inbox/jobs" chips={JOB_CHIPS} state={sp} jump resultCount={days.length} active={Boolean(range)} />}
       {booking && (days.length === 0 ? (
-        <p className="px-8 py-12 text-center text-lg text-dim">Nothing booked yet</p>
+        range ? null : <p className="px-8 py-12 text-center text-lg text-dim">Nothing booked yet</p>
       ) : (
         <div data-testid="jobs-list">
           {days.map((d, i) => (
