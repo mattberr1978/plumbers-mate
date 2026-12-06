@@ -6,7 +6,7 @@ import { saveFeedbackAction } from './actions';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Questions & ideas' };
+export const metadata = { title: 'Ideas and questions' };
 
 const box = 'w-full rounded-[12px] border-2 border-steel bg-white p-3 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-van';
 const saveBtn = 'min-h-12 rounded-[12px] bg-van px-5 font-semibold text-white active:bg-van-2';
@@ -60,7 +60,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Questions & ideas" back={{ href: '/inbox/more', label: 'Settings' }} />
+      <AppHeader title="Ideas and questions" back={{ href: '/inbox/more', label: 'Settings' }} />
       <div className="space-y-6 px-[18px] py-4">
         <p className="text-van-2">Help shape Plumbers Mate, {first}. Answer what you can – a few words is plenty. Everything here goes straight to Matt and into what gets built next.</p>
         {error && <p role="alert" className="rounded-[10px] bg-alarm-soft p-3 font-semibold text-alarm">{error}</p>}

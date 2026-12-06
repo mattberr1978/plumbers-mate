@@ -8,6 +8,7 @@ import { noticesForRecord } from '@/server/notices';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { PLACES } from '../../back';
 import { copyApplianceAction, removeApplianceAction } from '../actions';
 import { startNoticeAction } from '../notice-actions';
 import { bigBtn } from '../fields';
@@ -31,7 +32,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const base = `/inbox/certificates/${doc.id}`;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={doc.number} sub={KIND_LABEL[kind]} back={{ href: '/inbox/certificates', label: 'Records' }} />
+      <AppHeader title={doc.number} sub={KIND_LABEL[kind]} back={PLACES.records} />
       <div className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         {!biz && <p className="rounded-[12px] bg-white p-4">Before you can send it, <Link href="/inbox/settings/business" className="font-bold underline">fill in your business details</Link>. They go at the top of the record.</p>}

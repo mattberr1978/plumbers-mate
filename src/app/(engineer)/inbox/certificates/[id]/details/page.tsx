@@ -27,7 +27,7 @@ export default async function DetailsPage({ params, searchParams }: { params: Pr
   const finder = isFeatureOn(eng, 'addressFinder');
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={kind === 'landlord' ? 'Landlord and property' : 'Customer and property'} sub={doc.number} back={{ href: `/inbox/certificates/${id}`, label: 'Record' }} />
+      <AppHeader title={kind === 'landlord' ? 'Landlord and property' : 'Customer and property'} sub={doc.number} back={{ href: `/inbox/certificates/${id}`, label: doc.number }} />
       <form action={detailsAction.bind(null, id)} className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="font-bold text-alarm">{error}</p>}
         <Text name="landlordName" label={kind === 'landlord' ? 'Landlord or agent name' : kind === 'homeowner' ? 'Homeowner name' : 'Customer name'} value={r.landlordName} autoComplete="off" />

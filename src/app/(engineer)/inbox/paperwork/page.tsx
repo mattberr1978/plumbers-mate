@@ -85,7 +85,7 @@ export default async function PaperworkPage() {
                 alert={money.overdue.length > 0}
               />
             )}
-            {due.length > 0 && <Row href="/inbox/jobs" title="Due soon" sub={`${plural(due.length, 'landlord record')} due in the next 2 months – book them in`} />}
+            {due.length > 0 && <Row href="/inbox/jobs#due-soon" title="Due soon" sub={`${plural(due.length, 'landlord record')} due in the next 2 months – book them in`} />}
           </div>
         </section>
 
@@ -97,9 +97,6 @@ export default async function PaperworkPage() {
           </div>
         </section>
 
-        {invoices && (
-          <p className="text-center"><Link href="/inbox/invoices/settings" className="inline-flex min-h-11 items-center text-[15px] font-bold underline">Invoice numbers and prices</Link></p>
-        )}
       </div>
       <AppTabs eng={eng} active="paperwork" />
     </main>
