@@ -1,12 +1,6 @@
 # Backlog job IDs to build overnight (one per line). Read by .github/workflows/overnight.yml at 05:07 UTC (just after Matt's usage resets).
 # Jobs that already have a pull request are skipped. Lines starting with # are ignored.
-# Night 1 (5 Dec):
-N1
-U1
-W1
-B4
-# Night 2 – uncomment after night 1 is merged:
-# C9
-# J1
-# W2
-# Y1
+D2
+W3
+G5
+J2
