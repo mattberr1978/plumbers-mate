@@ -5,8 +5,10 @@ import type { BookingSlot } from '@/domain/booking';
 import type { Flag } from '@/providers/types';
 import type { BusinessDetails } from '@/domain/business';
 import type { CustomerKind } from '@/domain/customer';
+import type { JobMaterial, ReadSurvey, SurveyPriority } from '@/domain/survey';
 import type { DocumentStatus } from '@/domain/documents';
 import type { TroubleshootLog } from '@/domain/troubleshoot';
+import type { FaultFindState } from '@/domain/kt';
 import type { Branding, EngineerSettings, BookingStatus, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
 
 export const engineers = pgTable('engineers', {
@@ -47,6 +49,12 @@ export const enquiries = pgTable('enquiries', {
   /** J2: the saved customer a job added by hand is for. */
   customerId: uuid('customer_id').references((): AnyPgColumn => customers.id),
   flags: text('flags').array().$type<Flag[]>().notNull().default([]),
+  /** L3: from a works order – the client's order number and priority, the date they want it done by (YYYY-MM-DD), the works and the materials checklist. */
+  orderRef: text('order_ref'),
+  orderPriority: text('order_priority').$type<SurveyPriority>(),
+  targetDate: text('target_date'),
+  works: jsonb('works').$type<string[]>().notNull().default([]),
+  materials: jsonb('materials').$type<JobMaterial[]>().notNull().default([]),
   recordingKey: text('recording_key'),
   installToken: text('install_token').notNull().unique(),
   installAnswers: jsonb('install_answers'),
@@ -62,7 +70,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report' | 'troubleshoot';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report' | 'troubleshoot' | 'guest_invite' | 'fault_found';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -76,6 +84,23 @@ export const messages = pgTable('messages', {
   providerSid: text('provider_sid').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Z2: a fault find Gary runs on site (KT steps, tests and the fix). */
+export const faultFinds = pgTable('fault_finds', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  enquiryId: uuid('enquiry_id').references(() => enquiries.id),
+  makeModel: text('make_model'),
+  makeModelKey: text('make_model_key'),
+  faultCode: text('fault_code'),
+  state: jsonb('state').$type<FaultFindState>().notNull(),
+  status: text('status').$type<'open' | 'done' | 'unsafe'>().notNull().default('open'),
+  confirmedCauseId: text('confirmed_cause_id'),
+  confirmedCause: text('confirmed_cause'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+export type FaultFind = typeof faultFinds.$inferSelect;
 
 export const bookings = pgTable('bookings', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -236,9 +261,52 @@ export const addressLookups = pgTable('address_lookups', {
   count: integer('count').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.engineerId, t.day] })]);
 
+/** L1: another trade on one of the engineer's jobs, by private link (no account). */
+export const jobGuests = pgTable('job_guests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  enquiryId: uuid('enquiry_id').notNull().references(() => enquiries.id),
+  name: text('name').notNull(),
+  trade: text('trade').notNull(),
+  phone: text('phone'),
+  token: text('token').notNull().unique(),
+  note: text('note').notNull().default(''),
+  photoKeys: text('photo_keys').array().notNull().default([]),
+  showAll: boolean('show_all').notNull().default(false),
+  doneAt: timestamp('done_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** L1: an update on a job from a guest, or from the engineer (guestId null). */
+export const jobUpdates = pgTable('job_updates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  enquiryId: uuid('enquiry_id').notNull().references(() => enquiries.id),
+  guestId: uuid('guest_id').references(() => jobGuests.id),
+  text: text('text').notNull().default(''),
+  photoKeys: text('photo_keys').array().notNull().default([]),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** L3: works orders, surveys and materials lists Gary adds. `read` has one entry per order found; `jobIds` the job made from each. */
+export const surveys = pgTable('surveys', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  fileKeys: text('file_keys').array().notNull().default([]),
+  text: text('text'),
+  read: jsonb('read').$type<ReadSurvey[]>().notNull().default([]),
+  jobIds: jsonb('job_ids').$type<(string | null)[]>().notNull().default([]),
+  status: text('status').$type<'new' | 'job_created' | 'dismissed'>().notNull().default('new'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Engineer = typeof engineers.$inferSelect;
+export type Survey = typeof surveys.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
 export type Property = typeof properties.$inferSelect;
 export type Document = typeof documents.$inferSelect;
 export type Enquiry = typeof enquiries.$inferSelect;
+export type JobGuest = typeof jobGuests.$inferSelect;
+export type JobUpdate = typeof jobUpdates.$inferSelect;

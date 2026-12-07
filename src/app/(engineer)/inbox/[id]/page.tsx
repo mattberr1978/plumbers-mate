@@ -24,9 +24,16 @@ import { CONTACT_LABELS } from '@/domain/new-job';
 import { PhoneLink } from '@/components/phone-link';
 import { gasAppText } from '@/server/gasapp';
 import { canTroubleshoot } from '@/server/troubleshoot';
+import { canFaultFind, faultFindForEnquiry } from '@/server/fault-finder';
+import { jobNote } from '@/domain/kt';
+import { startFaultFindAction } from '../fault-finder/actions';
 import { OUTCOME_LABELS } from '@/domain/troubleshoot';
 import CallBackButton from './call-back-button';
 import CopyToGasApp from './copy-to-gasapp';
+import TradesCard from './trades-card';
+import { NOT_TEXTED, type NotTexted } from '@/server/guests';
+import { WorksOrder } from '@/components/inbox/works-order';
+import { surveysOn, worksOrderSite } from '@/server/surveys';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,9 +41,9 @@ const ANSWER_LABELS: Record<string, string> = {
   propertyType: 'Property', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', boilerType: 'Current boiler', boilerLocation: 'Boiler location', timescale: 'Timescale',
 };
 
-export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ undo?: string }> }) {
+export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ undo?: string; guest?: string; who?: string; guestError?: string }> }) {
   const { id } = await params;
-  const { undo } = await searchParams;
+  const { undo, guest: guestNotice, who: guestWho, guestError } = await searchParams;
   const eng = await requireEngineer();
   const db = await getDb();
   const e = await getEnquiry(db, eng.id, id);
@@ -60,8 +67,12 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const savedCustomer = paperworkOn ? await customerForEnquiry(db, eng.id, e.id) : null;
 
   const fault = enquiryFault(eng, e);
+  const worksOrder = surveysOn(eng) && (e.orderRef || e.works.length || e.materials.length);
+  const site = worksOrder && savedCustomer ? await worksOrderSite(db, eng.id, savedCustomer.id, e) : null;
   const troubleshoot = canTroubleshoot(eng, e) && !closed;
   const tsOutcome = isFeatureOn(eng, 'remoteFix') ? e.troubleshoot?.outcome ?? null : null;
+  const faultFinderOn = canFaultFind(eng);
+  const ff = faultFinderOn ? await faultFindForEnquiry(db, eng, e.id) : null;
 
   const band = travelBand(e.travelMinutes, eng.settings);
   const away = travelText(band, e.travelMinutes);
@@ -118,6 +129,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
             <div className="mt-2.5"><CopyToGasApp text={fault.copy} label="Copy make, model and code" app="your manuals app" /></div>
           </div>
         )}
+        {worksOrder && <WorksOrder eng={eng} e={e} site={site} />}
         {tsOutcome && (
           <Link href={`/inbox/${e.id}/troubleshoot`} className="mt-3 block rounded-[12px] border-l-4 border-van bg-white px-3.5 py-2.5" data-testid="ts-summary">
             <span className="font-bold">Troubleshoot: {OUTCOME_LABELS[tsOutcome.kind]}</span>{tsOutcome.note && <span> – {tsOutcome.note}</span>}
@@ -129,6 +141,19 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
           <Link href={`/inbox/${e.id}/troubleshoot`} className="mt-3 flex min-h-[52px] items-center justify-center rounded-[14px] border-2 border-van bg-white text-[18px] font-bold text-van" data-testid="troubleshoot">
             {e.troubleshoot?.answers.length ? 'Carry on troubleshooting' : 'Troubleshoot'}
           </Link>
+        )}
+        {ff && ff.status !== 'open' && (
+          <Link href={`/inbox/fault-finder/${ff.id}`} className="mt-3 block rounded-[12px] border-l-4 border-van bg-white px-3.5 py-2.5" data-testid="ff-summary">
+            <span className="font-bold">{ff.status === 'unsafe' ? 'Fault finder: unsafe – made safe' : `Fault finder: ${ff.confirmedCause}`}</span>
+            <span className="block whitespace-pre-line text-[15px] text-van-2">{jobNote(ff.state, ff.makeModel)}</span>
+          </Link>
+        )}
+        {faultFinderOn && (!ff || ff.status === 'open') && (
+          <form action={startFaultFindAction.bind(null, e.id)}>
+            <button className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-[14px] border-2 border-van bg-white text-[18px] font-bold text-van" data-testid="fault-finder">
+              {ff ? 'Carry on fault finding' : 'Fault finder'}
+            </button>
+          </form>
         )}
         {conversion && <p className="mt-3 border-l-4 border-ochre py-1 pl-3 text-[15.5px] text-ochre-ink">{conversion}</p>}
 
@@ -177,6 +202,9 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
               );
             })}
           </div>
+        )}
+        {isFeatureOn(eng, 'jobGuests') && (
+          <TradesCard db={db} eng={eng} e={e} error={guestError} notice={guestNotice === 'texted' ? `Added – ${guestWho ?? 'they'} got a text with the link.` : guestNotice === 'removed' ? 'Removed – their link no longer works.' : guestNotice === 'posted' ? 'Sent to the trades.' : guestNotice && guestNotice in NOT_TEXTED ? `Added. ${NOT_TEXTED[guestNotice as NotTexted]}` : undefined} />
         )}
         {isFeatureOn(eng, 'copyToGasApp') && (
           <div className="mt-4"><CopyToGasApp text={gasAppText({ ...e, booked: booking ? bookingText(booking) : null })} /></div>

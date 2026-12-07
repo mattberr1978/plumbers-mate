@@ -141,9 +141,27 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  surveysIn: {
+    label: 'Surveys and works orders in',
+    description: 'Gary adds a works order, survey or materials list from a letting agent or housing association (PDF, photos or pasted email text). The app reads it, he checks it and taps Create job: the job gets the order number, the works and a materials checklist, and a parts list he can send to his merchant. Needs \u201cBusiness details and documents\u201d on too.',
+    demo: true,
+    live: false,
+  },
   remoteFix: {
     label: 'Troubleshoot by phone',
     description: 'A Troubleshoot button on breakdown and no-heat enquiries opens a step-by-step guide Gary follows on the phone: safety questions first (gas, CO, leaks, vulnerable people), then simple checks the customer can do (pressure, reset, frozen pipe, timer). One-tap polite texts for each step, and the outcome (fixed by phone, visit needed, unsafe) is kept on the enquiry.',
+    demo: true,
+    live: false,
+  },
+  jobGuests: {
+    label: 'Other trades on a job',
+    description: 'On a job, Gary can add another trade (e.g. a builder for remedial work). They get a text with a private link to that one job – no account – where they see Gary\u2019s note, the photos he chose and the address (never the customer\u2019s number), post updates and photos, and mark their part done. Gary sees it all on the job.',
+    demo: true,
+    live: false,
+  },
+  faultFinder: {
+    label: 'Fault finder',
+    description: 'A Fault finder button on each job and on the Paperwork page: gas, CO and spillage safety checks first (any yes → make safe and a warning notice), then short questions that narrow a stubborn fault down, likely causes with the quickest test first, and the fix written up as the job note, invoice lines, gas record defects and a “found it” text. Rules-based suggestions until an AI key is added; no customer names, numbers or addresses go to the AI.',
     demo: true,
     live: false,
   },

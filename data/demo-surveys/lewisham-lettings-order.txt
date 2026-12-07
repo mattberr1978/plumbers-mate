@@ -1,0 +1,21 @@
+Lewisham Lettings Ltd – Works Order
+(demo: a made-up agent, address and tenant)
+
+Order no: LL-20418
+Address: Flat 2, 14 Elm Road, London SE13 5AB
+Tenant: Ms Jo Adeyemi, 07700 900418
+Priority: Urgent
+Target date: 18/12/2026
+
+Works:
+- Heating pump noisy and intermittent – replace pump
+- Bleed all radiators and rebalance system
+- Check and re-pressurise system, report condition
+
+Materials:
+- 1 x Grundfos UPS2 pump (UPS2-15-60)
+- 2no 22mm pump valves
+- 1 pack PTFE tape
+- Inhibitor x1
+
+Please quote the order number on your invoice.

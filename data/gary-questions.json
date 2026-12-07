@@ -445,5 +445,95 @@
       "Yes, treat it as a yes and stop",
       "No, let me decide on the call"
     ]
+  },
+  {
+    "id": "surveys-who-sends",
+    "relatesTo": [
+      "L3",
+      "surveysIn"
+    ],
+    "question": "Who sends you surveys and materials lists?",
+    "why": "Surveys and works orders (in Paperwork) were built on our best guess. We assumed letting or managing agents and a housing association's surveyors, sending works orders. It decides who the job is saved under.",
+    "type": "text",
+    "hint": "e.g. two letting agents in Lewisham, a housing association…"
+  },
+  {
+    "id": "surveys-format",
+    "relatesTo": [
+      "L3",
+      "surveysIn"
+    ],
+    "question": "Do they come as email with a PDF, a portal, or photos?",
+    "why": "Surveys and works orders (in Paperwork) were built on our best guess. Right now you upload the PDF or photos, or paste the email. If they come by email we could give you an address to forward them to.",
+    "type": "choice",
+    "options": [
+      "Email with a PDF",
+      "A website / portal I log into",
+      "Photos of a paper sheet",
+      "A mix"
+    ]
+  },
+  {
+    "id": "surveys-pricing",
+    "relatesTo": [
+      "L3",
+      "surveysIn"
+    ],
+    "question": "Do you price them or work to their rates?",
+    "why": "Surveys and works orders (in Paperwork) were built on our best guess. We don't fill in any prices for now – the job just has the works and materials.",
+    "type": "choice",
+    "options": [
+      "I price each one",
+      "I work to their agreed rates",
+      "Bit of both"
+    ]
+  },
+  {
+    "id": "surveys-examples",
+    "relatesTo": [
+      "L3",
+      "surveysIn"
+    ],
+    "question": "Could you forward 2–3 examples with names and numbers removed?",
+    "why": "So we can check the app reads the real ones properly, not just our made-up examples.",
+    "type": "text",
+    "hint": "Tell us how you'll send them (e.g. I'll WhatsApp Matt photos)"
+  },
+  {
+    "id": "surveys-right-person",
+    "relatesTo": [
+      "L3",
+      "surveysIn"
+    ],
+    "question": "Who's the right person you mentioned?",
+    "why": "We assumed a contact at a managing agent or housing association – possibly our first business customer.",
+    "type": "text",
+    "hint": "e.g. the repairs manager at…"
+  },
+  {
+    "id": "fault-finder-questions",
+    "relatesTo": [
+      "Z2",
+      "faultFinder"
+    ],
+    "question": "Please try the Fault finder on a no-heat job in the demo – are the questions and likely causes the ones you'd actually check, in the right order?",
+    "why": "Safety first (gas, CO, spillage or scorching), then short questions (what isn't working, lockout, what happens when it fires, pressure dropping, every time or now and then, noises, radiators), then what's changed, then likely causes with the quickest, cheapest test first. All of it is in one list we can change.",
+    "type": "text",
+    "hint": "e.g. always check the condensate first, add a question about…"
+  },
+  {
+    "id": "fault-finder-record",
+    "relatesTo": [
+      "Z2",
+      "faultFinder"
+    ],
+    "question": "When you've fixed a breakdown, which record do you fill in? (we assumed a service record with the defects and what you did)",
+    "why": "Decides which record the Fault finder fills in for you.",
+    "type": "choice",
+    "options": [
+      "Service record",
+      "Homeowner gas safety record",
+      "None – just the invoice"
+    ]
   }
 ]

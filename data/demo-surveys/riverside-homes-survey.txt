@@ -1,0 +1,18 @@
+Riverside Homes HA – Repairs Survey
+(demo: a made-up housing association, address and tenant)
+
+Order no: RH-7731
+Address: 3 Wharf Close, London SE8 3QT
+Tenant: Mr Tom Price
+Tenant phone: 020 7946 0731
+Priority: Routine
+Complete by: 2027-01-15
+
+Works:
+- Kitchen radiator leaking at valve – replace both valves
+- Fit thermostatic radiator valves to bedrooms 1 and 2
+
+Materials:
+- 2no 15mm radiator valves (RV15)
+- 2 x TRV heads and bodies
+- 1 tube jointing compound

@@ -10,7 +10,9 @@ import { listInvoices } from '@/server/invoices';
 import { listDueSoon } from '@/server/reminders';
 import { getBusinessDetails } from '@/server/business';
 import { isFeatureOn } from '@/server/features';
+import { startFaultFindAction } from '../fault-finder/actions';
 import { requireEngineer } from '@/server/session';
+import { countNewSurveys, surveysOn } from '@/server/surveys';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 
 export const dynamic = 'force-dynamic';
@@ -35,12 +37,14 @@ export default async function PaperworkPage() {
   const db = await getDb();
   const certs = isFeatureOn(eng, 'certificates');
   const invoices = isFeatureOn(eng, 'invoices');
-  const [records, money, customers, due, biz] = await Promise.all([
+  const surveys = surveysOn(eng);
+  const [records, money, customers, due, biz, newSurveys] = await Promise.all([
     certs ? listRecords(db, eng.id) : Promise.resolve([]),
     invoices ? listInvoices(db, eng.id, systemClock) : Promise.resolve(null),
     listCustomers(db, eng.id),
     listDueSoon(db, eng, systemClock),
     getBusinessDetails(db, eng.id),
+    surveys ? countNewSurveys(db, eng.id) : Promise.resolve(0),
   ]);
   const unfinished = records.filter((r) => r.status === 'draft').length;
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -85,9 +89,22 @@ export default async function PaperworkPage() {
                 alert={money.overdue.length > 0}
               />
             )}
+            {surveys && <Row href="/inbox/surveys" title="Surveys and works orders" sub={newSurveys ? `${newSurveys} new – check and make the jobs` : 'Add one from an agent or housing association'} alert={newSurveys > 0} />}
             {due.length > 0 && <Row href="/inbox/jobs#due-soon" title="Due soon" sub={`${plural(due.length, 'landlord record')} due in the next 2 months – book them in`} />}
           </div>
         </section>
+
+        {isFeatureOn(eng, 'faultFinder') && (
+          <section>
+            <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Tools</h2>
+            <form action={startFaultFindAction.bind(null, null)}>
+              <button className="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[12px] bg-white px-4 py-3 text-left" data-testid="paperwork-fault-finder">
+                <span><span className="block text-[17px] font-bold">Fault finder</span><span className="block text-[14.5px] text-dim">For a job that isn’t in the app – safety first, then narrow it down</span></span>
+                <ChevronRight aria-hidden className="size-5 shrink-0 text-dim" />
+              </button>
+            </form>
+          </section>
+        )}
 
         <section>
           <h2 className="mb-1.5 font-cond text-[22px] font-semibold">People and places</h2>
