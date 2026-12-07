@@ -220,6 +220,23 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 **Done when:** on any enquiry, **Pass to a mate**: Gary picks from his mates list (name + mobile, added once in Settings) and optionally a referral fee note. The mate gets a text with the job summary (no customer phone or address until they accept) and a link; **Accept** reveals the details, texts the customer "Gary's fully booked, so he's passed you to {mate}, a Gas Safe engineer he trusts – they'll call you shortly", and marks the enquiry "Passed to {mate}" in Gary's inbox. Decline or no reply in 2 hours → back to Gary. The mate's link page invites them to try Plumbers Mate (that's the growth loop) – no account needed to accept. Customer consent: the first reply text already says we may pass them to a trusted engineer (add that line). Tests for accept/decline/timeout and that no personal details leak before accept.
 **Touches:** enquiry page, settings (mates), new `src/server/handoff.ts`, public accept page, templates, migration.
 
+## Next – job hub (Gary's ideas, 7 Dec 2026: other trades, guests, surveyors, stakeholders)
+Direction: one job page that everyone on a job can use; every guest who sees it is a potential customer (growth loop), with a reward for the engineer who introduced them. Build after the pilot is live, in this order.
+
+### L1 · Job link and guests (another trade on Gary's job)
+**Flag:** `jobGuests` · **Plan:** `docs/superpowers/plans/2026-12-07-l1-job-link-guests.md` – follow it task by task.
+
+### L2 · Referral rewards (affiliate kickback)
+**Flag:** `referrals` · **Needs:** L1 · **Plan:** `docs/superpowers/plans/2026-12-07-l2-referral-rewards.md`.
+
+### L3 · Surveys and materials lists in
+**Flag:** `surveysIn` · **Plan:** `docs/superpowers/plans/2026-12-07-l3-surveys-in.md` – follow it task by task.
+Built on best-guess answers (works orders from letting agents and a housing association, PDF / photo / pasted text, no prices filled in). **Add these as Assumed questions for Gary:** "Who sends you surveys and materials lists?", "Do they come as email with a PDF, a portal, or photos?", "Do you price them or work to their rates?", "Could you forward 2–3 examples with names and numbers removed?", "Who's the right person you mentioned?"
+
+### L4 · Trades and stakeholders on a job
+**Flag:** `jobTasks`, `jobViewers` · **Needs:** L1 · **Plan:** `docs/superpowers/plans/2026-12-07-l4-trades-and-stakeholders.md`.
+Built on best-guess answers (the engineer who creates the job owns and pays; guests and viewers free; one-off jobs; who-sees-what table in the plan). **Add as Assumed questions for Gary:** "Who should pay when several trades share a job?", "What should a landlord, agent, council, solicitor or estate agent be able to see?"
+
 ## Later – low priority (builders: don't pick these unless Matt starts one by ID)
 Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must be done **before any real customer data**; admin (K) is for when more engineers sign up.
 

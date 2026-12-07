@@ -1,11 +1,15 @@
 # S8 · Dependency updates: one grouped PR a week for small npm updates, and one for GitHub Actions.
-# Big (major) version bumps come as their own PRs so they can be checked on their own.
+# Big (major) version bumps are skipped – Matt plans those as their own job.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/London }
     open-pull-requests-limit: 5
+    # Big version jumps (Next 16, TypeScript 7…) are planned upgrades, not weekly chores.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
