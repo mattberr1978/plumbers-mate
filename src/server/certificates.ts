@@ -2,7 +2,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { documents, type Document, type Engineer } from '@/db/schema';
-import { KIND_LABEL, blankRecord, blankService, copyForNextYear, dueDate, gsrFromContent, kindOf, type GasSafetyRecord, type RecordKind } from '@/domain/gsr';
+import { KIND_LABEL, blankAppliance, blankRecord, blankService, copyForNextYear, dueDate, gsrFromContent, kindOf, type Appliance, type GasSafetyRecord, type RecordKind } from '@/domain/gsr';
 import { normalisePhone } from '@/domain/phone';
 import type { Providers } from '@/providers';
 import type { Clock } from '@/domain/time';
@@ -37,7 +37,7 @@ export async function getRecord(db: Db, engId: string, id: string): Promise<{ do
  * Start a new draft record. From a saved property it fills in the landlord and address, and – if that property had
  * a record before – copies last time's appliances and locations (never the results).
  */
-export async function startRecord(db: Db, eng: Engineer, input: { customerId?: string; propertyId?: string; kind?: RecordKind }, clock: Clock): Promise<Document> {
+export async function startRecord(db: Db, eng: Engineer, input: { customerId?: string; propertyId?: string; kind?: RecordKind; appliance?: Pick<Appliance, 'make' | 'model' | 'defects' | 'remedial'> }, clock: Clock): Promise<Document> {
   mustBeOn(eng);
   const today = londonDate(clock.now());
   const kind: RecordKind = input.kind ?? 'landlord';
@@ -65,6 +65,11 @@ export async function startRecord(db: Db, eng: Engineer, input: { customerId?: s
       record.propertyAddressParts = { line1: p.address, line2: p.line2, town: p.town, postcode: p.postcode };
       if (kind === 'landlord') { record.tenantName = p.tenantName ?? undefined; record.tenantPhone = p.tenantPhone ?? undefined; }
     }
+  }
+  // Z2: the fault finder's appliance, defects and remedial work go on the first appliance (or a new one).
+  if (input.appliance) {
+    const a = record.appliances[0] ?? blankAppliance();
+    record.appliances[0] = { ...a, make: a.make || input.appliance.make, model: a.model || input.appliance.model, defects: input.appliance.defects, remedial: input.appliance.remedial };
   }
   return createDocument(db, eng, { type: typeFor(kind), customerName: name || 'To fill in', customerPhone: phone, customerEmail: email, propertyAddress: record.propertyAddress || null, content: { record, ...links } }, clock);
 }

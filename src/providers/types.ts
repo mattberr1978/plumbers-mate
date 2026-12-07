@@ -1,3 +1,4 @@
+import type { Advisor } from './advisor/types';
 export interface SmsMessage { from: string; to: string; body: string }
 export interface Messenger { send(msg: SmsMessage): Promise<{ sid: string }> }
 
@@ -54,4 +55,6 @@ export interface Providers {
   addresses: AddressFinder;
   files: FileStore;
   reader: Reader;
+  /** Z2 fault finder: likely causes (rules, or Claude when a key is set). */
+  advisor: Advisor;
 }

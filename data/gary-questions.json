@@ -445,5 +445,31 @@
       "Yes, treat it as a yes and stop",
       "No, let me decide on the call"
     ]
+  },
+  {
+    "id": "fault-finder-questions",
+    "relatesTo": [
+      "Z2",
+      "faultFinder"
+    ],
+    "question": "Please try the Fault finder on a no-heat job in the demo – are the questions and likely causes the ones you'd actually check, in the right order?",
+    "why": "Safety first (gas, CO, spillage or scorching), then short questions (what isn't working, lockout, what happens when it fires, pressure dropping, every time or now and then, noises, radiators), then what's changed, then likely causes with the quickest, cheapest test first. All of it is in one list we can change.",
+    "type": "text",
+    "hint": "e.g. always check the condensate first, add a question about…"
+  },
+  {
+    "id": "fault-finder-record",
+    "relatesTo": [
+      "Z2",
+      "faultFinder"
+    ],
+    "question": "When you've fixed a breakdown, which record do you fill in? (we assumed a service record with the defects and what you did)",
+    "why": "Decides which record the Fault finder fills in for you.",
+    "type": "choice",
+    "options": [
+      "Service record",
+      "Homeowner gas safety record",
+      "None – just the invoice"
+    ]
   }
 ]
