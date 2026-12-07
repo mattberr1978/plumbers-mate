@@ -229,15 +229,13 @@ Direction: one job page that everyone on a job can use; every guest who sees it 
 ### L2 · Referral rewards (affiliate kickback)
 **Flag:** `referrals` · **Needs:** L1 · **Plan:** `docs/superpowers/plans/2026-12-07-l2-referral-rewards.md`.
 
-### L3 · Surveys and materials lists in (needs a spec first – don't build yet)
-**Idea:** Gary gets materials lists and surveys from surveyors every day. Forward the email / PDF / photo → it becomes a job with a materials checklist, a parts list for the merchant and a draft quote.
-**Open questions (for Gary):** who sends them (council, housing association, insurer, letting agents)? What format (email + PDF, portal, WhatsApp photos)? Can he forward 2–3 examples with personal details removed? Does he price from them, or just do the work at an agreed rate? Who is "the right person for all of the above"?
-**Then:** write the spec from the real examples, then a plan with superpowers:writing-plans.
+### L3 · Surveys and materials lists in
+**Flag:** `surveysIn` · **Plan:** `docs/superpowers/plans/2026-12-07-l3-surveys-in.md` – follow it task by task.
+Built on best-guess answers (works orders from letting agents and a housing association, PDF / photo / pasted text, no prices filled in). **Add these as Assumed questions for Gary:** "Who sends you surveys and materials lists?", "Do they come as email with a PDF, a portal, or photos?", "Do you price them or work to their rates?", "Could you forward 2–3 examples with names and numbers removed?", "Who's the right person you mentioned?"
 
-### L4 · Trades and stakeholders on a job (needs a spec first – don't build yet)
-**Idea:** several trades on the same job, each with their own tasks (electrics, building), and read-only views for the council, landlord, homeowner, solicitor or estate agent (status + certificates).
-**Open questions (for Matt and Gary):** who pays – the lead engineer, each trade, or the client (council / agent)? Who owns the job? What does each stakeholder need to see, and what must they never see (prices, other tenants)? Is this one-off jobs or ongoing contracts (e.g. a housing association's repairs)?
-**Then:** spec → plan (superpowers:writing-plans). Builds on L1's guest links.
+### L4 · Trades and stakeholders on a job
+**Flag:** `jobTasks`, `jobViewers` · **Needs:** L1 · **Plan:** `docs/superpowers/plans/2026-12-07-l4-trades-and-stakeholders.md`.
+Built on best-guess answers (the engineer who creates the job owns and pays; guests and viewers free; one-off jobs; who-sees-what table in the plan). **Add as Assumed questions for Gary:** "Who should pay when several trades share a job?", "What should a landlord, agent, council, solicitor or estate agent be able to see?"
 
 ## Later – low priority (builders: don't pick these unless Matt starts one by ID)
 Matt moves a job up to **Ready** when its time comes. Go-live hardening (S) must be done **before any real customer data**; admin (K) is for when more engineers sign up.
