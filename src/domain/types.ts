@@ -8,7 +8,7 @@ export type EnquiryStatus = 'open' | 'snoozed' | 'done' | 'declined' | 'booked';
 export type BookingStatus = 'booked' | 'pencilled' | 'cancelled' | 'done';
 export type Outcome = 'won' | 'lost' | 'not_suitable';
 export type PhoneKind = 'mobile' | 'landline' | 'withheld';
-export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'photoLink' | 'faultCodeAsk' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel' | 'invoiceReminder' | 'bookingReminder';
+export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'photoLink' | 'faultCodeAsk' | 'missedCall' | 'decline' | 'urgentAlert' | 'digest' | 'bookingConfirm' | 'bookingCancel' | 'invoiceReminder' | 'bookingReminder' | 'weeklyReport';
 
 export interface AnsweringWindow { days: number[]; from: string; to: string }
 
@@ -19,6 +19,8 @@ export interface EngineerSettings {
   answeringHours: AnsweringWindow[];
   digestTime: string; // 'HH:mm'
   lastDigestAt: string | null;
+  /** When the Monday "calls you'd have missed" text last went out (feature weeklyReport). */
+  lastWeeklyReportAt?: string | null;
   urgentAlert: boolean;
   /** Text straight away about big jobs (new boiler etc.). Missing = on. Only used while the bigJobAlert feature is on. */
   bigJobAlert?: boolean;

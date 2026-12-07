@@ -135,6 +135,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  weeklyReport: {
+    label: 'Calls you\u2019d have missed',
+    description: 'Every Monday at 8am Gary gets one text with last week\u2019s numbers (calls he couldn\u2019t answer, how many got a text back and became enquiries, new boilers, how fast he called back). The same numbers show as a This week card at the top of the inbox.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

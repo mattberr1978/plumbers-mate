@@ -37,3 +37,55 @@ services:
         sync: false          # e.g. https://plumbers-mate-live.onrender.com
       - key: TWILIO_AUTH_TOKEN
         sync: false          # from the Twilio console (T1); the app refuses to start without it
+
+  # S7 · Real timers for the live copy. Render cron schedules are in UTC (London is UTC in winter, UTC+1 in summer).
+  # Each run just taps /api/cron/<job> on the app; the app decides what is actually due, so a late or
+  # repeated run never sends a text twice. Logs show e.g. "digest: Digest: 1 sent".
+
+  # Every 15 minutes, 7am–10pm UTC (texts only in the daytime): the 3pm summary to the engineer,
+  # the 6pm day-before booking reminders, the 10am Google review texts and the Monday 8am "calls you would have missed" text.
+  - type: cron
+    name: plumbers-mate-live-timers
+    runtime: node
+    plan: starter
+    region: frankfurt
+    schedule: "*/15 7-21 * * *"
+    buildCommand: echo "Nothing to build – the timer script is plain Node"
+    startCommand: node scripts/run-cron.mjs digest booking-reminders reviews weekly-report
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: APP_URL
+        fromService:
+          type: web
+          name: plumbers-mate-live
+          envVarKey: APP_URL
+      - key: CRON_SECRET
+        fromService:
+          type: web
+          name: plumbers-mate-live
+          envVarKey: CRON_SECRET
+
+  # Once a day at 9:00 UTC (9am winter / 10am summer): overdue-invoice reminders, gas-check-due
+  # reminders, and deleting old recordings and photos (retention).
+  - type: cron
+    name: plumbers-mate-live-daily
+    runtime: node
+    plan: starter
+    region: frankfurt
+    schedule: "0 9 * * *"
+    buildCommand: echo "Nothing to build – the timer script is plain Node"
+    startCommand: node scripts/run-cron.mjs invoice-reminders cert-reminders retention
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: APP_URL
+        fromService:
+          type: web
+          name: plumbers-mate-live
+          envVarKey: APP_URL
+      - key: CRON_SECRET
+        fromService:
+          type: web
+          name: plumbers-mate-live
+          envVarKey: CRON_SECRET

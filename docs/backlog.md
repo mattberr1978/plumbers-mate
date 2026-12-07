@@ -137,6 +137,45 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 ---
 
+### Z1 · Remote troubleshooting – sort it by phone, safely
+**Flag:** `remoteFix` (demo on, live off)
+**Needs:** G5 (fault codes), D2
+**Why:** lots of breakdown calls are things the customer can put right themselves (low pressure, a tripped boiler, a frozen condensate pipe, the timer, no gas credit). Gary wants to talk them through it from the van – but **safety comes first, every time**, and only things a householder is allowed to do.
+**Done when:**
+- A **Troubleshoot** button on any breakdown / no-heat enquiry opens a step-by-step guide Gary follows while on the phone or by text. One question per screen, big Yes / No / Not sure buttons, a progress line, and **Back**.
+- **Safety gate first, always (can't be skipped):**
+  1. "Can they smell gas?" → **Stop.** Shows and texts: "Please don't use switches or flames, open windows, turn off the gas at the meter if you can, leave the property and call the National Gas Emergency Service on 0800 111 999 now." Marks the enquiry 🔴 gas.
+  2. "Is a CO alarm sounding, or does anyone have headaches, dizziness or sickness that eases when they go outside?" → **Stop.** "Turn the boiler off, open windows, get everyone outside, call 0800 111 999 – and 999 or NHS 111 if anyone feels unwell." Marks 🔴.
+  3. "Any water leaking from the boiler, scorch marks, or burning or electrical smells?" → "Please switch it off at the fused spur and don't use it – Gary will come out." Visit needed.
+  4. "Is anyone vulnerable without heating (elderly, baby, unwell)?" → flags priority and offers to book today.
+- **Then the common faults, user-level checks only** (from manufacturers' *user* guides, never service manuals): gas supply (do other gas appliances work? prepay meter credit?), power to the boiler, thermostat and timer settings, **low pressure** (gauge below 1 bar → topping up with the filling loop, only if they're comfortable; text has the steps and "stop if unsure"), **reset** (one reset only; if it locks out again → visit), **frozen condensate pipe** (cold weather + gurgling / fault code → pour warm, not boiling, water along the outside pipe), radiator bleeding, hot water but no heating / heating but no hot water. Uses the fault code from G5 when there is one to jump to the right branch.
+- **Never** suggests removing the boiler cover, touching gas valves or parts, or anything that needs a Gas Safe engineer; every customer text ends "If you're unsure at any point, stop and leave it for Gary."
+- **Polite texts at each step** (one tap, editable before sending, from his business number, never to opted-out numbers), e.g. "Hi Sam, it's Gary. Could you check the pressure gauge on the front of the boiler – is the needle below 1? A photo is fine too." Customer replies and photos land on the enquiry.
+- **Outcome:** Fixed by phone (optional note; customer gets "Glad that's sorted – any problems, just reply here") · Visit needed (straight into booking with notes of what's been ruled out and parts to bring) · Unsafe – switched off (warning note recorded; prompts a warning notice R3 at the visit). Everything Gary saw and sent is kept on the enquiry as a timeline.
+- **Gary approves the wording:** the step texts live in one file (`src/domain/troubleshoot.ts`) with a plain-English review list; add a question for Gary: "Please read the troubleshooting steps – anything you'd change or never ask a customer to do?"
+- Tests: the safety gate always comes first and gas/CO answers always end the guide with the emergency text; no step reachable without passing it; opted-out numbers get nothing; demo journey runs a low-pressure fix and a gas-smell stop.
+**Touches:** new `src/domain/troubleshoot.ts`, new `src/server/troubleshoot.ts`, enquiry page + new `/inbox/[id]/troubleshoot`, templates, `data/gary-questions.json`, journeys.
+
+### Z2 · Fault finder for Gary on the job (Kepner-Tregoe, AI-assisted)
+**Flag:** `faultFinder` (demo on, live off)
+**Needs:** Z1 (shares the safety gate and wording), G5
+**Why:** Z1 helps the *customer* by phone. On site Gary needs his own, engineer-level helper: a calm structure that narrows a stubborn fault down fast. Matt likes **Kepner-Tregoe problem analysis**; it runs behind the scenes – Gary just answers short questions.
+**Done when:**
+- A **Fault finder** button on each job (Jobs tab, enquiry page) and on the Paperwork hub's tools (for a job not in the app). It opens pre-filled with what we know: make/model (data badge / customer), fault code (G5), what the customer said, what Z1 already ruled out.
+- **Safety first (engineer version), can't be skipped:** gas escape / smell, CO, signs of spillage or scorching → stop: follow the Gas Industry Unsafe Situations Procedure, make safe, and go straight to a **warning notice** (R3) pre-filled with what was found.
+- **KT steps, as plain questions (one screen each, tap answers or speak – V1 when built):**
+  1. *State the problem* – "What should it do, and what is it doing?" → one-line deviation, e.g. "Greenstar 30i: no CH, HW fine, EA after 3 ignition attempts".
+  2. *IS / IS NOT* – What (CH vs HW, which zone), Where (which part, which radiators), When (since when, every time or now and then, after frost / power cut / top-up / other work), Extent (how often, pressure dropping how fast). The helper asks the **most useful next question**, not all of them.
+  3. *What's different / what changed* – recent work, new controls, weather, parts fitted.
+  4. *Likely causes* – ranked, each with **why it fits the IS / IS NOT and why the others don't**, and the **quickest, cheapest test first** (e.g. "Check inlet working pressure before suspecting the gas valve").
+  5. *Test and record* – Gary taps the result; the list re-ranks. When one cause explains every IS and IS NOT, it's marked **most likely**; Gary confirms the fix.
+- **Never** gives step-by-step gas procedures; it points to the **manufacturer's service instructions** ("see the service procedure section in your manuals app") and says what to check, not how to dismantle. Gary decides; wording says "likely" and "test", never "diagnosis".
+- **Output, no retyping:** the problem statement, tests and fix become the job note; parts go onto the invoice as lines; defects and remedial work fill the gas record; if unsafe, the warning notice. A one-tap polite text to the customer: "Found it – the condensate trap was blocked. All sorted and working safely now."
+- **Gets cleverer for Gary:** confirmed fixes are kept per make/model in his own history and shown first next time ("Last 2 times on a Greenstar 30i with EA: blocked condensate").
+- **AI behind an `Advisor` interface:** a rules-based fake in demo and tests (canned KT flow for 6 common faults); real AI only when Matt adds an AI provider key in Render (Assumed: Anthropic API). The AI gets the job facts but **no customer names, phone numbers or addresses**. No signal → the same KT form works without suggestions and syncs later.
+- Tests: safety gate first; personal details never sent to the advisor; KT re-ranking with the fake; outputs land on note, invoice and record.
+**Touches:** new `src/domain/kt.ts`, `src/server/fault-finder.ts`, `src/providers/advisor/` (fake + Anthropic), job / enquiry pages, Paperwork hub, record and invoice pre-fill, migration for saved fixes.
+
 ## Ready once its "Needs" are merged
 
 ### C7 · Several properties, one visit (landlords)
