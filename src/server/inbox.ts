@@ -1,7 +1,7 @@
 import { and, eq, or, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
-import { engineers, enquiries, jobUpdates, type Engineer, type Enquiry } from '@/db/schema';
+import { engineers, enquiries, jobUpdates, surveys, type Engineer, type Enquiry } from '@/db/schema';
 import { conversionNote } from '@/domain/bigjob';
 import type { SeenBefore } from '@/domain/repeat';
 import { installCylinderNote, type InstallAnswersLike } from '@/domain/install-summary';
@@ -176,7 +176,10 @@ export async function canAccessFile(db: Db, engId: string, key: string): Promise
     if (own.length) return true;
     // L1: photos the trades on a job (or Gary) posted as updates.
     const posted = await tx.select({ id: jobUpdates.id }).from(jobUpdates).where(sql`${key} = ANY(${jobUpdates.photoKeys})`).limit(1);
-    return posted.length > 0;
+    if (posted.length) return true;
+    // L3: the PDF or photos of a works order Gary added.
+    const kept = await tx.select({ id: surveys.id }).from(surveys).where(sql`${key} = ANY(${surveys.fileKeys})`).limit(1);
+    return kept.length > 0;
   });
 }
 

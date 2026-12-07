@@ -1,0 +1,21 @@
+Lewisham Lettings Ltd – Works Orders (2)
+(demo: a made-up agent, addresses and tenants)
+
+Order no: LL-20431
+Address: 22 Hither Green Lane, London SE13 6TJ
+Tenant: Mr Sam Okoro, 07700 900431
+Priority: Emergency
+Works:
+- No heating or hot water – diagnose and repair
+Materials:
+- 1 x Diverter valve (to be confirmed)
+
+Order no: LL-20432
+Address: Flat 5, 40 Brownhill Road, London SE6 2EN
+Tenant: Mrs Ann Lewis, 07700 900432
+Priority: Routine
+Target date: 08/01/2027
+Works:
+- Annual gas safety check
+Materials:
+- none

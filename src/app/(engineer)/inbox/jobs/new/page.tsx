@@ -7,6 +7,7 @@ import { formatHour, systemClock } from '@/domain/time';
 import { billingAddress, getCustomer, listProperties, pickList, propertyAddress, tidyPostcode } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
 import { bookedTimes } from '@/server/new-job';
+import { surveysOn } from '@/server/surveys';
 import { requireEngineer } from '@/server/session';
 import { render } from '@/server/templates';
 import { AddressBoxes } from '@/components/address-boxes';
@@ -63,6 +64,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
       <style>{css}</style>
       <div className="px-[18px]">
         {error && <p role="alert" className="mt-4 rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
+        {surveysOn(eng) && <Link href="/inbox/surveys" className="mt-3 flex min-h-12 items-center font-bold text-van underline" data-testid="from-survey">From a survey or works order →</Link>}
 
         <h2 className={h2} id="who">1. Who?</h2>
         {c ? (

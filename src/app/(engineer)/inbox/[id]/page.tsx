@@ -29,6 +29,8 @@ import CallBackButton from './call-back-button';
 import CopyToGasApp from './copy-to-gasapp';
 import TradesCard from './trades-card';
 import { NOT_TEXTED, type NotTexted } from '@/server/guests';
+import { WorksOrder } from '@/components/inbox/works-order';
+import { surveysOn, worksOrderSite } from '@/server/surveys';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +64,8 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const savedCustomer = paperworkOn ? await customerForEnquiry(db, eng.id, e.id) : null;
 
   const fault = enquiryFault(eng, e);
+  const worksOrder = surveysOn(eng) && (e.orderRef || e.works.length || e.materials.length);
+  const site = worksOrder && savedCustomer ? await worksOrderSite(db, eng.id, savedCustomer.id, e) : null;
   const troubleshoot = canTroubleshoot(eng, e) && !closed;
   const tsOutcome = isFeatureOn(eng, 'remoteFix') ? e.troubleshoot?.outcome ?? null : null;
 
@@ -120,6 +124,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
             <div className="mt-2.5"><CopyToGasApp text={fault.copy} label="Copy make, model and code" app="your manuals app" /></div>
           </div>
         )}
+        {worksOrder && <WorksOrder eng={eng} e={e} site={site} />}
         {tsOutcome && (
           <Link href={`/inbox/${e.id}/troubleshoot`} className="mt-3 block rounded-[12px] border-l-4 border-van bg-white px-3.5 py-2.5" data-testid="ts-summary">
             <span className="font-bold">Troubleshoot: {OUTCOME_LABELS[tsOutcome.kind]}</span>{tsOutcome.note && <span> – {tsOutcome.note}</span>}
