@@ -96,9 +96,10 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   check('FF9', 'Fault finder: the job shows the fault finder note', /Fault finder: Ignition or flame sensing electrode/.test(summary) && /Replaced the ignition electrode/.test(summary), summary.slice(0, 160));
 
   // ---- Unsafe, from the Paperwork page (a job not in the app) ----
-  await g.goto(`${BASE}/inbox/paperwork`);
-  await g.getByTestId('paperwork-fault-finder').click();
-  await g.waitForURL(/\/inbox\/fault-finder\/[0-9a-f-]{36}/, { timeout: 10000 }).catch(() => {});
+  await g.goto(`${BASE}/inbox/paperwork`, { waitUntil: 'networkidle' });
+  await g.getByTestId('paperwork-fault-finder').waitFor({ timeout: 10000 });
+  await Promise.all([g.waitForURL(/\/inbox\/fault-finder\/[0-9a-f-]{36}/, { timeout: 20000 }).catch(() => {}), g.getByTestId('paperwork-fault-finder').click()]);
+  await g.getByTestId('ff-safety').waitFor({ timeout: 10000 }).catch(() => {});
   await tap('ff-safety', 'No');
   await tap('ff-safety', 'No');
   await tap('ff-safety', 'Yes');
