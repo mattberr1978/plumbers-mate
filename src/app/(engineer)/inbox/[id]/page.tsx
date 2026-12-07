@@ -25,6 +25,8 @@ import { PhoneLink } from '@/components/phone-link';
 import { gasAppText } from '@/server/gasapp';
 import CallBackButton from './call-back-button';
 import CopyToGasApp from './copy-to-gasapp';
+import { WorksOrder } from '@/components/inbox/works-order';
+import { surveysOn, worksOrderSite } from '@/server/surveys';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +60,8 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const savedCustomer = paperworkOn ? await customerForEnquiry(db, eng.id, e.id) : null;
 
   const fault = enquiryFault(eng, e);
+  const worksOrder = surveysOn(eng) && (e.orderRef || e.works.length || e.materials.length);
+  const site = worksOrder && savedCustomer ? await worksOrderSite(db, eng.id, savedCustomer.id, e) : null;
 
   const band = travelBand(e.travelMinutes, eng.settings);
   const away = travelText(band, e.travelMinutes);
@@ -114,6 +118,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
             <div className="mt-2.5"><CopyToGasApp text={fault.copy} label="Copy make, model and code" app="your manuals app" /></div>
           </div>
         )}
+        {worksOrder && <WorksOrder eng={eng} e={e} site={site} />}
         {conversion && <p className="mt-3 border-l-4 border-ochre py-1 pl-3 text-[15.5px] text-ochre-ink">{conversion}</p>}
 
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[15.5px]">

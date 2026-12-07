@@ -11,6 +11,7 @@ import { listDueSoon } from '@/server/reminders';
 import { getBusinessDetails } from '@/server/business';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
+import { countNewSurveys, surveysOn } from '@/server/surveys';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 
 export const dynamic = 'force-dynamic';
@@ -35,12 +36,14 @@ export default async function PaperworkPage() {
   const db = await getDb();
   const certs = isFeatureOn(eng, 'certificates');
   const invoices = isFeatureOn(eng, 'invoices');
-  const [records, money, customers, due, biz] = await Promise.all([
+  const surveys = surveysOn(eng);
+  const [records, money, customers, due, biz, newSurveys] = await Promise.all([
     certs ? listRecords(db, eng.id) : Promise.resolve([]),
     invoices ? listInvoices(db, eng.id, systemClock) : Promise.resolve(null),
     listCustomers(db, eng.id),
     listDueSoon(db, eng, systemClock),
     getBusinessDetails(db, eng.id),
+    surveys ? countNewSurveys(db, eng.id) : Promise.resolve(0),
   ]);
   const unfinished = records.filter((r) => r.status === 'draft').length;
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -85,6 +88,7 @@ export default async function PaperworkPage() {
                 alert={money.overdue.length > 0}
               />
             )}
+            {surveys && <Row href="/inbox/surveys" title="Surveys and works orders" sub={newSurveys ? `${newSurveys} new – check and make the jobs` : 'Add one from an agent or housing association'} alert={newSurveys > 0} />}
             {due.length > 0 && <Row href="/inbox/jobs#due-soon" title="Due soon" sub={`${plural(due.length, 'landlord record')} due in the next 2 months – book them in`} />}
           </div>
         </section>

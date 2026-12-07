@@ -5,7 +5,7 @@ import type { BookingSlot } from '@/domain/booking';
 import type { Flag } from '@/providers/types';
 import type { BusinessDetails } from '@/domain/business';
 import type { CustomerKind } from '@/domain/customer';
-import type { JobMaterial, ReadSurvey } from '@/domain/survey';
+import type { JobMaterial, ReadSurvey, SurveyPriority } from '@/domain/survey';
 import type { DocumentStatus } from '@/domain/documents';
 import type { Branding, EngineerSettings, BookingStatus, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
 
@@ -47,8 +47,9 @@ export const enquiries = pgTable('enquiries', {
   /** J2: the saved customer a job added by hand is for. */
   customerId: uuid('customer_id').references((): AnyPgColumn => customers.id),
   flags: text('flags').array().$type<Flag[]>().notNull().default([]),
-  /** L3: from a works order – the client's order number, the date they want it done by (YYYY-MM-DD), the works and the materials checklist. */
+  /** L3: from a works order – the client's order number and priority, the date they want it done by (YYYY-MM-DD), the works and the materials checklist. */
   orderRef: text('order_ref'),
+  orderPriority: text('order_priority').$type<SurveyPriority>(),
   targetDate: text('target_date'),
   works: jsonb('works').$type<string[]>().notNull().default([]),
   materials: jsonb('materials').$type<JobMaterial[]>().notNull().default([]),

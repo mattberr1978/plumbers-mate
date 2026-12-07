@@ -19,6 +19,7 @@ CREATE POLICY tenant_surveys ON surveys USING (engineer_id = current_setting('ap
 -- A job made from a works order keeps the client's order number, the works list, the materials (with Gary's ticks)
 -- and the date the client wants it done by.
 ALTER TABLE enquiries ADD COLUMN order_ref text;
+ALTER TABLE enquiries ADD COLUMN order_priority text;         -- emergency | urgent | routine (as the client put it)
 ALTER TABLE enquiries ADD COLUMN target_date text;            -- London calendar day, YYYY-MM-DD
 ALTER TABLE enquiries ADD COLUMN works jsonb NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE enquiries ADD COLUMN materials jsonb NOT NULL DEFAULT '[]'::jsonb;

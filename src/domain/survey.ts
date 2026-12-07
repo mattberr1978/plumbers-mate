@@ -146,8 +146,10 @@ function readOne(text: string): ReadSurvey | null {
     const lab = labelOf(line);
     if (lab) {
       list = lab.field === 'works' || lab.field === 'materials' ? lab.field : null;
-      if (list) { if (lab.value) (list === 'works' ? works.push(stripBullet(lab.value)) : materials.push(...[parseMaterial(lab.value)].filter((m): m is Material => !!m))); }
-      else if (!got[lab.field]) got[lab.field] = lab.value;
+      if (list === 'works' && lab.value) works.push(stripBullet(lab.value));
+      if (list === 'materials' && lab.value) { const m = parseMaterial(lab.value); if (m) materials.push(m); }
+      if (list) continue;
+      if (!got[lab.field]) got[lab.field] = lab.value;
       continue;
     }
     if (list === 'works') { const w = stripBullet(line); if (w && !/^(none|n\/a)$/i.test(w)) works.push(w); continue; }

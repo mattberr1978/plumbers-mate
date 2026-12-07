@@ -5,7 +5,7 @@ import { createTestDb, withTenant, type Db } from '@/db/client';
 import { customers, enquiries, properties, simOutbox, type Engineer } from '@/db/schema';
 import { createFakeProviders, type Providers } from '@/providers';
 import { fixedClock } from '@/domain/time';
-import { listInbox } from '@/server/inbox';
+import { canAccessFile, listInbox } from '@/server/inbox';
 import {
   DuplicateOrderError, SurveyError, addSurvey, countNewSurveys, createJobFromSurvey, dismissSurvey, duplicateOrder, getSurvey, listSurveys,
   partsListText, setMaterialGot, surveysOn,
@@ -78,6 +78,10 @@ describe('adding a survey', () => {
     const s = await addSurvey(db, p, eng, { photos: [{ name: 'a.jpg', type: 'image/jpeg', data: jpg }, { name: 'b.jpg', type: 'image/jpeg', data: jpg }] }, NOW);
     expect(s.fileKeys).toHaveLength(2);
     expect(s.read).toEqual([]);
+    // Gary can open them; nobody else can.
+    const other = await insertEngineer(db);
+    expect(await canAccessFile(db, eng.id, s.fileKeys[0])).toBe(true);
+    expect(await canAccessFile(db, other.id, s.fileKeys[0])).toBe(false);
   });
 
   it('refuses nothing, too much text, a fake PDF, a big PDF and non-photos', async () => {
@@ -107,7 +111,7 @@ describe('turning it into a job', () => {
     expect(e).toMatchObject({
       id: enquiryId, source: 'manual', jobType: 'other', status: 'open', orderRef: 'LL-20418', targetDate: '2026-12-18',
       customerName: 'Lewisham Lettings Ltd', address: 'Flat 2, 14 Elm Road, London', postcode: 'SE13 5AB',
-      summary: 'Heating pump noisy and intermittent – replace pump',
+      summary: 'Heating pump noisy and intermittent – replace pump', orderPriority: 'urgent', transcript: null,
     });
     expect(e.works).toHaveLength(3);
     expect(e.materials[0]).toMatchObject({ item: 'Grundfos UPS2 pump', qty: 1, code: 'UPS2-15-60' });

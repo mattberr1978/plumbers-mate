@@ -1,7 +1,7 @@
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
-import { customers, enquiries, surveys, type Engineer, type Enquiry, type Survey } from '@/db/schema';
+import { customers, enquiries, surveys, type Engineer, type Enquiry, type Property, type Survey } from '@/db/schema';
 import type { Clock } from '@/domain/time';
 import { MAX_SURVEY_PDF_BYTES, MAX_SURVEY_TEXT, isPriority, parseDate, partsList, type JobMaterial, type ReadSurvey } from '@/domain/survey';
 import { pdfText } from '@/lib/pdf-text';
@@ -162,7 +162,7 @@ export async function createJobFromSurvey(db: Db, p: Providers, eng: Engineer, s
     works,
     materials,
     summary: first.length > 90 ? `${first.slice(0, 89).replace(/\s+\S*$/, '')}…` : first,
-    transcript: isPriority(edited.priority) ? `Priority: ${edited.priority}` : null,
+    orderPriority: isPriority(edited.priority) ? edited.priority : null,
   }).where(eq(enquiries.id, enquiry.id)));
 
   const jobIds = Array.from({ length: count }, (_, i) => survey.jobIds[i] ?? null);
@@ -187,4 +187,11 @@ export async function setMaterialGot(db: Db, eng: Engineer, enquiryId: string, i
 /** The text Gary sends his merchant. Built only from the order number, address and materials – never the tenant. */
 export function partsListText(eng: Pick<Engineer, 'businessName' | 'branding'>, e: Pick<Enquiry, 'orderRef' | 'address' | 'postcode' | 'materials'>): string {
   return partsList({ ref: e.orderRef, street: e.address, postcode: e.postcode, materials: e.materials, firstName: eng.branding.ownerFirstName || 'Gary', business: eng.businessName });
+}
+
+/** The saved property a works-order job is at (for the tenant's name and phone on the job). */
+export async function worksOrderSite(db: Db, engId: string, customerId: string, e: Pick<Enquiry, 'address' | 'postcode'>): Promise<Property | null> {
+  const props = await listProperties(db, engId, customerId);
+  const line = (e.address ?? '').trim().toLowerCase();
+  return props.find((x) => [x.address, x.line2].filter((v) => v?.trim()).join(', ').toLowerCase() === line && tidyPostcode(x.postcode) === tidyPostcode(e.postcode)) ?? null;
 }
