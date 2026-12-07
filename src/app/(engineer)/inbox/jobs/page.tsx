@@ -19,6 +19,7 @@ import { londonDate } from '@/domain/time';
 import { onMyWayAction, movePencilledAction, removePencilledAction } from './actions';
 import { JOB_CHIPS, parseRange } from '@/domain/date-range';
 import { DateFilter } from '@/components/inbox/date-filter';
+import { directionsLink } from '@/domain/phone-apps';
 import { NewJobButton } from '@/components/inbox/new-job-button';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const { error, moved } = await searchParams;
   const eng = await requireEngineer();
   const booking = isFeatureOn(eng, 'bookIt');
+  const phoneAppsOn = isFeatureOn(eng, 'phoneApps');
   const faultFinderOn = isFeatureOn(eng, 'faultFinder');
   if (!booking && !remindersOn(eng)) redirect('/inbox');
   const db = await getDb();
@@ -85,6 +87,11 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       </span>
                       {j.travelMinutes !== null && <TravelMinutes band={travelBand(j.travelMinutes, eng.settings)} minutes={j.travelMinutes} />}
                     </Link>
+                    {phoneAppsOn && j.area && (
+                      <div className="px-[18px] pb-3">
+                        <a href={directionsLink(j.area)} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-[12px] border-2 border-van bg-white font-cond text-lg font-bold text-van" data-testid="job-directions">Directions</a>
+                      </div>
+                    )}
                     {faultFinderOn && j.enquiryId && (
                       <form action={startFaultFindAction.bind(null, j.enquiryId)} className="px-[18px] pb-3">
                         <button className="min-h-12 w-full rounded-[12px] border-2 border-van bg-white font-cond text-lg font-bold text-van" data-testid="job-fault-finder">Fault finder</button>
