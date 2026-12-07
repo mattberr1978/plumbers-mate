@@ -220,6 +220,9 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 **Done when:** on any enquiry, **Pass to a mate**: Gary picks from his mates list (name + mobile, added once in Settings) and optionally a referral fee note. The mate gets a text with the job summary (no customer phone or address until they accept) and a link; **Accept** reveals the details, texts the customer "Gary's fully booked, so he's passed you to {mate}, a Gas Safe engineer he trusts – they'll call you shortly", and marks the enquiry "Passed to {mate}" in Gary's inbox. Decline or no reply in 2 hours → back to Gary. The mate's link page invites them to try Plumbers Mate (that's the growth loop) – no account needed to accept. Customer consent: the first reply text already says we may pass them to a trusted engineer (add that line). Tests for accept/decline/timeout and that no personal details leak before accept.
 **Touches:** enquiry page, settings (mates), new `src/server/handoff.ts`, public accept page, templates, migration.
 
+### E2 · Use the phone's own apps (Messages, WhatsApp, email, phone, maps)
+**Flag:** `phoneApps` · **Plan:** `docs/superpowers/plans/2026-12-07-e2-phone-apps.md` – follow it task by task.
+
 ## Next – job hub (Gary's ideas, 7 Dec 2026: other trades, guests, surveyors, stakeholders)
 Direction: one job page that everyone on a job can use; every guest who sees it is a potential customer (growth loop), with a reward for the engineer who introduced them. Build after the pilot is live, in this order.
 
