@@ -82,7 +82,7 @@ export default async function GuestJobPage({ params }: { params: Promise<{ token
         </section>
 
         <footer className="pt-4 pb-8 text-center text-[15px] text-nb-dim">
-          <a href={`/?ref=${encodeURIComponent(page.engineerSlug)}`} className="underline">Shared by {page.businessName} using Plumbers Mate</a>
+          <a href={`/?ref=${encodeURIComponent(page.engineerSlug)}&src=job_link`} className="underline">Shared by {page.businessName} using Plumbers Mate</a>
         </footer>
       </div>
     </main>

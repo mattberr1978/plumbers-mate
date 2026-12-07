@@ -310,3 +310,21 @@ export type Document = typeof documents.$inferSelect;
 export type Enquiry = typeof enquiries.$inferSelect;
 export type JobGuest = typeof jobGuests.$inferSelect;
 export type JobUpdate = typeof jobUpdates.$inferSelect;
+
+/** L2: someone who asked to try Plumbers Mate, tagged to the engineer whose link they came from. Matt's admin data. */
+export const referralLeads = pgTable('referral_leads', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  referrerId: uuid('referrer_id').references(() => engineers.id),
+  name: text('name').notNull(),
+  phone: text('phone').notNull(),
+  trade: text('trade').notNull(),
+  postcode: text('postcode'),
+  source: text('source').notNull().default('direct'),
+  selfReferral: boolean('self_referral').notNull().default(false),
+  alreadyUser: boolean('already_user').notNull().default(false),
+  status: text('status').notNull().default('new'),
+  rewardGivenAt: timestamp('reward_given_at', { withTimezone: true }),
+  textedAt: timestamp('texted_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+export type ReferralLead = typeof referralLeads.$inferSelect;
