@@ -141,6 +141,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  remoteFix: {
+    label: 'Troubleshoot by phone',
+    description: 'A Troubleshoot button on breakdown and no-heat enquiries opens a step-by-step guide Gary follows on the phone: safety questions first (gas, CO, leaks, vulnerable people), then simple checks the customer can do (pressure, reset, frozen pipe, timer). One-tap polite texts for each step, and the outcome (fixed by phone, visit needed, unsafe) is kept on the enquiry.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;
