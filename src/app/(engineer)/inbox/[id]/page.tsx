@@ -23,6 +23,8 @@ import { customerForEnquiry } from '@/server/customers';
 import { CONTACT_LABELS } from '@/domain/new-job';
 import { PhoneLink } from '@/components/phone-link';
 import { gasAppText } from '@/server/gasapp';
+import { canTroubleshoot } from '@/server/troubleshoot';
+import { OUTCOME_LABELS } from '@/domain/troubleshoot';
 import CallBackButton from './call-back-button';
 import CopyToGasApp from './copy-to-gasapp';
 
@@ -58,6 +60,8 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const savedCustomer = paperworkOn ? await customerForEnquiry(db, eng.id, e.id) : null;
 
   const fault = enquiryFault(eng, e);
+  const troubleshoot = canTroubleshoot(eng, e) && !closed;
+  const tsOutcome = isFeatureOn(eng, 'remoteFix') ? e.troubleshoot?.outcome ?? null : null;
 
   const band = travelBand(e.travelMinutes, eng.settings);
   const away = travelText(band, e.travelMinutes);
@@ -113,6 +117,18 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
             </details>
             <div className="mt-2.5"><CopyToGasApp text={fault.copy} label="Copy make, model and code" app="your manuals app" /></div>
           </div>
+        )}
+        {tsOutcome && (
+          <Link href={`/inbox/${e.id}/troubleshoot`} className="mt-3 block rounded-[12px] border-l-4 border-van bg-white px-3.5 py-2.5" data-testid="ts-summary">
+            <span className="font-bold">Troubleshoot: {OUTCOME_LABELS[tsOutcome.kind]}</span>{tsOutcome.note && <span> – {tsOutcome.note}</span>}
+            {tsOutcome.kind === 'unsafe' && <span className="block font-bold text-alarm">Take a warning notice to the visit.</span>}
+            {tsOutcome.ruledOut.length > 0 && <span className="block text-[15px] text-van-2">Ruled out: {tsOutcome.ruledOut.join(' · ')}</span>}
+          </Link>
+        )}
+        {troubleshoot && !tsOutcome && (
+          <Link href={`/inbox/${e.id}/troubleshoot`} className="mt-3 flex min-h-[52px] items-center justify-center rounded-[14px] border-2 border-van bg-white text-[18px] font-bold text-van" data-testid="troubleshoot">
+            {e.troubleshoot?.answers.length ? 'Carry on troubleshooting' : 'Troubleshoot'}
+          </Link>
         )}
         {conversion && <p className="mt-3 border-l-4 border-ochre py-1 pl-3 text-[15.5px] text-ochre-ink">{conversion}</p>}
 

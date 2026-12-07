@@ -420,5 +420,30 @@
       "About an hour",
       "Longer"
     ]
+  },
+  {
+    "id": "troubleshoot-wording",
+    "relatesTo": [
+      "Z1",
+      "remoteFix"
+    ],
+    "question": "Please read the troubleshooting steps – anything you'd change or never ask a customer to do?",
+    "why": "The Troubleshoot guide asks customers to check the gas hob and prepay credit, the switch by the boiler, the pressure gauge (top up with the filling loop only if they're comfortable), one reset only, a frozen condensate pipe (warm, not boiling, water), the timer and thermostat, and bleeding radiators. Safety questions always come first. You can try it on any no-heat enquiry in the demo.",
+    "type": "text",
+    "hint": "e.g. don't ask them to top up the pressure, add a check for…"
+  },
+  {
+    "id": "troubleshoot-not-sure",
+    "relatesTo": [
+      "Z1",
+      "remoteFix"
+    ],
+    "question": "In Troubleshoot, if a customer says \"not sure\" to a safety question (gas smell, CO, leak), should we treat it as a yes and stop? (we assumed yes)",
+    "why": "Decides whether \"Not sure\" ends the guide with the emergency advice or carries on.",
+    "type": "choice",
+    "options": [
+      "Yes, treat it as a yes and stop",
+      "No, let me decide on the call"
+    ]
   }
 ]
