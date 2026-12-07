@@ -62,7 +62,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report' | 'troubleshoot';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report' | 'troubleshoot' | 'guest_invite';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -236,9 +236,39 @@ export const addressLookups = pgTable('address_lookups', {
   count: integer('count').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.engineerId, t.day] })]);
 
+/** L1: another trade on one of the engineer's jobs, by private link (no account). */
+export const jobGuests = pgTable('job_guests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  enquiryId: uuid('enquiry_id').notNull().references(() => enquiries.id),
+  name: text('name').notNull(),
+  trade: text('trade').notNull(),
+  phone: text('phone'),
+  token: text('token').notNull().unique(),
+  note: text('note').notNull().default(''),
+  photoKeys: text('photo_keys').array().notNull().default([]),
+  showAll: boolean('show_all').notNull().default(false),
+  doneAt: timestamp('done_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** L1: an update on a job from a guest, or from the engineer (guestId null). */
+export const jobUpdates = pgTable('job_updates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  enquiryId: uuid('enquiry_id').notNull().references(() => enquiries.id),
+  guestId: uuid('guest_id').references(() => jobGuests.id),
+  text: text('text').notNull().default(''),
+  photoKeys: text('photo_keys').array().notNull().default([]),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Engineer = typeof engineers.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
 export type Property = typeof properties.$inferSelect;
 export type Document = typeof documents.$inferSelect;
 export type Enquiry = typeof enquiries.$inferSelect;
+export type JobGuest = typeof jobGuests.$inferSelect;
+export type JobUpdate = typeof jobUpdates.$inferSelect;

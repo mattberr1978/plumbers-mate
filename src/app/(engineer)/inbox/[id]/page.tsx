@@ -27,6 +27,8 @@ import { canTroubleshoot } from '@/server/troubleshoot';
 import { OUTCOME_LABELS } from '@/domain/troubleshoot';
 import CallBackButton from './call-back-button';
 import CopyToGasApp from './copy-to-gasapp';
+import TradesCard from './trades-card';
+import { NOT_TEXTED, type NotTexted } from '@/server/guests';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,9 +36,9 @@ const ANSWER_LABELS: Record<string, string> = {
   propertyType: 'Property', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', boilerType: 'Current boiler', boilerLocation: 'Boiler location', timescale: 'Timescale',
 };
 
-export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ undo?: string }> }) {
+export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ undo?: string; guest?: string; who?: string; guestError?: string }> }) {
   const { id } = await params;
-  const { undo } = await searchParams;
+  const { undo, guest: guestNotice, who: guestWho, guestError } = await searchParams;
   const eng = await requireEngineer();
   const db = await getDb();
   const e = await getEnquiry(db, eng.id, id);
@@ -177,6 +179,9 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
               );
             })}
           </div>
+        )}
+        {isFeatureOn(eng, 'jobGuests') && (
+          <TradesCard db={db} eng={eng} e={e} error={guestError} notice={guestNotice === 'texted' ? `Added – ${guestWho ?? 'they'} got a text with the link.` : guestNotice === 'removed' ? 'Removed – their link no longer works.' : guestNotice === 'posted' ? 'Sent to the trades.' : guestNotice && guestNotice in NOT_TEXTED ? `Added. ${NOT_TEXTED[guestNotice as NotTexted]}` : undefined} />
         )}
         {isFeatureOn(eng, 'copyToGasApp') && (
           <div className="mt-4"><CopyToGasApp text={gasAppText({ ...e, booked: booking ? bookingText(booking) : null })} /></div>

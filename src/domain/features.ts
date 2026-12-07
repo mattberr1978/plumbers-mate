@@ -147,6 +147,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  jobGuests: {
+    label: 'Other trades on a job',
+    description: 'On a job, Gary can add another trade (e.g. a builder for remedial work). They get a text with a private link to that one job – no account – where they see Gary\u2019s note, the photos he chose and the address (never the customer\u2019s number), post updates and photos, and mark their part done. Gary sees it all on the job.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

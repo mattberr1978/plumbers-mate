@@ -15,6 +15,7 @@ export const DEFAULT_TEMPLATES: Record<TemplateKey, string> = {
   invoiceReminder: '{business}: a friendly reminder that invoice {number} for {amount} was due on {due}. You can see it and how to pay here: {link} Thanks, {first}',
   bookingReminder: 'Reminder: {business} is booked for tomorrow {slot}. Reply here if you need to change it.',
   weeklyReport: '{business}: last week {summary} {link}',
+  guestInvite: '{first} from {business} has added you to a job at {where}: {link}',
   bookingCancel: '{business}: sorry, we have had to cancel your booking for {day} {slot}. {first} will be in touch to sort a new time.',
 };
 
