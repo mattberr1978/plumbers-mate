@@ -60,3 +60,5 @@ V1 opus
 M2 opus
 Z1 opus
 Z2 opus
+L1 opus
+L2 sonnet
