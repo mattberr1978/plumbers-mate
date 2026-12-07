@@ -9,6 +9,7 @@ import { isOptedOut } from '@/server/enquiries';
 import { isFeatureOn } from '@/server/features';
 import { getFaultFind } from '@/server/fault-finder';
 import { requireEngineer } from '@/server/session';
+import { BusyButton } from '@/components/inbox/busy-button';
 import {
   backAction, changesAction, enoughAction, factAction, fixAction, noticeAction, problemAction, recordAction, safetyAction, testAction, textAction,
 } from '../actions';
@@ -53,7 +54,7 @@ export default async function FaultFinderPage({ params, searchParams }: { params
 
         <div className="mt-4 flex items-center justify-between gap-3" data-testid="ff-step">
           <p className="text-[15px] font-bold text-dim">{stepLabel[stage]}</p>
-          {canStepBack && <form action={backAction.bind(null, id)}><button className="min-h-11 rounded-[12px] border-2 border-steel px-4 font-bold">‹ Back</button></form>}
+          {canStepBack && <form action={backAction.bind(null, id)}><BusyButton className="min-h-11 rounded-[12px] border-2 border-steel px-4 font-bold">‹ Back</BusyButton></form>}
         </div>
 
         {v.historyLine && stage !== 'done' && stage !== 'unsafe' && (
@@ -70,7 +71,7 @@ export default async function FaultFinderPage({ params, searchParams }: { params
               <div className="mt-4 grid gap-2.5">
                 {YES_NO.map((a) => (
                   <form key={a} action={safetyAction.bind(null, id, q.id, a)}>
-                    <button className={`${bigBtn} ${a === 'unsure' ? 'border-2 border-steel bg-white' : 'bg-van text-white'}`}>{YES_NO_LABELS[a]}</button>
+                    <BusyButton className={`${bigBtn} ${a === 'unsure' ? 'border-2 border-steel bg-white' : 'bg-van text-white'}`}>{YES_NO_LABELS[a]}</BusyButton>
                   </form>
                 ))}
               </div>
@@ -85,7 +86,7 @@ export default async function FaultFinderPage({ params, searchParams }: { params
             <p className="mt-1 font-bold">Found: {SAFETY.filter((q) => s.safety[q.id] && s.safety[q.id] !== 'no').map((q) => q.found).join('; ')}</p>
             <ol className="mt-2 ml-5 list-decimal space-y-1 text-[16px]">{UNSAFE_STEPS.map((x) => <li key={x}>{x}</li>)}</ol>
             {certsOn
-              ? <form action={noticeAction.bind(null, id)} className="mt-3"><button className={`${bigBtn} bg-alarm text-white`} data-testid="ff-notice">{s.noticeId ? 'Open the warning notice' : 'Fill in the warning notice'}</button></form>
+              ? <form action={noticeAction.bind(null, id)} className="mt-3"><BusyButton className={`${bigBtn} bg-alarm text-white`} data-testid="ff-notice">{s.noticeId ? 'Open the warning notice' : 'Fill in the warning notice'}</BusyButton></form>
               : <p className="mt-3 font-bold">Fill in a warning notice.</p>}
           </section>
         )}
@@ -107,7 +108,7 @@ export default async function FaultFinderPage({ params, searchParams }: { params
                 <textarea name="statement" required defaultValue={v.suggested} rows={3} maxLength={160} className="mt-1 w-full rounded-[10px] border-2 border-steel bg-white p-2.5 text-base" />
               </label>
               <p className="text-sm text-dim">e.g. “Greenstar 30i: no CH, HW fine, EA after 3 ignition attempts”</p>
-              <button className={`${bigBtn} bg-van text-white`}>Next</button>
+              <BusyButton className={`${bigBtn} bg-van text-white`}>Next</BusyButton>
             </form>
           </section>
         )}
@@ -121,13 +122,13 @@ export default async function FaultFinderPage({ params, searchParams }: { params
                 <div className="mt-4 grid gap-2.5">
                   {v.next.options.map((o) => (
                     <form key={o.value} action={factAction.bind(null, id, v.next!.id, o.value)}>
-                      <button className={`${bigBtn} bg-van text-white`}>{o.label}</button>
+                      <BusyButton className={`${bigBtn} bg-van text-white`}>{o.label}</BusyButton>
                     </form>
                   ))}
                 </div>
               </>
             ) : <p className="text-[16px]">Nothing more to ask.</p>}
-            <form action={enoughAction.bind(null, id)} className="mt-3"><button className={`${bigBtn} border-2 border-steel bg-white`}>That’s enough – show likely causes</button></form>
+            <form action={enoughAction.bind(null, id)} className="mt-3"><BusyButton className={`${bigBtn} border-2 border-steel bg-white`}>That’s enough – show likely causes</BusyButton></form>
             <Answered s={s} />
           </section>
         )}
@@ -141,7 +142,7 @@ export default async function FaultFinderPage({ params, searchParams }: { params
                   <input type="checkbox" name="change" value={c.id} className="size-6 accent-van" />{c.label}
                 </label>
               ))}
-              <button className={`${bigBtn} mt-2 bg-van text-white`}>Next</button>
+              <BusyButton className={`${bigBtn} mt-2 bg-van text-white`}>Next</BusyButton>
               <p className="text-sm text-dim">Tick none if nothing’s changed.</p>
             </form>
             <Answered s={s} />
@@ -169,7 +170,7 @@ export default async function FaultFinderPage({ params, searchParams }: { params
               <label className="block"><span className="text-sm font-bold text-dim">Parts fitted (one per line – they go on the invoice)</span>
                 <textarea name="parts" rows={2} defaultValue={(v.ranked.find((r) => r.status === 'confirmed')?.cause.parts ?? []).join('\n')} className="mt-1 w-full rounded-[10px] border-2 border-steel p-2.5 text-base" />
               </label>
-              <button className={`${bigBtn} bg-primary text-white`}>Fixed – write it up</button>
+              <BusyButton className={`${bigBtn} bg-primary text-white`}>Fixed – write it up</BusyButton>
             </form>
           </section>
         )}
@@ -184,7 +185,7 @@ export default async function FaultFinderPage({ params, searchParams }: { params
             {e && <FoundText id={id} body={v.text ?? ''} sentAt={s.textSentAt} sent={sent} canText={e.phoneKind === 'mobile' && !!e.customerPhone && !(e.customerPhone && await isOptedOut(db, eng.id, e.customerPhone))} />}
             {invoicesOn && v.invoiceHref && <Link href={v.invoiceHref} className={`${bigBtn} bg-van text-white`} data-testid="ff-invoice">Invoice – {s.fix.parts.length} part{s.fix.parts.length === 1 ? '' : 's'} filled in</Link>}
             {certsOn && (v.canRecord
-              ? <form action={recordAction.bind(null, id)}><button className={`${bigBtn} border-2 border-van bg-white text-van`} data-testid="ff-record">{s.recordId ? 'Open the service record' : 'Service record – defects filled in'}</button></form>
+              ? <form action={recordAction.bind(null, id)}><BusyButton className={`${bigBtn} border-2 border-van bg-white text-van`} data-testid="ff-record">{s.recordId ? 'Open the service record' : 'Service record – defects filled in'}</BusyButton></form>
               : e && <p className="text-sm text-dim">To fill in a gas record, save them as a customer with their address first.</p>)}
             {e && <Link href={`/inbox/${e.id}`} className="flex min-h-12 items-center font-bold text-van underline">Back to the job</Link>}
           </section>
@@ -223,10 +224,10 @@ function CauseCard({ r, n, id }: { r: Ranked; n: number; id: string }) {
       {r.cause.test && r.status !== 'ruled_out' && r.status !== 'confirmed' && <p className="mt-2 rounded-[10px] bg-enamel p-2.5 text-[15.5px]"><b>Test first:</b> {r.cause.test}</p>}
       <div className="mt-2.5 grid grid-cols-2 gap-2">
         {r.status === 'ruled_out' || r.status === 'confirmed'
-          ? <form action={testAction.bind(null, id, r.cause.id, 'undo')} className="col-span-2"><button className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">Undo</button></form>
+          ? <form action={testAction.bind(null, id, r.cause.id, 'undo')} className="col-span-2"><BusyButton className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">Undo</BusyButton></form>
           : <>
-              <form action={testAction.bind(null, id, r.cause.id, 'found')}><button className="min-h-12 w-full rounded-[12px] bg-van font-bold text-white">Found it</button></form>
-              <form action={testAction.bind(null, id, r.cause.id, 'ok')}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">Tested OK</button></form>
+              <form action={testAction.bind(null, id, r.cause.id, 'found')}><BusyButton className="min-h-12 w-full rounded-[12px] bg-van font-bold text-white">Found it</BusyButton></form>
+              <form action={testAction.bind(null, id, r.cause.id, 'ok')}><BusyButton className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">Tested OK</BusyButton></form>
             </>}
       </div>
     </li>
@@ -240,7 +241,7 @@ function FoundText({ id, body, sentAt, sent, canText }: { id: string; body: stri
     <form action={textAction.bind(null, id)} className="rounded-[16px] bg-white p-3.5" data-testid="ff-text">
       <label htmlFor="ff-body" className="text-sm font-bold text-dim">Text them (you can change it)</label>
       <textarea id="ff-body" name="body" defaultValue={body} rows={3} maxLength={480} className="mt-1 w-full rounded-[10px] border-2 border-steel p-2.5 text-base" />
-      <button className="mt-2 h-[52px] w-full rounded-[14px] bg-primary text-[18px] font-bold text-white">Send text</button>
+      <BusyButton className="mt-2 h-[52px] w-full rounded-[14px] bg-primary text-[18px] font-bold text-white">Send text</BusyButton>
       {sent === 'no' && <p role="status" className="mt-2 font-bold text-alarm">Not sent – tell them in person.</p>}
     </form>
   );

@@ -50,14 +50,17 @@ export function anthropicAdvisor(opts: { apiKey: string; model: string; fallback
   return {
     name: 'claude',
     async causes(input: AdvisorInput) {
+      const limit = opts.timeoutMs ?? 10000;
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 15000);
-      try {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      // A hard limit on the whole call (request and reading the reply), so a stalled connection can never hang Gary's page.
+      const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => { ctrl.abort(); reject(new Error(`no reply in ${limit}ms`)); }, limit); });
+      const ask = async () => {
         const res = await doFetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           signal: ctrl.signal,
           headers: { 'content-type': 'application/json', 'x-api-key': opts.apiKey, 'anthropic-version': '2023-06-01' },
-          body: JSON.stringify({ model: opts.model, max_tokens: 1500, system: INSTRUCTION, messages: [{ role: 'user', content: JSON.stringify(input) }] }),
+          body: JSON.stringify({ model: opts.model, max_tokens: 900, system: INSTRUCTION, messages: [{ role: 'user', content: JSON.stringify(input) }] }),
         });
         if (!res.ok) throw new Error(`Claude API ${res.status}`);
         const body = (await res.json()) as { content?: { type: string; text?: string }[] };
@@ -68,6 +71,9 @@ export function anthropicAdvisor(opts: { apiKey: string; model: string; fallback
         });
         if (!causes.length) throw new Error('No usable causes');
         return causes;
+      };
+      try {
+        return await Promise.race([ask(), timeout]);
       } catch (e) {
         console.error('Fault finder advisor failed, using rules:', (e as Error).message);
         return opts.fallback.causes(input);
