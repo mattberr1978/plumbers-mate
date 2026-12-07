@@ -223,6 +223,12 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 ### E2 · Use the phone's own apps (Messages, WhatsApp, email, phone, maps)
 **Flag:** `phoneApps` · **Plan:** `docs/superpowers/plans/2026-12-07-e2-phone-apps.md` – follow it task by task.
 
+### N2 · App layout part 1: five tabs, grouped Inbox, the job page as a flow (and remove the fault finder)
+**Plan:** `docs/superpowers/plans/2026-12-07-n2-n3-app-layout.md`, Tasks 1–4. Do these before anything else in Ready.
+
+### N3 · App layout part 2: Jobs today first, Customers hub, Paperwork start/finish/find
+**Needs:** N2 · **Plan:** same file, Tasks 5–8.
+
 ## Next – job hub (Gary's ideas, 7 Dec 2026: other trades, guests, surveyors, stakeholders)
 Direction: one job page that everyone on a job can use; every guest who sees it is a potential customer (growth loop), with a reward for the engineer who introduced them. Build after the pilot is live, in this order.
 

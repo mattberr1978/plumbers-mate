@@ -65,3 +65,5 @@ L2 sonnet
 L3 opus
 L4 opus
 E2 sonnet
+N2 opus
+N3 opus
