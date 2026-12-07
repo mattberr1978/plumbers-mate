@@ -7,6 +7,7 @@ import type { BusinessDetails } from '@/domain/business';
 import type { CustomerKind } from '@/domain/customer';
 import type { JobMaterial, ReadSurvey, SurveyPriority } from '@/domain/survey';
 import type { DocumentStatus } from '@/domain/documents';
+import type { TroubleshootLog } from '@/domain/troubleshoot';
 import type { Branding, EngineerSettings, BookingStatus, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
 
 export const engineers = pgTable('engineers', {
@@ -56,6 +57,8 @@ export const enquiries = pgTable('enquiries', {
   recordingKey: text('recording_key'),
   installToken: text('install_token').notNull().unique(),
   installAnswers: jsonb('install_answers'),
+  /** Z1: the remote troubleshooting guide's answers and outcome (empty until Gary starts it). */
+  troubleshoot: jsonb('troubleshoot').$type<TroubleshootLog>(),
   photoKeys: text('photo_keys').array().notNull().default([]),
   status: text('status').$type<EnquiryStatus>().notNull().default('open'),
   outcome: text('outcome').$type<Outcome>(),
@@ -66,7 +69,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report' | 'troubleshoot';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
