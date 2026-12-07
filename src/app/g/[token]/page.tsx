@@ -5,6 +5,7 @@ import { systemClock } from '@/domain/time';
 import { getGuestPage } from '@/server/guests';
 import { whenLabel } from '@/components/inbox/bits';
 import GuestForm from './form';
+import { guestTaskAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your job', robots: { index: false, follow: false }, referrer: 'no-referrer' };
@@ -58,6 +59,22 @@ export default async function GuestJobPage({ params }: { params: Promise<{ token
           </section>
         )}
 
+        {page.tasks.length > 0 && (
+          <section>
+            <h2 className={kicker}>Your tasks</h2>
+            <ul className="mt-2 space-y-2" data-testid="guest-tasks">
+              {page.tasks.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-3 rounded-[12px] border-2 border-nb-ink bg-white p-3">
+                  <span className={`font-bold ${t.done ? 'text-nb-dim line-through' : ''}`}>{t.title}</span>
+                  <form action={guestTaskAction.bind(null, token, t.id, !t.done)}>
+                    <button className="min-h-12 rounded-[12px] border-2 border-nb-ink px-4 font-bold">{t.done ? 'Done ✓ (undo)' : 'Tick it off'}</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section>
           <h2 className={kicker}>Updates</h2>
           {page.updates.length === 0 ? <p className="mt-2 text-nb-dim">No updates yet.</p> : (
@@ -82,7 +99,7 @@ export default async function GuestJobPage({ params }: { params: Promise<{ token
         </section>
 
         <footer className="pt-4 pb-8 text-center text-[15px] text-nb-dim">
-          <a href={`/?ref=${encodeURIComponent(page.engineerSlug)}`} className="underline">Shared by {page.businessName} using Plumbers Mate</a>
+          <a href={`/?ref=${encodeURIComponent(page.engineerSlug)}&src=job_link`} className="underline">Shared by {page.businessName} using Plumbers Mate</a>
         </footer>
       </div>
     </main>

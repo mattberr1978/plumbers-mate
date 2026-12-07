@@ -1,6 +1,7 @@
+import { withHardLimit } from './hard-limit';
 import type { Db } from '@/db/client';
 import { config, dataPath } from '@/config';
-import type { Providers } from './types';
+import type { Providers, Reader, SurveyReader } from './types';
 import { fakeEmailer, fakeMessenger, fakeTelephony } from './fake/outbox';
 import { diskFileStore } from './fake/files';
 import { fakeTranscriber } from './fake/transcriber';
@@ -24,12 +25,21 @@ export function createFakeProviders(db: Db): Providers {
     postcodes: fakePostcodeLookup(),
     addresses: fakeAddressFinder(),
     files,
-    reader: process.env.ANTHROPIC_API_KEY
-      ? claudeReader({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5', fallback: rulesReader() })
-      : rulesReader(),
-    surveyReader: pickSurveyReader(process.env),
+    reader: process.env.ANTHROPIC_API_KEY ? limitedReader(claudeReader({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5', fallback: rulesReader() })) : rulesReader(),
+    surveyReader: limitedSurveyReader(pickSurveyReader(process.env)),
     advisor: createAdvisor(),
   };
+}
+
+/** Phone webhooks must answer fast: the AI reader gets 6 seconds, then the rules read it. */
+function limitedReader(inner: Reader): Reader {
+  const rules = rulesReader();
+  return { name: inner.name, read: (text, ctx) => withHardLimit(() => inner.read(text, ctx), 6000, () => rules.read(text, ctx), 'Enquiry reader') };
+}
+
+/** Survey reading can take a while (photos), but never more than 60 seconds; then Gary fills the review screen himself. */
+function limitedSurveyReader(inner: SurveyReader): SurveyReader {
+  return { name: inner.name, read: (input) => withHardLimit(() => inner.read(input), 60_000, async () => [], 'Survey reader') };
 }
 
 export function resolveProviders(db: Db, mode: string): Providers {

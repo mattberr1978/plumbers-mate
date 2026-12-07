@@ -61,6 +61,15 @@ export default async function SettingsHubPage() {
           </section>
         )}
 
+        {isFeatureOn(eng, 'referrals') && (
+          <section>
+            <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Share Plumbers Mate</h2>
+            <div className="overflow-hidden rounded-[12px]">
+              <Row href="/inbox/referrals" title="People you’ve introduced" sub="Trades who asked to try it after seeing your link" />
+            </div>
+          </section>
+        )}
+
         {isFeatureOn(eng, 'feedback') && (
           <section>
             <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Help shape Plumbers Mate</h2>

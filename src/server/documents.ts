@@ -215,6 +215,11 @@ export async function getPublicDocument(db: Db, token: string): Promise<PublicDo
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const [d] = await db.select().from(documents).where(eq(documents.shareToken, token));
   if (!d || d.status === 'void') return null;
+  return publicDocument(db, d);
+}
+
+/** Renders a stored document for someone without an account (customer link, L4 viewer link). The caller has already checked they may see it. */
+export async function publicDocument(db: Db, d: Document): Promise<PublicDocument | null> {
   const [biz] = await db.select().from(businessDetails).where(eq(businessDetails.engineerId, d.engineerId));
   const [eng] = await db.select({ id: engineers.id, businessName: engineers.businessName, settings: engineers.settings, branding: engineers.branding }).from(engineers).where(eq(engineers.id, d.engineerId));
   if (!biz || !eng) return null;

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
-import { engineers, enquiries, jobGuests, jobUpdates, type Engineer, type Enquiry, type JobGuest } from '@/db/schema';
+import { engineers, enquiries, jobGuests, jobTasks, jobUpdates, type Engineer, type Enquiry, type JobGuest } from '@/db/schema';
 import { config } from '@/config';
 import { MAX_GUESTS, guestLabel, guestLinkLive, streetAndPostcode } from '@/domain/guests';
 import { phoneKind, storedPhone } from '@/domain/phone';
@@ -104,7 +104,11 @@ export async function listGuests(db: Db, engId: string, enquiryId: string): Prom
 /** Take a guest off the job: their link stops working straight away. */
 export async function removeGuest(db: Db, eng: Engineer, guestId: string, clock: Clock): Promise<void> {
   if (!/^[0-9a-f-]{36}$/i.test(guestId)) return;
-  await withTenant(db, eng.id, (tx) => tx.update(jobGuests).set({ revokedAt: clock.now() }).where(and(eq(jobGuests.id, guestId), isNull(jobGuests.revokedAt))));
+  await withTenant(db, eng.id, async (tx) => {
+    const [g] = await tx.update(jobGuests).set({ revokedAt: clock.now() }).where(and(eq(jobGuests.id, guestId), isNull(jobGuests.revokedAt))).returning();
+    // L4: their unfinished tasks go back to Unassigned, and the job card says who they were.
+    if (g) await tx.update(jobTasks).set({ guestId: null, unassignedFrom: g.name }).where(and(eq(jobTasks.guestId, g.id), isNull(jobTasks.doneAt)));
+  });
 }
 
 export interface UpdateView { id: string; guestId: string | null; who: string; text: string; photoKeys: string[]; at: Date }
@@ -170,6 +174,8 @@ export interface GuestPage {
   updates: { who: string; text: string; photoKeys: string[]; at: Date; mine: boolean }[];
   photosLeft: number;
   done: boolean;
+  /** L4: this guest's own tasks (empty unless the tasks feature is on). */
+  tasks: { id: string; title: string; done: boolean }[];
 }
 
 /** Only what the guest needs: never the customer's name or number, prices, invoices, the recording or other jobs. */
@@ -184,6 +190,9 @@ export async function getGuestPage(db: Db, token: string, clock: Clock): Promise
     .leftJoin(jobGuests, eq(jobGuests.id, jobUpdates.guestId))
     .where(and(eq(jobUpdates.engineerId, eng.id), visible)).orderBy(asc(jobUpdates.createdAt));
   const first = eng.branding.ownerFirstName || eng.businessName;
+  const tasks = isFeatureOn(eng, 'jobTasks')
+    ? (await db.select().from(jobTasks).where(and(eq(jobTasks.guestId, guest.id), eq(jobTasks.engineerId, eng.id))).orderBy(asc(jobTasks.position), asc(jobTasks.createdAt))).map((t) => ({ id: t.id, title: t.title, done: t.doneAt !== null }))
+    : [];
   const used = rows.filter(({ u }) => u.guestId === guest.id).reduce((n, { u }) => n + u.photoKeys.length, 0);
   return {
     guestName: guest.name,
@@ -199,7 +208,19 @@ export async function getGuestPage(db: Db, token: string, clock: Clock): Promise
     updates: rows.map(({ u, g }) => ({ who: g ? guestLabel(g) : `${first} (${eng.businessName})`, text: u.text, photoKeys: u.photoKeys, at: u.createdAt, mine: u.guestId === guest.id })),
     photosLeft: Math.max(0, MAX_PHOTOS - used),
     done: guest.doneAt !== null,
+    tasks,
   };
+}
+
+/** L4: a guest ticks (or un-ticks) one of their own tasks. Anyone else's task, or a wrong link, does nothing. */
+export async function guestSetTaskDone(db: Db, token: string, taskId: string, done: boolean, clock: Clock): Promise<boolean> {
+  const found = await liveGuest(db, token, clock);
+  if (!found || !isFeatureOn(found.eng, 'jobTasks') || !/^[0-9a-f-]{36}$/i.test(taskId)) return false;
+  const { guest, eng } = found;
+  const rows = await withTenant(db, eng.id, (tx) =>
+    tx.update(jobTasks).set({ doneAt: done ? clock.now() : null }).where(and(eq(jobTasks.id, taskId), eq(jobTasks.guestId, guest.id))).returning({ id: jobTasks.id }),
+  );
+  return rows.length > 0;
 }
 
 /**
