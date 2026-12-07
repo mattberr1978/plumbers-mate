@@ -35,7 +35,7 @@ let testDb: Promise<Db> | null = null;
 export async function createTestDb(): Promise<Db> {
   testDb ??= open();
   const db = await testDb;
-  await db.execute(sql`TRUNCATE engineers, job_updates, job_guests, properties, customers, business_details, documents, bookings, enquiries, messages, call_logs, processed_events, opt_outs, login_codes, sim_outbox, surveys, referral_leads CASCADE`);
+  await db.execute(sql`TRUNCATE engineers, job_updates, job_guests, properties, customers, business_details, documents, bookings, enquiries, messages, call_logs, processed_events, opt_outs, login_codes, sim_outbox, surveys, referral_leads, job_tasks, job_viewers CASCADE`);
   return db;
 }
 

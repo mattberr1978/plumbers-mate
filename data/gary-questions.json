@@ -550,5 +550,27 @@
       "A share of what they pay",
       "Something else – I'll put it in an idea"
     ]
+  },
+  {
+    "id": "job-who-pays",
+    "relatesTo": [
+      "L4",
+      "jobTasks"
+    ],
+    "question": "Who should pay when several trades share a job?",
+    "why": "We've assumed you pay (you start the job) and the other trades and viewers are free. Is that right?",
+    "type": "text",
+    "hint": "e.g. just me, or each trade pays for their own part…"
+  },
+  {
+    "id": "job-stakeholder-sees",
+    "relatesTo": [
+      "L4",
+      "jobViewers"
+    ],
+    "question": "What should a landlord, agent, council, solicitor or estate agent be able to see on a job?",
+    "why": "We've assumed: progress and certificates for all; tenant contact and photos for landlords, agents and councils; prices only for whoever's paying.",
+    "type": "text",
+    "hint": "anything they shouldn't see, or should see that we've missed…"
   }
 ]

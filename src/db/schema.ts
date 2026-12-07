@@ -70,7 +70,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report' | 'troubleshoot' | 'guest_invite' | 'fault_found';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report' | 'troubleshoot' | 'guest_invite' | 'viewer_invite' | 'fault_found';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -289,6 +289,33 @@ export const jobUpdates = pgTable('job_updates', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** L4: a task on a job. guestId null = Gary's own (or unassigned after the guest was removed). */
+export const jobTasks = pgTable('job_tasks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  enquiryId: uuid('enquiry_id').notNull().references(() => enquiries.id),
+  title: text('title').notNull(),
+  guestId: uuid('guest_id').references(() => jobGuests.id),
+  unassignedFrom: text('unassigned_from'),
+  doneAt: timestamp('done_at', { withTimezone: true }),
+  position: integer('position').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** L4: a read-only link for someone who needs to know how the job is going (landlord, agent, council, solicitor...). */
+export const jobViewers = pgTable('job_viewers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  enquiryId: uuid('enquiry_id').notNull().references(() => enquiries.id),
+  role: text('role').notNull(),
+  name: text('name').notNull(),
+  phone: text('phone'),
+  email: text('email'),
+  token: text('token').notNull().unique(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** L3: works orders, surveys and materials lists Gary adds. `read` has one entry per order found; `jobIds` the job made from each. */
 export const surveys = pgTable('surveys', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -309,6 +336,8 @@ export type Property = typeof properties.$inferSelect;
 export type Document = typeof documents.$inferSelect;
 export type Enquiry = typeof enquiries.$inferSelect;
 export type JobGuest = typeof jobGuests.$inferSelect;
+export type JobTask = typeof jobTasks.$inferSelect;
+export type JobViewer = typeof jobViewers.$inferSelect;
 export type JobUpdate = typeof jobUpdates.$inferSelect;
 
 /** L2: someone who asked to try Plumbers Mate, tagged to the engineer whose link they came from. Matt's admin data. */

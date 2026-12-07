@@ -31,6 +31,7 @@ import { OUTCOME_LABELS } from '@/domain/troubleshoot';
 import CallBackButton from './call-back-button';
 import CopyToGasApp from './copy-to-gasapp';
 import TradesCard from './trades-card';
+import HubCard, { type HubSearch } from './hub-card';
 import { NOT_TEXTED, type NotTexted } from '@/server/guests';
 import { WorksOrder } from '@/components/inbox/works-order';
 import { surveysOn, worksOrderSite } from '@/server/surveys';
@@ -41,9 +42,10 @@ const ANSWER_LABELS: Record<string, string> = {
   propertyType: 'Property', bedrooms: 'Bedrooms', bathrooms: 'Bathrooms', boilerType: 'Current boiler', boilerLocation: 'Boiler location', timescale: 'Timescale',
 };
 
-export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ undo?: string; guest?: string; who?: string; guestError?: string }> }) {
+export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ undo?: string; guest?: string; who?: string; guestError?: string } & HubSearch> }) {
   const { id } = await params;
-  const { undo, guest: guestNotice, who: guestWho, guestError } = await searchParams;
+  const sp = await searchParams;
+  const { undo, guest: guestNotice, who: guestWho, guestError } = sp;
   const eng = await requireEngineer();
   const db = await getDb();
   const e = await getEnquiry(db, eng.id, id);
@@ -206,6 +208,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         {isFeatureOn(eng, 'jobGuests') && (
           <TradesCard db={db} eng={eng} e={e} error={guestError} notice={guestNotice === 'texted' ? `Added – ${guestWho ?? 'they'} got a text with the link.` : guestNotice === 'removed' ? 'Removed – their link no longer works.' : guestNotice === 'posted' ? 'Sent to the trades.' : guestNotice && guestNotice in NOT_TEXTED ? `Added. ${NOT_TEXTED[guestNotice as NotTexted]}` : undefined} />
         )}
+        {(isFeatureOn(eng, 'jobTasks') || isFeatureOn(eng, 'jobViewers')) && <HubCard db={db} eng={eng} e={e} search={sp} />}
         {isFeatureOn(eng, 'copyToGasApp') && (
           <div className="mt-4"><CopyToGasApp text={gasAppText({ ...e, booked: booking ? bookingText(booking) : null })} /></div>
         )}
