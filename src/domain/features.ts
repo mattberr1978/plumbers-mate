@@ -141,6 +141,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  surveysIn: {
+    label: 'Surveys and works orders in',
+    description: 'Gary adds a works order, survey or materials list from a letting agent or housing association (PDF, photos or pasted email text). The app reads it, he checks it and taps Create job: the job gets the order number, the works and a materials checklist, and a parts list he can send to his merchant. Needs \u201cBusiness details and documents\u201d on too.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

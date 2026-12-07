@@ -10,6 +10,9 @@ export const isPriority = (v: unknown): v is SurveyPriority => typeof v === 'str
 
 export interface Material { item: string; qty: number | null; unit: string | null; code: string | null; raw: string }
 
+/** A material on a job: Gary ticks it off once he's got it. */
+export interface JobMaterial extends Material { got?: boolean }
+
 export interface ReadSurvey {
   client: string;
   orderRef: string | null;

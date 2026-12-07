@@ -5,7 +5,7 @@
 export async function pdfText(data: Uint8Array): Promise<string> {
   try {
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-    const task = getDocument({ data: new Uint8Array(data), useSystemFonts: false, verbosity: 0, isEvalSupported: false });
+    const task = getDocument({ data: new Uint8Array(data), useSystemFonts: false, verbosity: 0 });
     const pdf = await task.promise;
     const out: string[] = [];
     for (let i = 1; i <= Math.min(pdf.numPages, 20); i++) {

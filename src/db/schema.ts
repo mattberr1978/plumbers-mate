@@ -5,6 +5,7 @@ import type { BookingSlot } from '@/domain/booking';
 import type { Flag } from '@/providers/types';
 import type { BusinessDetails } from '@/domain/business';
 import type { CustomerKind } from '@/domain/customer';
+import type { JobMaterial, ReadSurvey } from '@/domain/survey';
 import type { DocumentStatus } from '@/domain/documents';
 import type { Branding, EngineerSettings, BookingStatus, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
 
@@ -46,6 +47,11 @@ export const enquiries = pgTable('enquiries', {
   /** J2: the saved customer a job added by hand is for. */
   customerId: uuid('customer_id').references((): AnyPgColumn => customers.id),
   flags: text('flags').array().$type<Flag[]>().notNull().default([]),
+  /** L3: from a works order – the client's order number, the date they want it done by (YYYY-MM-DD), the works and the materials checklist. */
+  orderRef: text('order_ref'),
+  targetDate: text('target_date'),
+  works: jsonb('works').$type<string[]>().notNull().default([]),
+  materials: jsonb('materials').$type<JobMaterial[]>().notNull().default([]),
   recordingKey: text('recording_key'),
   installToken: text('install_token').notNull().unique(),
   installAnswers: jsonb('install_answers'),
@@ -233,7 +239,20 @@ export const addressLookups = pgTable('address_lookups', {
   count: integer('count').notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.engineerId, t.day] })]);
 
+/** L3: works orders, surveys and materials lists Gary adds. `read` has one entry per order found; `jobIds` the job made from each. */
+export const surveys = pgTable('surveys', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  fileKeys: text('file_keys').array().notNull().default([]),
+  text: text('text'),
+  read: jsonb('read').$type<ReadSurvey[]>().notNull().default([]),
+  jobIds: jsonb('job_ids').$type<(string | null)[]>().notNull().default([]),
+  status: text('status').$type<'new' | 'job_created' | 'dismissed'>().notNull().default('new'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Engineer = typeof engineers.$inferSelect;
+export type Survey = typeof surveys.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
 export type Property = typeof properties.$inferSelect;
