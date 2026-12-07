@@ -5,6 +5,7 @@ import { billingAddress, getCustomer, listProperties, pickList, propertyAddress 
 import { isFeatureOn } from '@/server/features';
 import { quickItems } from '@/server/invoices';
 import { requireEngineer } from '@/server/session';
+import { invoiceLines } from '@/server/fault-finder';
 import { CustomerSearchBox } from '@/components/inbox/customer-search';
 import { Highlight } from '@/components/inbox/highlight';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
@@ -15,14 +16,17 @@ import { backTo, withFrom } from '../../back';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'New invoice' };
 
-export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ customer?: string; property?: string; line?: string; q?: string; error?: string; from?: string }> }) {
-  const { customer, property, line, q, error, from } = await searchParams;
+export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ customer?: string; property?: string; line?: string; ff?: string; q?: string; error?: string; from?: string }> }) {
+  const { customer, property, line, ff, q, error, from } = await searchParams;
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'invoices') || !isFeatureOn(eng, 'paperwork')) notFound();
   const db = await getDb();
   const c = customer ? await getCustomer(db, eng.id, customer) : null;
   const lineText = line?.trim().slice(0, 120) || '';
-  const keepLine = lineText ? `&line=${encodeURIComponent(lineText)}` : '';
+  // Z2: from the fault finder – the parts fitted become lines (price left to type).
+  const ffParts = await invoiceLines(db, eng, ff);
+  const ffKeep = ffParts.length ? `&ff=${ff}` : '';
+  const keepLine = (lineText ? `&line=${encodeURIComponent(lineText)}` : '') + ffKeep;
   if (!c) {
     const all = await pickList(db, eng.id, q);
     return (
@@ -30,7 +34,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         <AppHeader title="New invoice" sub="Who’s it for?" back={backTo(from, 'paperwork')} />
         <div className="space-y-4 px-[18px] pt-4">
           <Link href="/inbox/customers/new?then=invoice" className="flex min-h-14 w-full items-center justify-center rounded-[12px] bg-van text-[17px] font-bold text-white">New customer</Link>
-          <CustomerSearchBox q={q} keep={{ ...(from ? { from } : {}), ...(lineText ? { line: lineText } : {}) }} />
+          <CustomerSearchBox q={q} keep={{ ...(from ? { from } : {}), ...(lineText ? { line: lineText } : {}), ...(ffKeep && ff ? { ff } : {}) }} />
           <ul data-testid="pick-customer" className="space-y-2">
             {all.length === 0 && <li className="text-dim">{q?.trim() ? <>No one called <b>{q.trim()}</b>.</> : 'No customers yet.'} Add them with New customer.</li>}
             {all.map(({ customer: x, properties }) => (
@@ -76,7 +80,8 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         </div>
         {lineText && <p className="rounded-[12px] bg-white p-3 font-semibold">“{lineText}” is filled in below – type the price.</p>}
         <p className="text-dim">Type how many of each. Leave the rest blank.</p>
-        <LineRows quick={quick} lines={lineText ? [{ description: lineText, quantity: 1, unitPence: 0 }] : undefined} blanks={3} />
+        {ffParts.length > 0 && <p className="rounded-[12px] bg-white p-3 font-semibold" data-testid="ff-lines">Parts from the fault finder are filled in below – type the prices.</p>}
+        <LineRows quick={quick} lines={lineText || ffParts.length ? [...(lineText ? [lineText] : []), ...ffParts].map((d) => ({ description: d, quantity: 1, unitPence: 0 })) : undefined} blanks={3} />
         <button className="min-h-14 w-full rounded-[12px] bg-van text-[17px] font-bold text-white">Make the invoice</button>
       </form>
       <AppTabs eng={eng} active="paperwork" />

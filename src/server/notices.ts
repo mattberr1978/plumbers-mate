@@ -28,10 +28,11 @@ export async function noticesForRecord(db: Db, engId: string, recordId: string):
 }
 
 /** Start a new draft notice – on its own, or from an unsafe appliance on a gas safety record (fills in what we already know). */
-export async function startNotice(db: Db, eng: Engineer, input: { recordId?: string; applianceIndex?: number }, clock: Clock): Promise<Document> {
+export async function startNotice(db: Db, eng: Engineer, input: { recordId?: string; applianceIndex?: number; prefill?: Partial<Pick<WarningNotice, 'customerName' | 'propertyAddress' | 'location' | 'appliance' | 'whatsWrong'>>; phone?: string | null }, clock: Clock): Promise<Document> {
   mustBeOn(eng);
-  const notice = blankNotice(londonDate(clock.now()));
-  let phone: string | null = null, email: string | null = null;
+  // Z2: what the fault finder found (it was unsafe) – filled in, Gary checks and finishes it.
+  const notice = { ...blankNotice(londonDate(clock.now())), ...input.prefill };
+  let phone: string | null = input.phone ?? null, email: string | null = null;
   if (input.recordId) {
     const found = await getRecord(db, eng.id, input.recordId);
     if (!found) throw new CertificateError('Record not found');

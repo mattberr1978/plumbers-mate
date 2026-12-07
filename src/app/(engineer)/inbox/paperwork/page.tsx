@@ -10,6 +10,7 @@ import { listInvoices } from '@/server/invoices';
 import { listDueSoon } from '@/server/reminders';
 import { getBusinessDetails } from '@/server/business';
 import { isFeatureOn } from '@/server/features';
+import { startFaultFindAction } from '../fault-finder/actions';
 import { requireEngineer } from '@/server/session';
 import { countNewSurveys, surveysOn } from '@/server/surveys';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
@@ -92,6 +93,18 @@ export default async function PaperworkPage() {
             {due.length > 0 && <Row href="/inbox/jobs#due-soon" title="Due soon" sub={`${plural(due.length, 'landlord record')} due in the next 2 months – book them in`} />}
           </div>
         </section>
+
+        {isFeatureOn(eng, 'faultFinder') && (
+          <section>
+            <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Tools</h2>
+            <form action={startFaultFindAction.bind(null, null)}>
+              <button className="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[12px] bg-white px-4 py-3 text-left" data-testid="paperwork-fault-finder">
+                <span><span className="block text-[17px] font-bold">Fault finder</span><span className="block text-[14.5px] text-dim">For a job that isn’t in the app – safety first, then narrow it down</span></span>
+                <ChevronRight aria-hidden className="size-5 shrink-0 text-dim" />
+              </button>
+            </form>
+          </section>
+        )}
 
         <section>
           <h2 className="mb-1.5 font-cond text-[22px] font-semibold">People and places</h2>
