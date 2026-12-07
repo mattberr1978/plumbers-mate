@@ -535,5 +535,20 @@
       "Homeowner gas safety record",
       "None – just the invoice"
     ]
+  },
+  {
+    "id": "referral-reward",
+    "relatesTo": [
+      "L2",
+      "referrals"
+    ],
+    "question": "What reward feels right for introducing another trade – a free month, or a share of what they pay?",
+    "why": "Assumed for now: \"Introduce a trade who joins and you get a month free for each one.\" Decides what Matt gives when someone you introduced joins.",
+    "type": "choice",
+    "options": [
+      "A free month for each one",
+      "A share of what they pay",
+      "Something else – I'll put it in an idea"
+    ]
   }
 ]

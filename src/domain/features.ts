@@ -159,6 +159,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  referrals: {
+    label: 'Referral rewards',
+    description: 'Links like \u201cShared by Gary Gas using Plumbers Mate\u201d on job links lead to a short Try Plumbers Mate form. Anyone who asks to try it is tagged to the engineer they came from, so Matt can reward them. Gary sees \u201cPeople you\u2019ve introduced\u201d in Settings (first names only).',
+    demo: true,
+    live: false,
+  },
   faultFinder: {
     label: 'Fault finder',
     description: 'A Fault finder button on each job and on the Paperwork page: gas, CO and spillage safety checks first (any yes → make safe and a warning notice), then short questions that narrow a stubborn fault down, likely causes with the quickest test first, and the fix written up as the job note, invoice lines, gas record defects and a “found it” text. Rules-based suggestions until an AI key is added; no customer names, numbers or addresses go to the AI.',
