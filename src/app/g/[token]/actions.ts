@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getDb } from '@/db/client';
 import { getProviders } from '@/providers';
 import { systemClock } from '@/domain/time';
-import { GuestError, postGuestUpdate } from '@/server/guests';
+import { GuestError, guestSetTaskDone, postGuestUpdate } from '@/server/guests';
 import { InstallError } from '@/server/install';
 import { photosFromForm } from '@/server/form-files';
 
@@ -22,4 +22,10 @@ export async function postGuestUpdateAction(token: string, _prev: GuestState, fo
   }
   revalidatePath(`/g/${token}`);
   return { ok: true, done };
+}
+
+/** L4: the guest ticks one of their own tasks. */
+export async function guestTaskAction(token: string, taskId: string, done: boolean): Promise<void> {
+  await guestSetTaskDone(await getDb(), token, taskId, done, systemClock);
+  revalidatePath(`/g/${token}`);
 }

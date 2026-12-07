@@ -159,6 +159,18 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  jobTasks: {
+    label: 'Tasks on a job',
+    description: 'On a job, Gary lists the tasks (e.g. “Cap gas”, “Make good flue hole”) and gives each to himself or to one of the trades on the job. Each trade sees and ticks only their own tasks on their private link. Needs “Other trades on a job”.',
+    demo: true,
+    live: false,
+  },
+  jobViewers: {
+    label: 'Progress links for landlords and others',
+    description: 'On a job, Gary can share a read-only progress link with a landlord, letting agent, council, homeowner, solicitor or estate agent. They see how the job is going and the finished certificates – prices only if they are the one paying, tenant details only for landlords, agents and councils. They can’t post anything.',
+    demo: true,
+    live: false,
+  },
   faultFinder: {
     label: 'Fault finder',
     description: 'A Fault finder button on each job and on the Paperwork page: gas, CO and spillage safety checks first (any yes → make safe and a warning notice), then short questions that narrow a stubborn fault down, likely causes with the quickest test first, and the fix written up as the job note, invoice lines, gas record defects and a “found it” text. Rules-based suggestions until an AI key is added; no customer names, numbers or addresses go to the AI.',

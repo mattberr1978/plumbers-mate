@@ -5,6 +5,7 @@ import { systemClock } from '@/domain/time';
 import { getGuestPage } from '@/server/guests';
 import { whenLabel } from '@/components/inbox/bits';
 import GuestForm from './form';
+import { guestTaskAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your job', robots: { index: false, follow: false }, referrer: 'no-referrer' };
@@ -55,6 +56,22 @@ export default async function GuestJobPage({ params }: { params: Promise<{ token
             <div className="mt-2 grid grid-cols-3 gap-2">
               {page.photoKeys.map((k) => <a key={k} href={file(k)} target="_blank"><img src={file(k)} alt="Job photo" className="aspect-square w-full rounded-[10px] border-2 border-nb-ink object-cover" /></a>)}
             </div>
+          </section>
+        )}
+
+        {page.tasks.length > 0 && (
+          <section>
+            <h2 className={kicker}>Your tasks</h2>
+            <ul className="mt-2 space-y-2" data-testid="guest-tasks">
+              {page.tasks.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-3 rounded-[12px] border-2 border-nb-ink bg-white p-3">
+                  <span className={`font-bold ${t.done ? 'text-nb-dim line-through' : ''}`}>{t.title}</span>
+                  <form action={guestTaskAction.bind(null, token, t.id, !t.done)}>
+                    <button className="min-h-12 rounded-[12px] border-2 border-nb-ink px-4 font-bold">{t.done ? 'Done ✓ (undo)' : 'Tick it off'}</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
