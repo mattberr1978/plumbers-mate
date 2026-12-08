@@ -24,9 +24,6 @@ import { CONTACT_LABELS } from '@/domain/new-job';
 import { PhoneLink } from '@/components/phone-link';
 import { gasAppText } from '@/server/gasapp';
 import { canTroubleshoot } from '@/server/troubleshoot';
-import { canFaultFind, faultFindForEnquiry } from '@/server/fault-finder';
-import { jobNote } from '@/domain/kt';
-import { startFaultFindAction } from '../fault-finder/actions';
 import { OUTCOME_LABELS } from '@/domain/troubleshoot';
 import CallBackButton from './call-back-button';
 import { SendVia } from '@/components/inbox/send-via';
@@ -79,8 +76,6 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const site = worksOrder && savedCustomer ? await worksOrderSite(db, eng.id, savedCustomer.id, e) : null;
   const troubleshoot = canTroubleshoot(eng, e) && !closed;
   const tsOutcome = isFeatureOn(eng, 'remoteFix') ? e.troubleshoot?.outcome ?? null : null;
-  const faultFinderOn = canFaultFind(eng);
-  const ff = faultFinderOn ? await faultFindForEnquiry(db, eng, e.id) : null;
 
   const band = travelBand(e.travelMinutes, eng.settings);
   const away = travelText(band, e.travelMinutes);
@@ -149,19 +144,6 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
           <Link href={`/inbox/${e.id}/troubleshoot`} className="mt-3 flex min-h-[52px] items-center justify-center rounded-[14px] border-2 border-van bg-white text-[18px] font-bold text-van" data-testid="troubleshoot">
             {e.troubleshoot?.answers.length ? 'Carry on troubleshooting' : 'Troubleshoot'}
           </Link>
-        )}
-        {ff && ff.status !== 'open' && (
-          <Link href={`/inbox/fault-finder/${ff.id}`} className="mt-3 block rounded-[12px] border-l-4 border-van bg-white px-3.5 py-2.5" data-testid="ff-summary">
-            <span className="font-bold">{ff.status === 'unsafe' ? 'Fault finder: unsafe – made safe' : `Fault finder: ${ff.confirmedCause}`}</span>
-            <span className="block whitespace-pre-line text-[15px] text-van-2">{jobNote(ff.state, ff.makeModel)}</span>
-          </Link>
-        )}
-        {faultFinderOn && (!ff || ff.status === 'open') && (
-          <form action={startFaultFindAction.bind(null, e.id)}>
-            <button className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-[14px] border-2 border-van bg-white text-[18px] font-bold text-van" data-testid="fault-finder">
-              {ff ? 'Carry on fault finding' : 'Fault finder'}
-            </button>
-          </form>
         )}
         {conversion && <p className="mt-3 border-l-4 border-ochre py-1 pl-3 text-[15.5px] text-ochre-ink">{conversion}</p>}
 

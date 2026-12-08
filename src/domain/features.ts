@@ -177,12 +177,6 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
-  faultFinder: {
-    label: 'Fault finder',
-    description: 'A Fault finder button on each job and on the Paperwork page: gas, CO and spillage safety checks first (any yes → make safe and a warning notice), then short questions that narrow a stubborn fault down, likely causes with the quickest test first, and the fix written up as the job note, invoice lines, gas record defects and a “found it” text. Rules-based suggestions until an AI key is added; no customer names, numbers or addresses go to the AI.',
-    demo: false,
-    live: false,
-  },
   phoneApps: {
     label: 'Use my phone’s own apps',
     description: 'Next to the customer text and call buttons, Gary can choose to send from his own Messages, WhatsApp, email or phone with the words already written; plus Directions on jobs and customers and Save to contacts. Anything sent that way is noted on the enquiry as not tracked.',
