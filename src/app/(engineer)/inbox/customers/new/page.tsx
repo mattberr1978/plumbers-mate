@@ -55,7 +55,7 @@ export default async function NewCustomerPage({ searchParams }: { searchParams: 
           </form>
         )}
       </div>
-      <AppTabs eng={eng} active="paperwork" />
+      <AppTabs eng={eng} active="customers" />
     </main>
   );
 }

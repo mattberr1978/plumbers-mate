@@ -183,6 +183,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  appLayout: {
+    label: 'App laid out around the day',
+    description: 'Five tabs at the bottom (Inbox, Jobs, Customers, Paperwork, More). The Inbox is grouped by what to do first (Urgent, Big jobs, To call back, Waiting on them), and each job shows where it’s up to (Booked → On site → Paperwork → Paid) with one big button for the next step. A gas smell shows only Call now and Done until Gary taps “Made safe – carry on”.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

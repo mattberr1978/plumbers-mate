@@ -6,11 +6,14 @@ import { getBusinessDetails } from '@/server/business';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import StatusBar from '@/components/inbox/status-bar';
-import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { AppHeader, AppTabs, layoutOn } from '@/components/inbox/tabs';
 import { logoutAction } from '../../login/actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Settings' };
+export async function generateMetadata() {
+  const eng = await requireEngineer();
+  return { title: layoutOn(eng) ? 'More' : 'Settings' };
+}
 
 function Row({ href, title, sub, alert }: { href: string; title: string; sub: string; alert?: boolean }) {
   return (
@@ -35,10 +38,11 @@ export default async function SettingsHubPage() {
   const paperwork = isFeatureOn(eng, 'paperwork');
   const biz = paperwork ? await getBusinessDetails(db, eng.id) : null;
   const away = eng.settings.away?.until ?? null;
+  const five = layoutOn(eng);
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Settings" sub="Your calls, your business and your account" />
+      {five ? <AppHeader title="More" sub="Settings, help and log out" /> : <AppHeader title="Settings" sub="Your calls, your business and your account" />}
       <div className="space-y-5 px-[18px] pt-4">
         <section>
           <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Your calls</h2>
@@ -72,7 +76,7 @@ export default async function SettingsHubPage() {
 
         {isFeatureOn(eng, 'feedback') && (
           <section>
-            <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Help shape Plumbers Mate</h2>
+            <h2 className="mb-1.5 font-cond text-[22px] font-semibold">{five ? 'Help' : 'Help shape Plumbers Mate'}</h2>
             <div className="overflow-hidden rounded-[12px]">
               <Row href="/inbox/feedback" title="Ideas and questions" sub="Tell Matt what would save you time" />
             </div>
@@ -81,7 +85,7 @@ export default async function SettingsHubPage() {
 
         <form action={logoutAction}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel bg-white font-bold">Log out</button></form>
       </div>
-      <AppTabs eng={eng} active="settings" />
+      <AppTabs eng={eng} active="more" />
     </main>
   );
 }

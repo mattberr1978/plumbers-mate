@@ -30,7 +30,7 @@ export default async function ReferralsPage() {
           </ul>
         )}
       </div>
-      <AppTabs eng={eng} active="settings" />
+      <AppTabs eng={eng} active="more" />
     </main>
   );
 }

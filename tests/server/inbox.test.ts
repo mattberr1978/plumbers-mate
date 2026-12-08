@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestDb, withTenant, type Db } from '@/db/client';
-import { engineers, enquiries, simOutbox, type Engineer } from '@/db/schema';
+import { engineers, enquiries, messages, simOutbox, type Engineer } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { createFakeProviders, type Providers } from '@/providers';
 import { fixedClock } from '@/domain/time';
@@ -107,5 +107,29 @@ describe('inbox', () => {
     expect(await canAccessFile(db, eng.id, `${eng.id}/x/p1.jpg`)).toBe(true);
     expect(await canAccessFile(db, other.id, 'recordings/REa.txt')).toBe(false);
     expect(await canAccessFile(db, other.id, `${eng.id}/x/p1.jpg`)).toBe(false);
+  });
+});
+
+describe('N2 grouped inbox: waiting on them', () => {
+  const at = fixedClock('2026-12-02T16:00:00Z');
+  it('without withWaiting nothing changes: Later stays hidden and nothing is marked waiting', async () => {
+    await add({ status: 'snoozed', snoozedUntil: new Date('2026-12-03T15:00:00Z') });
+    const open = await add({});
+    const rows = await listInbox(db, eng.id, at);
+    expect(rows.map((r) => r.id)).toEqual([open.id]);
+    expect(rows[0].waiting).toBeUndefined();
+  });
+
+  it('withWaiting lists Later ones as waiting, and called-back ones still waiting for their photos', async () => {
+    const later = await add({ status: 'snoozed', snoozedUntil: new Date('2026-12-03T15:00:00Z') });
+    const photos = await add({ jobType: 'install', callbackAt: new Date('2026-12-02T15:00:00Z') });
+    const gotPhotos = await add({ jobType: 'install', callbackAt: new Date('2026-12-02T15:00:00Z'), photoKeys: ['p/1.jpg'] });
+    const notCalled = await add({ jobType: 'install' });
+    for (const e of [photos, gotPhotos, notCalled]) {
+      await withTenant(db, eng.id, (tx) => tx.insert(messages).values({ engineerId: eng.id, enquiryId: e.id, direction: 'out', kind: 'install_link', toNumber: e.customerPhone!, fromNumber: '+447700900000', body: 'photos please' }));
+    }
+    const rows = await listInbox(db, eng.id, at, { withWaiting: true });
+    const waiting = Object.fromEntries(rows.map((r) => [r.id, r.waiting]));
+    expect(waiting).toEqual({ [later.id]: true, [photos.id]: true, [gotPhotos.id]: false, [notCalled.id]: false });
   });
 });
