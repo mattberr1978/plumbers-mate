@@ -3,7 +3,7 @@
 module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox?all=1`);
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Jobs', exact: true }).click();
-  await g.getByText('Everything booked, soonest first').waitFor({ timeout: 10000 });
+  await g.getByText(/^(Everything booked, soonest first|Today first, then the week)$/).waitFor({ timeout: 10000 }); // N3: Today first
   const empty = await g.getByTestId('jobs-empty').count();
   check('JB1', 'Jobs tab: nothing booked yet shows the friendly empty message', empty === 1);
 

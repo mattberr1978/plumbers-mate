@@ -8,7 +8,9 @@ import { nextDueByProperty } from '@/server/certificates';
 import { billingAddress, getCustomer, listProperties, propertyAddress } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
-import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { AppHeader, AppTabs, layoutOn } from '@/components/inbox/tabs';
+import { customerHistory } from '@/server/layout-hubs';
+import { CustomerHub } from './hub';
 import { directionsLink } from '@/domain/phone-apps';
 import { PLACES } from '../../back';
 import { bigBtn } from '../fields';
@@ -26,6 +28,10 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const phoneAppsOn = isFeatureOn(eng, 'phoneApps');
   const certsOn = isFeatureOn(eng, 'certificates');
   const [props, due] = await Promise.all([listProperties(db, eng.id, c.id), certsOn ? nextDueByProperty(db, eng.id) : new Map<string, string>()]);
+  if (layoutOn(eng)) {
+    const history = await customerHistory(db, eng.id, c);
+    return <CustomerHub eng={eng} c={c} props={props} due={due} history={history} flags={{ phoneApps: phoneAppsOn, certs: certsOn, invoices: isFeatureOn(eng, 'invoices') }} />;
+  }
   const bill = billingAddress(c);
   const needsProperty = props.length === 0 && c.kind !== 'homeowner';
   return (

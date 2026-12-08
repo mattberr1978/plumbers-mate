@@ -15,10 +15,11 @@ module.exports = async ({ BASE, g, check }) => {
   await nav.getByRole('link', { name: 'Paperwork' }).click();
   await g.getByRole('heading', { name: 'Paperwork', exact: true }).waitFor({ timeout: 10000 });
   const starts = (await g.getByRole('link', { name: 'New gas safety record' }).count()) === 1 && (await g.getByRole('link', { name: 'New invoice' }).count()) === 1;
-  await g.getByRole('link', { name: /Customers and landlords/ }).click();
-  await g.getByRole('heading', { name: 'Customers and landlords', exact: true }).waitFor({ timeout: 10000 });
-  const back = await backLink('Paperwork').count();
-  check('NV2', 'Paperwork: new record / new invoice up top, customers one tap away, back goes to Paperwork', starts && back === 1);
+  // N3: customers have their own tab now (no back link – it's a tab), instead of a row on Paperwork.
+  await nav.getByRole('link', { name: 'Customers' }).click();
+  const customersTab = await g.getByRole('heading', { name: 'Customers', exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+  const noPaperworkRow = await g.goto(`${BASE}/inbox/paperwork`).then(() => g.getByRole('main').getByRole('link', { name: /Customers and landlords/ }).count()) === 0;
+  check('NV2', 'Paperwork: new record / new invoice up top; customers one tap away on their own tab', starts && customersTab && noPaperworkRow);
 
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'More' }).click();
   await g.getByRole('heading', { name: 'More', exact: true }).waitFor({ timeout: 10000 });
@@ -70,7 +71,6 @@ module.exports = async ({ BASE, g, check }) => {
     { tap: 'Gas safety records' },
     { tap: 'Invoices and money', title: 'Invoices' },
     ...(dueSoon ? [{ tap: 'Due soon', title: 'Jobs', section: 'Due soon', tab: 'Jobs', noBack: true }] : []),
-    { tap: 'Customers and landlords', tab: 'Customers' },
     { tap: 'Everything you’ve sent' },
   ]);
   const noCopy = (await g.goto(`${BASE}/inbox/paperwork`).then(() => g.getByRole('link', { name: 'Invoice numbers and prices' }).count())) === 0;

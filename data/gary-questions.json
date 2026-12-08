@@ -572,5 +572,47 @@
     "why": "We guessed what counts as waiting – e.g. it could also be someone who said they'd ring back.",
     "type": "text",
     "hint": "e.g. waiting for a landlord to confirm…"
+  },
+  {
+    "id": "customers-gas-check-due",
+    "relatesTo": [
+      "N3",
+      "appLayout"
+    ],
+    "question": "On the Customers tab a landlord gets a \"Gas check due\" badge from 2 months before the date. Is 2 months the right warning for you?",
+    "why": "We matched the Due soon list. Some engineers like 1 month, some 3 – one number to change.",
+    "type": "choice",
+    "options": [
+      "2 months is right",
+      "1 month",
+      "3 months",
+      "Not sure yet"
+    ]
+  },
+  {
+    "id": "customers-groups",
+    "relatesTo": [
+      "N3",
+      "appLayout"
+    ],
+    "question": "Customers are split into \"Landlords and agents\" (letting agents and builders you work for go here too) and \"Homeowners\". Does that split work for you?",
+    "why": "We guessed the people who send you repeat work belong together. You might want builders on their own.",
+    "type": "text",
+    "hint": "e.g. put builders in their own group…"
+  },
+  {
+    "id": "jobs-opens-on-today",
+    "relatesTo": [
+      "N3",
+      "appLayout"
+    ],
+    "question": "Jobs now always opens on Today (with your best order and On my way), and the date chips sit behind \"Find a date\". Before, it remembered the last dates you picked. Is opening on Today right?",
+    "why": "Most days you want today's jobs; looking up an old date is rarer. Easy to change back.",
+    "type": "choice",
+    "options": [
+      "Yes – open on Today",
+      "No – remember my last dates",
+      "Not sure yet"
+    ]
   }
 ]

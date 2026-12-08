@@ -76,7 +76,11 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await g.getByTestId('customers-list').getByText('Tara Trade').click();
   const tel = await g.getByTestId('customer-details').locator('a[href="tel:+447700900341"]').innerText().catch(() => '');
   const due = await g.getByTestId('next-due').first().innerText().catch(() => '');
-  const buttons = await wait(g.getByRole('link', { name: 'New gas safety record' })) && await wait(g.getByRole('link', { name: 'New invoice' }));
+  // N3: with the new layout the record starts from the property (Start gas record) and New invoice sits under Paperwork.
+  const hub = (await g.getByTestId('start-gas-record').count()) > 0;
+  const buttons = hub
+    ? await wait(g.getByTestId('start-gas-record').first()) && await wait(g.getByRole('link', { name: '+ New invoice' }))
+    : await wait(g.getByRole('link', { name: 'New gas safety record' })) && await wait(g.getByRole('link', { name: 'New invoice' }));
   check('CF5', 'Customer page: phone 07700 900341 tap-to-call, New record / New invoice buttons, tenant and next record due', tel === '07700 900341' && /Next record due/.test(due) && buttons, `${tel} | ${due}`);
 
   await g.getByRole('link', { name: 'Edit details' }).first().click();
