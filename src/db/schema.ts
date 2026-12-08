@@ -70,7 +70,7 @@ export const enquiries = pgTable('enquiries', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report' | 'troubleshoot' | 'guest_invite' | 'viewer_invite' | 'fault_found';
+export type MessageKind = 'ack' | 'missed_call' | 'postcode_request' | 'install_link' | 'decline' | 'digest' | 'urgent_alert' | 'login_code' | 'customer_reply' | 'gas_alert' | 'big_job_alert' | 'review_request' | 'booking_confirm' | 'booking_cancel' | 'document' | 'invoice_reminder' | 'cert_reminder' | 'booking_reminder' | 'on_my_way' | 'weekly_report' | 'troubleshoot' | 'guest_invite' | 'viewer_invite' | 'fault_found' | 'sent_via_phone';
 
 export const messages = pgTable('messages', {
   id: uuid('id').primaryKey().defaultRandom(),

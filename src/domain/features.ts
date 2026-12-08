@@ -183,6 +183,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  phoneApps: {
+    label: 'Use my phone’s own apps',
+    description: 'Next to the customer text and call buttons, Gary can choose to send from his own Messages, WhatsApp, email or phone with the words already written; plus Directions on jobs and customers and Save to contacts. Anything sent that way is noted on the enquiry as not tracked.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

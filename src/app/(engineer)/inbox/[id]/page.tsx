@@ -29,6 +29,9 @@ import { jobNote } from '@/domain/kt';
 import { startFaultFindAction } from '../fault-finder/actions';
 import { OUTCOME_LABELS } from '@/domain/troubleshoot';
 import CallBackButton from './call-back-button';
+import { SendVia } from '@/components/inbox/send-via';
+import { isOptedOut } from '@/server/enquiries';
+import { listSentViaPhone } from '@/server/sent-via';
 import CopyToGasApp from './copy-to-gasapp';
 import TradesCard from './trades-card';
 import HubCard, { type HubSearch } from './hub-card';
@@ -58,6 +61,9 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   }
   const answers = (e.installAnswers ?? null) as Record<string, string | number> | null;
   const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
+  const phoneAppsOn = isFeatureOn(eng, 'phoneApps');
+  const optedOut = phoneAppsOn && e.customerPhone ? await isOptedOut(db, eng.id, e.customerPhone) : false;
+  const sentViaPhone = phoneAppsOn ? await listSentViaPhone(db, eng.id, e.id) : [];
   const flags = bigJobsOn ? e.flags : e.flags.filter((f) => f !== 'big_job');
   const conversion = bigJobsOn ? (e.transcript ? conversionNote(e.transcript) : null) ?? (answers ? installCylinderNote(answers as unknown as InstallAnswersLike) : null) : null;
   const heardAboutLabel = isFeatureOn(eng, 'heardAbout') && e.heardAbout ? HEARD_ABOUT_LABELS[e.heardAbout] : null;
@@ -165,6 +171,19 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
           {heardAboutLabel && <><dt className="text-dim">Heard about us</dt><dd>{heardAboutLabel}</dd></>}
           {e.boilerMake && <><dt className="text-dim">Boiler</dt><dd>{e.boilerMake}</dd></>}
         </dl>
+        {phoneAppsOn && (
+          <section className="mt-4 rounded-[12px] bg-white p-3.5" data-testid="phone-apps">
+            <h2 className="mb-2 text-sm font-bold text-dim">Contact from my phone</h2>
+            <SendVia kind="reply" phone={e.customerPhone} phoneKind={e.phoneKind} email={null} subject={`${eng.businessName}`}
+              body={`Hi${e.customerName ? ` ${e.customerName.split(' ')[0]}` : ''}, it’s ${eng.businessName} – thanks for getting in touch. `}
+              optedOut={optedOut} enquiryId={e.id} />
+            {sentViaPhone.length > 0 && (
+              <ul className="mt-3 space-y-1 text-[15px]" data-testid="sent-via-list">
+                {sentViaPhone.map((m) => <li key={m.id}>{m.body} <span className="text-dim">– not tracked</span></li>)}
+              </ul>
+            )}
+          </section>
+        )}
         {paperworkOn && (savedCustomer ? (
           <Link href={`/inbox/customers/${savedCustomer.id}`} className="mt-4 flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel font-bold" data-testid="saved-customer">Customer: {savedCustomer.name} ›</Link>
         ) : (

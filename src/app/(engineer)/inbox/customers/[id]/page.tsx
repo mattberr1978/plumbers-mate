@@ -9,6 +9,7 @@ import { billingAddress, getCustomer, listProperties, propertyAddress } from '@/
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { directionsLink } from '@/domain/phone-apps';
 import { PLACES } from '../../back';
 import { bigBtn } from '../fields';
 
@@ -22,6 +23,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const db = await getDb();
   const c = await getCustomer(db, eng.id, id);
   if (!c) notFound();
+  const phoneAppsOn = isFeatureOn(eng, 'phoneApps');
   const certsOn = isFeatureOn(eng, 'certificates');
   const [props, due] = await Promise.all([listProperties(db, eng.id, c.id), certsOn ? nextDueByProperty(db, eng.id) : new Map<string, string>()]);
   const bill = billingAddress(c);
@@ -35,6 +37,12 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           {c.email && <p className="mt-2"><span className="block text-sm text-dim">Email</span><a href={`mailto:${c.email}`} className="underline">{c.email}</a></p>}
           {c.kind === 'agent' && c.landlordName && <p className="mt-2"><span className="block text-sm text-dim">Acting for landlord</span>{c.landlordName}</p>}
           {bill && <p className="mt-2"><span className="block text-sm text-dim">{c.kind === 'homeowner' ? 'Address' : 'Address for the bill'}</span>{bill}</p>}
+          {phoneAppsOn && (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {bill && <a href={directionsLink(bill)} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-[12px] border-2 border-van font-bold text-van" data-testid="customer-directions">Directions</a>}
+              <a href={`/inbox/customers/${c.id}/vcard`} className="flex min-h-12 items-center justify-center rounded-[12px] border-2 border-van font-bold text-van" data-testid="customer-vcard">Save to contacts</a>
+            </div>
+          )}
           <Link href={`/inbox/customers/${c.id}/edit`} className="mt-3 flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel font-bold">Edit details</Link>
         </div>
         {certsOn && <Link href={`/inbox/certificates/new?customer=${c.id}`} className={`${bigBtn} bg-van text-white`}>New gas safety record</Link>}
