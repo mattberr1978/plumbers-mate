@@ -4,7 +4,7 @@ module.exports = async ({ BASE, b, check }) => {
   await g.goto(`${BASE}/login`);
   await g.getByRole('button', { name: 'Open Gary Gas’s inbox' }).click();
   await g.getByTestId('inbox-list').waitFor({ timeout: 10000 }).catch(() => {});
-  await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
+  await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'More' }).click();
   await g.getByRole('link', { name: /Ideas and questions/ }).click();
   await g.getByRole('heading', { name: 'Ideas and questions' }).waitFor({ timeout: 10000 });
   await g.locator('#q-payment').getByRole('button', { name: 'A mix' }).click();

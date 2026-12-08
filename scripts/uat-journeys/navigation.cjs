@@ -1,4 +1,4 @@
-// Bottom bar: Inbox · Jobs · Paperwork · Settings. Paperwork gathers records, invoices and customers; Settings has hours, business details, ideas.
+// Bottom bar (N2): Inbox · Jobs · Customers · Paperwork · More. Paperwork gathers records and invoices; More has hours, business details, ideas.
 // N1: the words you tap are the title you land on, back goes where you came from, and the bottom bar lights the right section.
 module.exports = async ({ BASE, g, check }) => {
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -7,10 +7,10 @@ module.exports = async ({ BASE, g, check }) => {
   const backLink = (label) => g.getByRole('link', { name: `Back to ${label}`, exact: true });
   const waitH1 = (name) => g.getByRole('heading', { level: 1, name, exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
 
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   const nav = g.getByRole('navigation', { name: 'Main' });
   const tabs = (await nav.getByRole('link').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim());
-  check('NV1', 'Bottom bar: Inbox, Jobs, Paperwork, Settings', ['Inbox', 'Jobs', 'Paperwork', 'Settings'].every((t) => tabs.includes(t)), tabs.join(','));
+  check('NV1', 'Bottom bar: Inbox, Jobs, Customers, Paperwork, More', ['Inbox', 'Jobs', 'Customers', 'Paperwork', 'More'].every((t) => tabs.includes(t)), tabs.join(','));
 
   await nav.getByRole('link', { name: 'Paperwork' }).click();
   await g.getByRole('heading', { name: 'Paperwork', exact: true }).waitFor({ timeout: 10000 });
@@ -20,20 +20,22 @@ module.exports = async ({ BASE, g, check }) => {
   const back = await backLink('Paperwork').count();
   check('NV2', 'Paperwork: new record / new invoice up top, customers one tap away, back goes to Paperwork', starts && back === 1);
 
-  await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
-  await g.getByRole('heading', { name: 'Settings', exact: true }).waitFor({ timeout: 10000 });
+  await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'More' }).click();
+  await g.getByRole('heading', { name: 'More', exact: true }).waitFor({ timeout: 10000 });
   const sw = await g.getByRole('switch', { name: 'Answerphone' }).count();
   await g.getByRole('link', { name: /Working hours/ }).click();
   await g.getByRole('heading', { name: 'Working hours', exact: true }).waitFor({ timeout: 10000 });
-  const backS = await backLink('Settings').count();
-  const adminOnHours = await g.getByRole('link', { name: /Gas safety records|Business details|Customers|Invoices|Money/ }).count();
+  const backS = await backLink('More').count();
+  const adminRe = /Gas safety records|Business details|Customers|Invoices|Money/;
+  // N2: the bottom bar has a Customers tab; only links on the page itself count.
+  const adminOnHours = (await g.getByRole('link', { name: adminRe }).count()) - (await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: adminRe }).count());
   const awayFirst = await g.locator('summary', { hasText: 'Going away?' }).count();
-  check('NV3', 'Working hours page: just the switch, Going away and the hours – no paperwork or business links – and back goes to Settings', sw === 1 && backS === 1 && adminOnHours === 0 && awayFirst === 1, `admin links: ${adminOnHours}`);
+  check('NV3', 'Working hours page: just the switch, Going away and the hours – no paperwork or business links – and back goes to More', sw === 1 && backS === 1 && adminOnHours === 0 && awayFirst === 1, `admin links: ${adminOnHours}`);
 
-  await backLink('Settings').click();
+  await backLink('More').click();
   await g.getByRole('link', { name: /Alerts and texts/ }).click();
   const alerts = await g.getByRole('heading', { name: 'Alerts and texts', exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
-  check('NV4', 'Settings → Alerts and texts: ring time, summary text and alerts live on their own page', alerts && (await g.getByText('Send me a summary text at').count()) === 1);
+  check('NV4', 'More → Alerts and texts: ring time, summary text and alerts live on their own page', alerts && (await g.getByText('Send me a summary text at').count()) === 1);
 
   // Tap every row on a hub page: the title must match the words tapped, the bottom bar must light the right tab,
   // and back must return to the hub. `title` is only set where the row opens a section of another page.
@@ -68,13 +70,13 @@ module.exports = async ({ BASE, g, check }) => {
     { tap: 'Gas safety records' },
     { tap: 'Invoices and money', title: 'Invoices' },
     ...(dueSoon ? [{ tap: 'Due soon', title: 'Jobs', section: 'Due soon', tab: 'Jobs', noBack: true }] : []),
-    { tap: 'Customers and landlords' },
+    { tap: 'Customers and landlords', tab: 'Customers' },
     { tap: 'Everything you’ve sent' },
   ]);
   const noCopy = (await g.goto(`${BASE}/inbox/paperwork`).then(() => g.getByRole('link', { name: 'Invoice numbers and prices' }).count())) === 0;
-  check('NV5', 'Paperwork: every row lands on the page it names, Paperwork stays lit, back returns to Paperwork; Invoice numbers and prices only in Settings', pBad.length === 0 && noCopy, pBad.join('; ') || 'copy of Invoice numbers and prices still on Paperwork');
+  check('NV5', 'Paperwork: every row lands on the page it names, Paperwork stays lit, back returns to Paperwork; Invoice numbers and prices only in More', pBad.length === 0 && noCopy, pBad.join('; ') || 'copy of Invoice numbers and prices still on Paperwork');
 
-  const sBad = await tapEvery('Settings', '/inbox/more', 'Settings', [
+  const sBad = await tapEvery('More', '/inbox/more', 'More', [
     { tap: 'Working hours' },
     { tap: 'Going away', title: 'Working hours', section: 'Going away?' },
     { tap: 'Alerts and texts' },
@@ -82,7 +84,7 @@ module.exports = async ({ BASE, g, check }) => {
     { tap: 'Invoice numbers and prices' },
     { tap: 'Ideas and questions' },
   ]);
-  check('NV6', 'Settings: every row lands on the page it names, Settings stays lit, back returns to Settings', sBad.length === 0, sBad.join('; '));
+  check('NV6', 'More: every row lands on the page it names, More stays lit, back returns to More', sBad.length === 0, sBad.join('; '));
 
   // Starting something from a list goes back to that list, not to Paperwork.
   await g.goto(`${BASE}/inbox/invoices`);

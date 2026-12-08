@@ -1,13 +1,13 @@
 // Jobs tab: lists every booked job by day (this week, then "After this week"), cancelled jobs vanish, empty state is friendly, and jobs can be booked weeks ahead.
 // Uses Dave Hart (07700 900813), the big-job enquiry from the reader journey; book-it.cjs leaves him unbooked.
 module.exports = async ({ BASE, g, check }) => {
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Jobs', exact: true }).click();
   await g.getByText('Everything booked, soonest first').waitFor({ timeout: 10000 });
   const empty = await g.getByTestId('jobs-empty').count();
   check('JB1', 'Jobs tab: nothing booked yet shows the friendly empty message', empty === 1);
 
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Hart' }).first().locator('a').first().click();
   await g.getByRole('link', { name: 'Book it' }).click();
   // Tomorrow, so the test doesn't fail after 8pm when today's evening slot has gone.

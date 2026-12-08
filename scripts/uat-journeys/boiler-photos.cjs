@@ -24,7 +24,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
     await page.getByText(/has your details/).waitFor({ timeout: 15000 });
   }
   await page.close();
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Pia' }).first().locator('a').first().click();
   await g.getByText('Data badge').first().waitFor({ timeout: 10000 }).catch(() => {});
   const body = await g.locator('main').innerText();

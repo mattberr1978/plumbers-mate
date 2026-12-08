@@ -546,5 +546,31 @@
     "why": "We've assumed: progress and certificates for all; tenant contact and photos for landlords, agents and councils; prices only for whoever's paying.",
     "type": "text",
     "hint": "anything they shouldn't see, or should see that we've missed…"
+  },
+  {
+    "id": "inbox-urgent-before-big",
+    "relatesTo": [
+      "N2",
+      "appLayout"
+    ],
+    "question": "In the new Inbox, gas smells, vulnerable people and no-heat calls sit together under \"Urgent – call first\", above new boilers. Is that the right order for you?",
+    "why": "You told us earlier you'd put big jobs above no-heat. The new layout puts the urgent ones first (Matt's call) – one line to change back if you'd rather.",
+    "type": "choice",
+    "options": [
+      "Yes – urgent first",
+      "No – big jobs above no-heat, like before",
+      "Not sure yet"
+    ]
+  },
+  {
+    "id": "inbox-waiting-on-them",
+    "relatesTo": [
+      "N2",
+      "appLayout"
+    ],
+    "question": "\"Waiting on them\" holds the ones you put off with Later, and the ones you've called back where you're still waiting for their boiler photos. Anything else you'd park there?",
+    "why": "We guessed what counts as waiting – e.g. it could also be someone who said they'd ring back.",
+    "type": "text",
+    "hint": "e.g. waiting for a landlord to confirm…"
   }
 ]

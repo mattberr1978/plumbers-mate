@@ -11,13 +11,13 @@ module.exports = async ({ BASE, g, check }) => {
     await g.getByTestId('booking-box').waitFor({ timeout: 10000 });
     return g.url();
   };
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   const rows = g.getByTestId('inbox-list').locator('li');
   const urls = [];
   try {
     urls.push(await bookToday(rows.filter({ hasText: 'Hart' }).first().locator('a').first()));
-    await g.goto(`${BASE}/inbox`);
-    urls.push(await bookToday(rows.filter({ hasNotText: 'Hart' }).first().locator('a').first()));
+    await g.goto(`${BASE}/inbox?all=1`);
+    urls.push(await bookToday(rows.filter({ hasNotText: 'Hart' }).filter({ hasNotText: 'Gas smell' }).first().locator('a').first()));
   } catch (e) {
     // After 8pm today's evening slot has gone; nothing to plan.
     check('DP0', 'Day plan: today\'s evening slot has gone, so the journey is skipped', new Date().getHours() >= 20, String(e).slice(0, 80));

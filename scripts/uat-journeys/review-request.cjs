@@ -14,7 +14,7 @@ module.exports = async ({ BASE, g, check, setCaller, setTime, text, textsTo, sim
   await setTime('2026-12-02T10:00');
   await setCaller('07700 900921');
   await text('Hi, can Gary service my boiler? Review-journey customer, SE6 1AA');
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('a', { hasText: 'Review-journey customer' }).first().click();
   await g.getByRole('button', { name: 'Done', exact: true }).click();
   await g.getByText('Done').first().waitFor({ timeout: 10000 });

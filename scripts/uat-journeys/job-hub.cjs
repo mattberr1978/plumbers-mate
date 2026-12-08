@@ -16,8 +16,10 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await site.close();
 
   const openJob = async () => {
-    await g.goto(`${BASE}/inbox`);
+    await g.goto(`${BASE}/inbox?all=1`);
     await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Hubjob' }).first().locator('a').first().click();
+    await g.getByTestId('action-dock').waitFor({ timeout: 10000 });
+    if (await g.getByTestId('people-row').count()) await g.getByTestId('people-row').click(); // N2: trades, tasks and viewers are on People on this job
     await g.getByTestId('hub-card').waitFor({ timeout: 10000 });
   };
   await openJob();
@@ -77,6 +79,9 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await g.getByRole('button', { name: 'Save my details' }).click();
   await wait(g.getByText('Saved ✓'));
   await openJob();
+  await g.goto(jobUrl.replace(/\/people$/, ''));
+  await g.getByTestId('action-dock').waitFor({ timeout: 10000 });
+  if (await g.getByTestId('more-options').count()) await g.getByTestId('more-options').locator('summary').click(); // N2: in More options
   await g.getByRole('link', { name: 'Save as customer' }).click();
   await g.getByRole('link', { name: /^Landlord/ }).click();
   await g.getByRole('button', { name: 'Save customer' }).click();
