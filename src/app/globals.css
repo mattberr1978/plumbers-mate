@@ -104,3 +104,5 @@ body {
 @media (prefers-reduced-motion: reduce) { .nb-dot { animation: none; } }
 /* Area route: stops joined by short lengths of pipe. */
 .nb-route > li:not(:last-child)::after { content: ""; display: inline-block; width: 24px; height: 6px; margin: 0 6px; background: var(--color-pipe); vertical-align: middle; }
+/* N2: a job that moves on (e.g. just booked) slides in with its tick; never for people who ask for less motion. */
+@keyframes slidein { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
