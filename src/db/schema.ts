@@ -8,7 +8,6 @@ import type { CustomerKind } from '@/domain/customer';
 import type { JobMaterial, ReadSurvey, SurveyPriority } from '@/domain/survey';
 import type { DocumentStatus } from '@/domain/documents';
 import type { TroubleshootLog } from '@/domain/troubleshoot';
-import type { FaultFindState } from '@/domain/kt';
 import type { Branding, EngineerSettings, BookingStatus, EnquirySource, EnquiryStatus, JobType, Outcome, PhoneKind } from '@/domain/types';
 
 export const engineers = pgTable('engineers', {
@@ -84,23 +83,6 @@ export const messages = pgTable('messages', {
   providerSid: text('provider_sid').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
-
-/** Z2: a fault find Gary runs on site (KT steps, tests and the fix). */
-export const faultFinds = pgTable('fault_finds', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
-  enquiryId: uuid('enquiry_id').references(() => enquiries.id),
-  makeModel: text('make_model'),
-  makeModelKey: text('make_model_key'),
-  faultCode: text('fault_code'),
-  state: jsonb('state').$type<FaultFindState>().notNull(),
-  status: text('status').$type<'open' | 'done' | 'unsafe'>().notNull().default('open'),
-  confirmedCauseId: text('confirmed_cause_id'),
-  confirmedCause: text('confirmed_cause'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
-export type FaultFind = typeof faultFinds.$inferSelect;
 
 export const bookings = pgTable('bookings', {
   id: uuid('id').primaryKey().defaultRandom(),

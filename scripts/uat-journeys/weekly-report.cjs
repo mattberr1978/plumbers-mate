@@ -1,6 +1,6 @@
 // T3: the inbox shows a "This week" card (real missed calls only; simulator calls don't count) and /admin/metrics shows the same numbers.
 module.exports = async ({ BASE, g, check }) => {
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   const card = g.getByTestId('week-card');
   await card.waitFor({ timeout: 10000 });
   const txt = await card.innerText();

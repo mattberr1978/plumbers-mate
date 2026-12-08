@@ -6,7 +6,7 @@ module.exports = async ({ BASE, g, check, setCaller, text, textsTo, setTime }) =
   await setTime('2026-12-02T10:00');
   await setCaller('07700 900931');
   await text('Hi, I need my boiler serviced please. Pat Quick, SE13 5AA');
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Quick' }).first().locator('a').first().click();
   await g.getByRole('link', { name: 'Book it' }).click();
   await g.getByText('Which day?').waitFor({ timeout: 10000 });

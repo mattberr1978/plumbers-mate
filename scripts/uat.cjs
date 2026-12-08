@@ -153,6 +153,8 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const g = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await g.goto(`${BASE}/login`);
   await g.getByRole('button', { name: 'Open Gary Gas’s inbox' }).click();
+  await g.waitForURL(/\/inbox/).catch(() => {});
+  await g.goto(`${BASE}/inbox?all=1`); // N2: To call back shows 5 until Show all
   const listed = await g.getByTestId('inbox-list').waitFor({ timeout: 10000 }).then(() => true, () => false);
   const listText = listed ? await g.getByTestId('inbox-list').innerText() : '';
   check('I1', 'Demo login → inbox lists enquiries', listed && listText.includes('SE3 Blackheath'), '');
@@ -163,7 +165,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
     await toms.nth(i).click();
     await g.getByText('Boiler details').waitFor({ timeout: 5000 }).catch(() => {});
     if ((await g.locator('img[alt="Customer photo"]').count()) > 0) break;
-    await g.goto(`${BASE}/inbox`);
+    await g.goto(`${BASE}/inbox?all=1`);
     await g.getByTestId('inbox-list').waitFor({ timeout: 10000 });
   }
   check('I3', 'Boiler enquiry shows boiler details + photo', (await g.getByText('combi', { exact: true }).count()) > 0 && (await g.locator('img[alt="Customer photo"]').count()) === 1);
@@ -179,12 +181,13 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   check('I6', 'Done is one tap; "got the job?" is optional', (await g.getByText('Done – got the job').count()) === 1);
   await g.getByTestId('inbox-list').locator('a', { hasText: 'SE9' }).filter({ hasText: 'Boiler service' }).first().click().catch(() => {});
   // decline the STOP'd customer: must not text them
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   const stopRow = g.getByTestId('inbox-list').locator('a', { hasText: 'SE9' }).filter({ hasText: /boiler/i }).filter({ hasNotText: 'Patel' });
-  if (await stopRow.count()) { await stopRow.first().click(); await g.getByRole('button', { name: 'Not for me' }).click(); await g.waitForURL(/\/inbox$/); }
+  if (await stopRow.count()) { await stopRow.first().click(); await g.getByRole('button', { name: 'Done', exact: true }).waitFor({ timeout: 10000 }); if (await g.getByTestId('more-options').count()) await g.getByTestId('more-options').locator('summary').click();; await g.getByRole('button', { name: 'Not for me' }).click(); await g.waitForURL(/\/inbox$/); }
   t = await textsTo('+447700900703');
   check('T3', 'Customer texted STOP → declining sends them nothing', t.length === afterStop, `${t.length} vs ${afterStop}`);
-  await g.getByTestId('inbox-list').locator('a').first().click();
+  // N2: a gas smell only offers Call now and Done, so put off the first one that isn't.
+  await g.getByTestId('inbox-list').locator('li').filter({ hasNotText: 'Gas smell' }).first().locator('a').click();
   await g.getByRole('button', { name: 'Later' }).click();
   check('I7', 'Later hides it from the inbox', await g.waitForURL(/\/inbox$/, { timeout: 8000 }).then(() => true, () => false));
 
@@ -197,7 +200,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   // ---------- WORKING HOURS (real time, because overrides last until tonight) ----------
   await sim.getByLabel('Pretend time (London)').first().selectOption('');
   const realCall = async (n) => { await setCaller(n); await call(); const log = await callLog(); await hang(); return log; };
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   const sw = g.getByRole('switch', { name: 'Answerphone' });
   const ringsNow = async (n) => (await realCall(n)).includes('Ringing Gary');
   const ringBefore = await ringsNow('07700 900801');
@@ -215,7 +218,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   await setCaller('07700 900803'); await call(); await press('2'); await say('Service please SE13 5AB');
   t = await textsTo('+447700900803');
   check('H3', 'Away → menu says away, text says "(away until then)"', (await callLog()).includes('is away until') && t.some(x => x.includes('(away until then)')), t.join(' | ').slice(0, 120));
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByRole('button', { name: /I’m back/ }).click(); await g.waitForTimeout(800);
   check('H4', 'Simulator shows Gary’s call status', (await sim.getByTestId('sim-call-status').count()) === 1);
 
@@ -225,7 +228,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   await say("Hi it's Mrs Okoro, 22 Park Road SE13 5AB, my Vaillant boiler has stopped, no heating, my dad is elderly");
   await setCaller('07700 900812'); await call(); await press('3'); await say('I can smell gas near the meter, SE6 2AA');
   const garyTexts = await textsTo('+447700900200');
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   const inboxText = await g.getByTestId('inbox-list').innerText();
   check('R1', 'Reader: name, summary and flags show in the inbox', inboxText.includes('Mrs Okoro') && /Vaillant boiler has stopped/i.test(inboxText) && inboxText.includes('Vulnerable'));
   check('R3', 'Inbox rows hide unknowns (no "Postcode ?" / "Not sure yet")', !inboxText.includes('Postcode ?') && !inboxText.includes('Not sure yet'));
@@ -233,13 +236,14 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   // ---------- BIG JOB ALERT ----------
   await setCaller('07700 900813'); await call(); await press('3'); await say("Hi it's Dave Hart, I'd like a quote for a new combi boiler, 5 Hill Road SE3 7AA, the old one is a back boiler");
   const bigTexts = await textsTo('+447700900200');
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   const rowsText = await g.getByTestId('inbox-list').locator('li').allInnerTexts();
-  const rank = (t) => (/Gas smell/.test(t) ? 0 : /Big job/.test(t) ? 1 : 2); // 2 = everything else; big jobs sit above vulnerable/no-heat (Gary's order)
-  const firstVuln = rowsText.findIndex((t) => /Vulnerable/.test(t));
-  const lastBig = rowsText.map((t) => /Big job/.test(t)).lastIndexOf(true);
-  const ranks = rowsText.map(rank);
-  check('R2', 'Reader: gas smell → GAS SMELL text + badge; big job → BIG JOB text, badge, listed below gas smell and above vulnerable/no-heat', garyTexts.some((x) => x.includes('GAS SMELL')) && inboxText.includes('Gas smell') && bigTexts.some((x) => /BIG JOB: new combi quote, SE3 Blackheath/.test(x)) && rowsText.some((t) => /Hart/.test(t) && /Big job/.test(t)) && firstVuln >= 0 && lastBig >= 0 && lastBig < firstVuln && rowsText.slice(0, ranks.lastIndexOf(0) + 1).every((t) => /Gas smell/.test(t)), JSON.stringify({ ranks, texts: bigTexts.length }));
+  // N2 (Matt, 7 Dec): grouped by what to do first – Urgent (gas smell, then vulnerable, then no heat) above Big jobs.
+  const urgentText = await g.getByTestId('group-urgent').locator('li').allInnerTexts().catch(() => []);
+  const bigText = await g.getByTestId('group-big').locator('li').allInnerTexts().catch(() => []);
+  const gasLast = urgentText.map((t) => /Gas smell/.test(t)).lastIndexOf(true);
+  const gasOnTop = gasLast >= 0 && urgentText.slice(0, gasLast + 1).every((t) => /Gas smell/.test(t)) && rowsText.slice(0, gasLast + 1).every((t) => /Gas smell/.test(t));
+  check('R2', 'Reader: gas smell → GAS SMELL text + badge, top of Urgent; vulnerable under Urgent; big job → BIG JOB text, badge, under Big jobs', garyTexts.some((x) => x.includes('GAS SMELL')) && inboxText.includes('Gas smell') && bigTexts.some((x) => /BIG JOB: new combi quote, SE3 Blackheath/.test(x)) && bigText.some((t) => /Hart/.test(t) && /Big job/.test(t)) && urgentText.some((t) => /Vulnerable/.test(t)) && gasOnTop, JSON.stringify({ urgent: urgentText.length, big: bigText.length, texts: bigTexts.length }));
 
   // ---------- EXTRA JOURNEYS (one file per feature in scripts/uat-journeys/, so parallel builders don't clash) ----------
   const extraDir = require('node:path').join(__dirname, 'uat-journeys');

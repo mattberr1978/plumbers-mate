@@ -4,7 +4,7 @@ import { config } from '@/config';
 import { ensureCalendarSecret } from '@/server/calendar';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
-import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { AppHeader, AppTabs, moreHub } from '@/components/inbox/tabs';
 import { resetCalendarAction } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ export default async function CalendarPage() {
   const webcal = https.replace(/^https?:/, 'webcal:');
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Phone calendar" sub="Your booked jobs, in your phone’s calendar" back={{ href: '/inbox/more', label: 'Settings' }} />
+      <AppHeader title="Phone calendar" sub="Your booked jobs, in your phone’s calendar" back={moreHub(eng)} />
       <div className="space-y-4 px-[18px] pt-4">
         <a href={webcal} data-testid="calendar-add" className="flex min-h-[60px] items-center justify-center rounded-[14px] bg-van px-4 text-[18px] font-bold text-white">Add to my phone calendar</a>
         <p className="text-[16px] text-dim">Tap the button on your phone. New bookings appear on their own. The calendar shows the job, the area and the postcode, never a customer’s phone number.</p>
@@ -31,7 +31,7 @@ export default async function CalendarPage() {
           <button className="min-h-[56px] w-full rounded-[14px] border-2 border-steel bg-white px-4 text-[17px] font-bold">Make a new link</button>
         </form>
       </div>
-      <AppTabs eng={eng} active="settings" />
+      <AppTabs eng={eng} active="more" />
     </main>
   );
 }

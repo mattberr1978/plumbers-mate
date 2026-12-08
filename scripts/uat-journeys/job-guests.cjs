@@ -14,8 +14,10 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await site.close();
 
   // JG1: Gary adds Bob the builder.
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Guestjob' }).first().locator('a').first().click();
+  await g.getByTestId('action-dock').waitFor({ timeout: 10000 });
+  if (await g.getByTestId('people-row').count()) await g.getByTestId('people-row').click(); // N2: trades are on People on this job
   const card = g.getByTestId('trades-card');
   await card.waitFor({ timeout: 10000 });
   await card.getByText('Add a trade').click();

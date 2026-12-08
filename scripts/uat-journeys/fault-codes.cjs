@@ -14,7 +14,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   const t = JSON.stringify(await textsTo('+447700900961'));
   check('FT1', 'Fault codes: first text to a breakdown asks for the code and the make', t.includes('showing a code') && t.includes('the make'), t.slice(0, 300));
 
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   const row = g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Faye Code' }).first();
   const card = (await row.innerText().catch(() => '')) || '';
   check('FT2', 'Fault codes: inbox card shows "Vaillant · F28 – … Likely: …"', /Vaillant · F28 – .*Likely:/.test(card), card.slice(0, 200));

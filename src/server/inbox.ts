@@ -1,7 +1,7 @@
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
-import { engineers, enquiries, jobUpdates, surveys, type Engineer, type Enquiry } from '@/db/schema';
+import { engineers, enquiries, jobUpdates, messages, surveys, type Engineer, type Enquiry } from '@/db/schema';
 import { conversionNote } from '@/domain/bigjob';
 import type { SeenBefore } from '@/domain/repeat';
 import { installCylinderNote, type InstallAnswersLike } from '@/domain/install-summary';
@@ -45,6 +45,8 @@ export interface InboxRow {
   fault: string | null;
   /** A lockout / no-flame / low-pressure code: sorted with the no-heat jobs. Always false while faultCodes is off. */
   faultNoHeat: boolean;
+  /** N2 (withWaiting only): put off with Later, or called back and waiting for their photos – listed under Waiting on them. */
+  waiting?: boolean;
 }
 
 export interface EnquiryFault { match: FaultMatch; line: string; copy: string; noHeat: boolean }
@@ -67,7 +69,11 @@ export function inboxLabel(jobType: JobType | null, source: EnquirySource): stri
   return jobType ? SHORT_JOB_LABELS[jobType] : SOURCE_LABELS[source];
 }
 
-export async function listInbox(db: Db, engId: string, clock: Clock): Promise<InboxRow[]> {
+/**
+ * The open enquiries, most important first. `withWaiting` (N2 grouped Inbox) also lists the ones put off with Later
+ * that aren't due back yet, and marks those and the ones called back and still waiting for photos as `waiting`.
+ */
+export async function listInbox(db: Db, engId: string, clock: Clock, opts: { withWaiting?: boolean } = {}): Promise<InboxRow[]> {
   const eng = await findEngineerById(db, engId);
   if (!eng) return [];
   const now = clock.now();
@@ -75,8 +81,11 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
     tx
       .select()
       .from(enquiries)
-      .where(or(eq(enquiries.status, 'open'), and(eq(enquiries.status, 'snoozed'), sql`${enquiries.snoozedUntil} <= ${now}`))),
+      .where(opts.withWaiting
+        ? or(eq(enquiries.status, 'open'), eq(enquiries.status, 'snoozed'))
+        : or(eq(enquiries.status, 'open'), and(eq(enquiries.status, 'snoozed'), sql`${enquiries.snoozedUntil} <= ${now}`))),
   );
+  const waitingIds = opts.withWaiting ? await waitingOnThem(db, engId, rows, now) : new Set<string>();
   const bigJobsOn = isFeatureOn(eng, 'bigJobAlert');
   const seen = eng.lastSeenAt;
   const repeats = isFeatureOn(eng, 'repeatCustomer') ? await seenBefore(db, engId, rows) : new Map<string, SeenBefore>();
@@ -106,6 +115,7 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
       seenBefore: repeats.get(e.id) ?? null,
       fault: fault?.line ?? null,
       faultNoHeat: !!fault?.noHeat,
+      ...(opts.withWaiting ? { waiting: waitingIds.has(e.id) } : {}),
     };
   });
   // A mentioned gas smell always goes to the top, whatever option they pressed.
@@ -122,6 +132,18 @@ export async function listInbox(db: Db, engId: string, clock: Clock): Promise<In
       (a.travelMinutes ?? Infinity) - (b.travelMinutes ?? Infinity) ||
       b.createdAt.getTime() - a.createdAt.getTime(),
   );
+}
+
+/** Put off with Later and not due back yet, or called back with the photo link sent and no photos in yet. */
+async function waitingOnThem(db: Db, engId: string, rows: Enquiry[], now: Date): Promise<Set<string>> {
+  const ids = new Set(rows.filter((e) => e.status === 'snoozed' && e.snoozedUntil && e.snoozedUntil > now).map((e) => e.id));
+  const calledBack = rows.filter((e) => e.callbackAt && e.photoKeys.length === 0).map((e) => e.id);
+  if (calledBack.length) {
+    const asked = await withTenant(db, engId, (tx) => tx.selectDistinct({ id: messages.enquiryId }).from(messages)
+      .where(and(inArray(messages.enquiryId, calledBack), eq(messages.kind, 'install_link'), isNotNull(messages.enquiryId))));
+    for (const a of asked) if (a.id) ids.add(a.id);
+  }
+  return ids;
 }
 
 export async function markSeen(db: Db, engId: string, clock: Clock) {

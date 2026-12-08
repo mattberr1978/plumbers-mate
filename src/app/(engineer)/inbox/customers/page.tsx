@@ -39,7 +39,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           ))}
         </ul>
       </div>
-      <AppTabs eng={eng} active="paperwork" />
+      <AppTabs eng={eng} active="customers" />
     </main>
   );
 }

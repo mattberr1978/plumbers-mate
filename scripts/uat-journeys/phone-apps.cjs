@@ -3,7 +3,7 @@
 module.exports = async ({ BASE, g, check, setCaller, text }) => {
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
   const openEnquiry = async (name) => {
-    await g.goto(`${BASE}/inbox`);
+    await g.goto(`${BASE}/inbox?all=1`);
     await g.getByTestId('inbox-list').locator('li').filter({ hasText: name }).first().locator('a').first().click();
     return wait(g.getByTestId('phone-apps'));
   };

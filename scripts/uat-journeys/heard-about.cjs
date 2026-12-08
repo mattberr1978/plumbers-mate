@@ -11,7 +11,7 @@ module.exports = async ({ BASE, g, check }) => {
   await page.getByRole('button', { name: /^Send to/ }).click();
   await page.getByRole('status').waitFor({ timeout: 15000 });
   await page.close();
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Heard' }).first().locator('a').first().click();
   await g.getByText('Heard about us').waitFor({ timeout: 10000 });
   check('HA1', 'Website form "How did you hear" answer shows on the enquiry', (await g.locator('dl').first().innerText()).includes('Saw the van'));

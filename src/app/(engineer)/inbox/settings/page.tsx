@@ -5,7 +5,7 @@ import { requireEngineer } from '@/server/session';
 import { AwayFormView, HoursFormView } from './form';
 import { presetAction } from './actions';
 import StatusBar from '@/components/inbox/status-bar';
-import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { AppHeader, AppTabs, moreHub } from '@/components/inbox/tabs';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Working hours' };
@@ -31,7 +31,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const away = eng.settings.away?.until ?? null;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Working hours" sub="When your phone rings, and when the answerphone takes over" back={{ href: '/inbox/more', label: 'Settings' }} />
+      <AppHeader title="Working hours" sub="When your phone rings, and when the answerphone takes over" back={moreHub(eng)} />
       <div className="px-[18px] pt-4">
         <StatusBar eng={eng} now={new Date()} variant="card" />
         <details id="away" className="mt-2 scroll-mt-4 rounded-[16px] bg-white" open={!!away || openAway}>
@@ -66,7 +66,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
         </section>
       </div>
-      <AppTabs eng={eng} active="settings" />
+      <AppTabs eng={eng} active="more" />
     </main>
   );
 }

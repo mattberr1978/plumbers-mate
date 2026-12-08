@@ -33,7 +33,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   check('NJ2', 'New job: it is on the Jobs tab', onJobs);
 
   // 2. New customer, "Not booked yet", from the inbox. A clash warns but never blocks.
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('new-job').click();
   await g.getByRole('heading', { name: 'New job' }).waitFor({ timeout: 10000 });
   await g.getByLabel('First name').fill('Nora');
@@ -52,7 +52,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await g.getByRole('button', { name: /^Save – to sort later/ }).click();
   await wait(g.getByRole('heading', { name: 'Nora Newman' }));
   const page = await g.locator('main').innerText().catch(() => '');
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   const inInbox = await wait(g.getByTestId('inbox-list').getByText('Nora Newman').first());
   const noraTexts = await textsTo('+447700900971');
   check('NJ4', 'New job: "Not booked yet" saves a new customer and puts the job in the inbox to sort later, with no text',

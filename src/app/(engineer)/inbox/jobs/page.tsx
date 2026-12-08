@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { systemClock } from '@/domain/time';
 import { isFeatureOn } from '@/server/features';
-import { startFaultFindAction } from '../fault-finder/actions';
 import { listDueSoon, remindersOn } from '@/server/reminders';
 import { dueLabel } from '@/domain/reminders';
 import { longDate } from '@/domain/gsr';
@@ -30,7 +29,6 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const eng = await requireEngineer();
   const booking = isFeatureOn(eng, 'bookIt');
   const phoneAppsOn = isFeatureOn(eng, 'phoneApps');
-  const faultFinderOn = isFeatureOn(eng, 'faultFinder');
   if (!booking && !remindersOn(eng)) redirect('/inbox');
   const db = await getDb();
   const sp = await searchParams;
@@ -91,11 +89,6 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       <div className="px-[18px] pb-3">
                         <a href={directionsLink(j.area)} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-[12px] border-2 border-van bg-white font-cond text-lg font-bold text-van" data-testid="job-directions">Directions</a>
                       </div>
-                    )}
-                    {faultFinderOn && j.enquiryId && (
-                      <form action={startFaultFindAction.bind(null, j.enquiryId)} className="px-[18px] pb-3">
-                        <button className="min-h-12 w-full rounded-[12px] border-2 border-van bg-white font-cond text-lg font-bold text-van" data-testid="job-fault-finder">Fault finder</button>
-                      </form>
                     )}
                     {j.canOnMyWay && (
                       <div className="px-[18px] pb-3">

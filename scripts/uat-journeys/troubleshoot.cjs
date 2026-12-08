@@ -14,7 +14,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
     await page.close();
   };
   const openEnquiry = async (name) => {
-    await g.goto(`${BASE}/inbox`);
+    await g.goto(`${BASE}/inbox?all=1`);
     await g.getByTestId('inbox-list').locator('li').filter({ hasText: name }).first().locator('a').first().click();
     await g.waitForURL(/\/inbox\/[0-9a-f-]{36}$/, { timeout: 10000 });
   };

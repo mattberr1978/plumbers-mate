@@ -1,6 +1,6 @@
 // G3: an install (Dave Hart, 07700 900813) is pre-selected "All day 8–5"; the customer text says "all day"; Jobs shows "All day".
 module.exports = async ({ BASE, g, check, textsTo }) => {
-  await g.goto(`${BASE}/inbox`);
+  await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Hart' }).first().locator('a').first().click();
   await g.getByRole('link', { name: 'Book it' }).click();
   await g.getByText('Which day?').waitFor({ timeout: 10000 });

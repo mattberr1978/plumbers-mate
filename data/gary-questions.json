@@ -511,32 +511,6 @@
     "hint": "e.g. the repairs manager at…"
   },
   {
-    "id": "fault-finder-questions",
-    "relatesTo": [
-      "Z2",
-      "faultFinder"
-    ],
-    "question": "Please try the Fault finder on a no-heat job in the demo – are the questions and likely causes the ones you'd actually check, in the right order?",
-    "why": "Safety first (gas, CO, spillage or scorching), then short questions (what isn't working, lockout, what happens when it fires, pressure dropping, every time or now and then, noises, radiators), then what's changed, then likely causes with the quickest, cheapest test first. All of it is in one list we can change.",
-    "type": "text",
-    "hint": "e.g. always check the condensate first, add a question about…"
-  },
-  {
-    "id": "fault-finder-record",
-    "relatesTo": [
-      "Z2",
-      "faultFinder"
-    ],
-    "question": "When you've fixed a breakdown, which record do you fill in? (we assumed a service record with the defects and what you did)",
-    "why": "Decides which record the Fault finder fills in for you.",
-    "type": "choice",
-    "options": [
-      "Service record",
-      "Homeowner gas safety record",
-      "None – just the invoice"
-    ]
-  },
-  {
     "id": "referral-reward",
     "relatesTo": [
       "L2",
@@ -572,5 +546,31 @@
     "why": "We've assumed: progress and certificates for all; tenant contact and photos for landlords, agents and councils; prices only for whoever's paying.",
     "type": "text",
     "hint": "anything they shouldn't see, or should see that we've missed…"
+  },
+  {
+    "id": "inbox-urgent-before-big",
+    "relatesTo": [
+      "N2",
+      "appLayout"
+    ],
+    "question": "In the new Inbox, gas smells, vulnerable people and no-heat calls sit together under \"Urgent – call first\", above new boilers. Is that the right order for you?",
+    "why": "You told us earlier you'd put big jobs above no-heat. The new layout puts the urgent ones first (Matt's call) – one line to change back if you'd rather.",
+    "type": "choice",
+    "options": [
+      "Yes – urgent first",
+      "No – big jobs above no-heat, like before",
+      "Not sure yet"
+    ]
+  },
+  {
+    "id": "inbox-waiting-on-them",
+    "relatesTo": [
+      "N2",
+      "appLayout"
+    ],
+    "question": "\"Waiting on them\" holds the ones you put off with Later, and the ones you've called back where you're still waiting for their boiler photos. Anything else you'd park there?",
+    "why": "We guessed what counts as waiting – e.g. it could also be someone who said they'd ring back.",
+    "type": "text",
+    "hint": "e.g. waiting for a landlord to confirm…"
   }
 ]

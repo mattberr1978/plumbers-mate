@@ -25,8 +25,10 @@ module.exports = async ({ BASE, g, check }) => {
   check('CU2', 'Customers: search by postcode finds them', found);
 
   // Save as customer opens the Add customer form, filled in from the enquiry – nothing is saved until Save.
-  await g.goto(`${BASE}/inbox`);
-  await g.getByTestId('inbox-list').locator('a[href^="/inbox/"]').first().click().catch(() => {});
+  await g.goto(`${BASE}/inbox?all=1`);
+  await g.getByTestId('inbox-list').locator('li').filter({ hasNotText: 'Gas smell' }).first().locator('a[href^="/inbox/"]').click().catch(() => {}); // N2: a gas smell hides Save as customer until made safe
+  await g.getByTestId('action-dock').waitFor({ timeout: 10000 }).catch(() => {});
+  if (await g.getByTestId('more-options').count()) await g.getByTestId('more-options').locator('summary').click(); // N2: in More options
   const btn = g.getByRole('link', { name: 'Save as customer' });
   const there = await wait(btn);
   if (there) await btn.click();
