@@ -41,8 +41,8 @@ async function enquiry(extra: Partial<IntakeInput> = {}) {
 const passGate = async (id: string) => { for (const q of ['gas', 'co', 'spillage'] as const) await answerSafety(db, eng, id, q, 'no'); };
 const sms = async (to: string) => (await db.select().from(simOutbox)).filter((r) => r.kind === 'sms' && (r.payload as { to: string }).to === to).map((r) => (r.payload as { body: string }).body);
 
-it('is a feature, on in the demo and off for real engineers', () => {
-  expect(FEATURES.faultFinder).toMatchObject({ demo: true, live: false });
+it('is switched off everywhere (dropped 7 Dec 2026 – too slow on the job)', () => {
+  expect(FEATURES.faultFinder).toMatchObject({ demo: false, live: false });
 });
 
 describe('flag off: exactly as before', () => {
