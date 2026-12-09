@@ -54,6 +54,8 @@ export function recordNextStep(r: GasSafetyRecord): { label: string; path: strin
     return { label: service ? 'Add the customer and address' : kind === 'landlord' ? 'Add the landlord and address' : 'Add the customer and address', path: '/details' };
   }
   if (r.appliances.length === 0) return { label: service ? 'Add the boiler' : 'Add an appliance', path: '/appliance/new' };
+  // A service record is for one boiler (recordProblems won't send it otherwise); extra ones are removed on the record's own page.
+  if (service && r.appliances.length > 1) return { label: 'Remove the extra appliance – one boiler per service record', path: '' };
   const broken = r.appliances.findIndex((a) => (service ? serviceProblems(a, r.service ?? blankService()) : applianceProblems(a, kind)).length > 0);
   if (broken >= 0) return { label: service ? 'Finish the boiler' : `Finish appliance ${broken + 1}${r.appliances[broken].location ? ` (${r.appliances[broken].location})` : ''}`, path: `/appliance/${broken}` };
   if (!service) {

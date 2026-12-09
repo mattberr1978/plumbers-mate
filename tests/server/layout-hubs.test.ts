@@ -9,7 +9,7 @@ import { createInvoice } from '@/server/invoices';
 import { withTenant } from '@/db/client';
 import { documents } from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { customerHistory, customerRowInfo, unfinishedRecords } from '@/server/layout-hubs';
+import { customerHistory, customerRowInfo, hubCustomers, unfinishedRecords } from '@/server/layout-hubs';
 import { insertEngineer } from '../helpers';
 
 const clock = fixedClock('2026-12-08T10:00:00Z');
@@ -39,6 +39,23 @@ describe('Customers hub rows', () => {
     const off = await insertEngineer(db, { settings: { features: { paperwork: true, certificates: false } } });
     const c = await createCustomer(db, off, { name: 'Lena Landlord', kind: 'landlord' });
     expect((await customerRowInfo(db, off, [c], clock)).get(c.id)).toEqual({ properties: 0, badge: null });
+  });
+});
+
+describe('Customers hub list', () => {
+  it('everyone with no search, the 10 most recent for a short search, matches for a real one', async () => {
+    for (let i = 1; i <= 12; i++) await createCustomer(db, eng, { name: `Demo Customer ${String(i).padStart(2, '0')}` });
+    await createCustomer(db, eng, { name: 'Lena Landlord', kind: 'landlord' });
+    const all = await hubCustomers(db, eng.id, undefined);
+    expect(all.mode).toBe('all');
+    expect(all.list).toHaveLength(13);
+    const short = await hubCustomers(db, eng.id, 'Le');
+    expect(short.mode).toBe('recent');
+    expect(short.list).toHaveLength(10);
+    expect(short.list.map((c) => c.name)).toContain('Lena Landlord');
+    const found = await hubCustomers(db, eng.id, 'Lena');
+    expect(found.mode).toBe('search');
+    expect(found.list.map((c) => c.name)).toEqual(['Lena Landlord']);
   });
 });
 

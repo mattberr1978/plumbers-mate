@@ -78,4 +78,10 @@ describe('Paperwork: what an unfinished record still needs', () => {
     const ready = { ...svc, appliances: [{ ...boiler, co: '8', safeToUse: 'yes' as const }], service: { cleaned: 'yes', seals: 'yes', burner: 'yes', heatExchanger: 'yes', condensate: 'yes' } as const };
     expect(recordNextStep(ready)).toEqual({ label: 'Sign it', path: '/sign' });
   });
+  it('a service record with more than one appliance is never "Ready to send"', () => {
+    const boiler = { ...blankAppliance(), location: 'Kitchen', type: 'Boiler', make: 'Demo', model: 'X1', co: '8', safeToUse: 'yes' as const };
+    const two: GasSafetyRecord = { ...blankRecord('2026-12-01'), kind: 'service', landlordName: 'Sam', propertyAddress: '9 Oak Rd', appliances: [boiler, { ...boiler, location: 'Loft' }], service: { cleaned: 'yes', seals: 'yes', burner: 'yes', heatExchanger: 'yes', condensate: 'yes' }, engineerSignature: [[[0.1, 0.2], [0.5, 0.6]]] };
+    expect(recordProblems(two)).toContain('Exactly one appliance (the boiler)');
+    expect(recordNextStep(two)).toEqual({ label: 'Remove the extra appliance – one boiler per service record', path: '' });
+  });
 });

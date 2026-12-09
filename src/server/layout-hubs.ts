@@ -9,6 +9,17 @@ import { londonDate, type Clock } from '@/domain/time';
 import { isFeatureOn } from './features';
 import { inboxLabel } from './inbox';
 import { listRecords, nextDueByProperty, recordLinks } from './certificates';
+import { listCustomers, searchCustomers } from './customers';
+import { isShortSearch } from '@/domain/customer-search';
+
+/**
+ * Who the Customers tab lists: everyone with no search; the most recent few while the search is too short to run
+ * (as the old Customers page did); otherwise the matches.
+ */
+export async function hubCustomers(db: Db, engId: string, q: string | undefined): Promise<{ list: Customer[]; mode: 'all' | 'recent' | 'search' }> {
+  if (!q?.trim()) return { list: await listCustomers(db, engId), mode: 'all' };
+  return { list: await searchCustomers(db, engId, q), mode: isShortSearch(q) ? 'recent' : 'search' };
+}
 
 export interface CustomerRowInfo { properties: number; badge: 'overdue' | 'due' | null }
 
