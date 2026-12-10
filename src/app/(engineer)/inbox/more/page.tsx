@@ -30,6 +30,7 @@ function Row({ href, title, sub, alert }: { href: string; title: string; sub: st
 const awayLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /** Set-up things Gary changes now and then: his calls, his business details, ideas, log out. */
+// N3: with the new layout the row texts are one line each so More fits a phone screen (under 1,200px at 375px).
 export default async function SettingsHubPage() {
   const eng = await requireEngineer();
   const db = await getDb();
@@ -43,14 +44,14 @@ export default async function SettingsHubPage() {
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       {five ? <AppHeader title="More" sub="Settings, help and log out" /> : <AppHeader title="Settings" sub="Your calls, your business and your account" />}
-      <div className="space-y-5 px-[18px] pt-4">
+      <div className={`${five ? 'space-y-4' : 'space-y-5'} px-[18px] pt-4`}>
         <section>
           <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Your calls</h2>
           <StatusBar eng={eng} now={new Date()} variant="card" />
           <div className="mt-2.5 overflow-hidden rounded-[12px]">
             <Row href="/inbox/settings" title="Working hours" sub={`Calls ring you: ${hours}`} />
-            <Row href="/inbox/settings?away=1" title="Going away" sub={away ? `Away until ${awayLabel(away)}` : 'Holiday or day off – tell customers when you’re back'} alert={!!away} />
-            <Row href="/inbox/settings/alerts" title="Alerts and texts" sub="How long it rings, your daily summary, urgent alerts" />
+            <Row href="/inbox/settings?away=1" title="Going away" sub={away ? `Away until ${awayLabel(away)}` : (five ? 'Holiday or day off' : 'Holiday or day off – tell customers when you’re back')} alert={!!away} />
+            <Row href="/inbox/settings/alerts" title="Alerts and texts" sub={five ? 'Ring time, daily summary, alerts' : 'How long it rings, your daily summary, urgent alerts'} />
           </div>
         </section>
 
@@ -58,9 +59,9 @@ export default async function SettingsHubPage() {
           <section>
             <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Your business</h2>
             <div className="overflow-hidden rounded-[12px]">
-              <Row href="/inbox/settings/business" title="Business details" sub={biz ? 'Name, Gas Safe number, bank details and logo' : 'Not filled in yet – they go on every record and invoice'} alert={!biz} />
-              {isFeatureOn(eng, 'calendarFeed') && isFeatureOn(eng, 'bookIt') && <Row href="/inbox/settings/calendar" title="Add to my phone calendar" sub="Booked jobs show up in your phone’s calendar" />}
-              {isFeatureOn(eng, 'invoices') && <Row href="/inbox/invoices/settings" title="Invoice numbers and prices" sub="Your next invoice number and the items you add often" />}
+              <Row href="/inbox/settings/business" title="Business details" sub={biz ? 'Name, Gas Safe number, bank details and logo' : (five ? 'Not filled in yet – needed on paperwork' : 'Not filled in yet – they go on every record and invoice')} alert={!biz} />
+              {isFeatureOn(eng, 'calendarFeed') && isFeatureOn(eng, 'bookIt') && <Row href="/inbox/settings/calendar" title="Add to my phone calendar" sub={five ? 'Booked jobs in your calendar' : 'Booked jobs show up in your phone’s calendar'} />}
+              {isFeatureOn(eng, 'invoices') && <Row href="/inbox/invoices/settings" title="Invoice numbers and prices" sub={five ? 'Next number and quick items' : 'Your next invoice number and the items you add often'} />}
             </div>
           </section>
         )}
@@ -69,7 +70,7 @@ export default async function SettingsHubPage() {
           <section>
             <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Share Plumbers Mate</h2>
             <div className="overflow-hidden rounded-[12px]">
-              <Row href="/inbox/referrals" title="People you’ve introduced" sub="Trades who asked to try it after seeing your link" />
+              <Row href="/inbox/referrals" title="People you’ve introduced" sub={five ? 'Trades who tried it from your link' : 'Trades who asked to try it after seeing your link'} />
             </div>
           </section>
         )}

@@ -17,7 +17,7 @@ const qs = (o: Record<string, string | undefined>) => {
  * Date chips (+ date pickers, optional search and status) for a list page. The page does the filtering from the web address;
  * this remembers the last choice for the session and puts it back when the page is opened with nothing chosen.
  */
-export function DateFilter({ path, chips, state, search, statuses, jump, resultCount, active }: {
+export function DateFilter({ path, chips, state, search, statuses, jump, resultCount, active, remember = true }: {
   path: string;
   chips: FilterChip[];
   state: FilterState;
@@ -26,16 +26,19 @@ export function DateFilter({ path, chips, state, search, statuses, jump, resultC
   jump?: boolean;
   resultCount: number;
   active: boolean;
+  /** Put the last choice back when the page opens with nothing chosen. Off for Jobs with the new layout (N3): it opens on Today. */
+  remember?: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
   const key = `filter:${path}`;
   const current = params.toString();
   useEffect(() => {
+    if (!remember) return;
     if (current) { sessionStorage.setItem(key, current === 'all=1' ? '' : current); return; }
     const saved = sessionStorage.getItem(key);
     if (saved) router.replace(`${path}?${saved}`);
-  }, [current, key, path, router]);
+  }, [current, key, path, router, remember]);
 
   const keep = { q: state.q, status: state.status };
   const chipCls = (on: boolean) => `inline-flex min-h-11 items-center rounded-full px-4 text-[15px] font-bold ${on ? 'bg-van text-white' : 'bg-white text-van border border-steel'}`;
