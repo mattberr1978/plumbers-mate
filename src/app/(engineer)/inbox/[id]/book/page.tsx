@@ -3,6 +3,10 @@ import { getDb } from '@/db/client';
 import { BOOKING_SLOTS, SLOT_HOURS, defaultSlot, installLengthNote, bookingDays, bookingRange, exactTimeOptions } from '@/domain/booking';
 import { formatHour } from '@/domain/time';
 import { activeBooking } from '@/server/bookings';
+import { bookingWho } from '@/server/book-customer';
+import { billingAddress } from '@/server/customers';
+import { AddressBoxes } from '@/components/address-boxes';
+import Link from 'next/link';
 import { getEnquiry } from '@/server/enquiries';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
@@ -13,6 +17,9 @@ import BookSummary from './book-summary';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Book it' };
+
+const whoRow = 'flex min-h-[52px] items-center rounded-[12px] border-2 border-transparent bg-white px-4 py-2 peer-checked:border-van peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
+const box = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base mt-1';
 
 export default async function BookPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params;
@@ -33,12 +40,52 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   const preSlot = current?.slot ?? defaultSlot(e.jobType);
   const lengthNote = installLengthNote(e.jobType);
   const template = canText ? render(eng, 'bookingConfirm') : null;
+  const { saved, match, prefill } = await bookingWho(db, eng, id);
+  const askWho = !saved && !!prefill;
+  const finder = isFeatureOn(eng, 'addressFinder');
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-32">
       <AppHeader title={current ? 'Change booking' : 'Book it'} sub={current ? `for ${who}` : `Book ${who} in`} back={{ href: `/inbox/${id}`, label: who }} />
       <form action={bookAction.bind(null, id)} className="space-y-1 px-[18px]">
         {error && <p role="alert" className="mt-4 rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
+
+        {saved && (
+          <Link href={`/inbox/customers/${saved.id}`} className="mt-3 flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4 py-2" data-testid="book-customer">
+            <span className="min-w-0"><b className="block truncate">{saved.name}</b>{billingAddress(saved) && <span className="block truncate text-dim">{billingAddress(saved)}</span>}</span>
+            <span className="text-dim">›</span>
+          </Link>
+        )}
+        {askWho && (
+          <fieldset data-testid="book-who">
+            <style>{'form:not(:has(input[name="who"][value="new"]:checked)) [data-new-customer]{display:none}'}</style>
+            <legend className="pt-3.5 pb-2 font-cond text-[22px] font-semibold">Who for?</legend>
+            <div className="grid gap-2">
+              {match && (
+                <label className="block">
+                  <input type="radio" name="who" value={`use:${match.id}`} defaultChecked className="peer sr-only" />
+                  <span className={whoRow}><span className="min-w-0"><b className="block">{match.name}</b><span className="block truncate text-sm text-dim">Saved customer{billingAddress(match) ? ` · ${billingAddress(match)}` : ''}</span></span></span>
+                </label>
+              )}
+              <label className="block">
+                <input type="radio" name="who" value="new" defaultChecked={!match && !!prefill!.firstName} className="peer sr-only" />
+                <span className={whoRow}><b>{match ? 'Someone else – new customer' : 'Save as a new customer'}</b></span>
+              </label>
+              <label className="block">
+                <input type="radio" name="who" value="skip" defaultChecked={!match && !prefill!.firstName} className="peer sr-only" />
+                <span className={whoRow}><span className="text-dim">Just book it – don’t save them</span></span>
+              </label>
+            </div>
+            <div data-new-customer className="mt-2 space-y-3 rounded-[12px] bg-white p-4">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block"><span className="font-semibold">First name</span><input name="firstName" defaultValue={prefill!.firstName} autoComplete="off" className={box} /></label>
+                <label className="block"><span className="font-semibold">Surname</span><input name="surname" defaultValue={prefill!.surname} autoComplete="off" className={box} /></label>
+              </div>
+              <label className="block"><span className="font-semibold">Mobile</span><input name="phone" inputMode="tel" defaultValue={prefill!.phone} autoComplete="off" className={box} /></label>
+              <AddressBoxes prefix="bill_" legend="Their address" finder={finder} value={{ line1: prefill!.line1, town: prefill!.town, postcode: prefill!.postcode }} />
+            </div>
+          </fieldset>
+        )}
 
         <fieldset>
           <legend className="pt-3.5 pb-2 font-cond text-[22px] font-semibold">Which day?</legend>

@@ -7,7 +7,9 @@ import { getProviders } from '@/providers';
 import { systemClock } from '@/domain/time';
 import type { Outcome } from '@/domain/types';
 import type { BookingSlot } from '@/domain/booking';
-import { bookEnquiry, cancelBooking } from '@/server/bookings';
+import { cancelBooking } from '@/server/bookings';
+import { bookWithCustomer, type BookWho } from '@/server/book-customer';
+import { addressParts } from '@/domain/customer';
 import { callBack, closeEnquiry, declineEnquiry, reopenEnquiry, snoozeEnquiry } from '@/server/inbox';
 import { startDueJob } from '@/server/reminders';
 import { scheduleReviewRequest } from '@/server/reviews';
@@ -66,6 +68,15 @@ export async function callBackAction(id: string): Promise<{ ok: boolean; message
 }
 
 /** Book it (or Change): save the day and slot, text the customer, go back to the enquiry. */
+/** Book it's Who? part: `who` is "use:<customer id>", "new" or "skip" (missing = skip: customers switched off). */
+function bookWho(form: FormData): BookWho {
+  const who = String(form.get('who') ?? 'skip');
+  if (who.startsWith('use:')) return { kind: 'use', customerId: who.slice(4) };
+  if (who !== 'new') return { kind: 'skip' };
+  const s = (k: string) => String(form.get(k) ?? '').trim();
+  return { kind: 'new', firstName: s('firstName'), surname: s('surname'), phone: s('phone'), address: addressParts(form, 'bill_') };
+}
+
 export async function bookAction(id: string, form: FormData) {
   const eng = await requireEngineer();
   const db = await getDb();
@@ -74,7 +85,7 @@ export async function bookAction(id: string, form: FormData) {
   const date = String(form.get('laterDate') || form.get('date') || '');
   const time = String(form.get('time') ?? '');
   try {
-    await bookEnquiry(db, getProviders(db), eng, id, { date, slot, time: time || null }, systemClock);
+    await bookWithCustomer(db, getProviders(db), eng, id, { date, slot, time: time || null }, bookWho(form), systemClock);
   } catch (e) {
     redirect(`/inbox/${id}/book?error=${encodeURIComponent((e as Error).message)}`);
   }

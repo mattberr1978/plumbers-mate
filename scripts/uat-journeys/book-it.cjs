@@ -18,6 +18,10 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   const confirm = t.filter((x) => /you're booked for .* morning\. Gary will text when they're on their way/.test(x));
   check('BK1', 'Book it: pick tomorrow morning → "Booked:" shown and the customer gets a confirmation text', /Booked: \w{3} \d+ \w{3}, morning/.test(booked) && confirm.length === 1, booked.slice(0, 80));
 
+  // B5: Book it saved them as a customer too (the call gave a name and address, so "Save" was ticked).
+  const saved = await g.getByTestId('saved-customer').first().innerText().catch(() => '');
+  check('BK5', 'Book it saves the caller as a customer in the same step (no separate "Save as customer")', /Customer: .*Hart/.test(saved), saved);
+
   await g.goto(`${BASE}/inbox?all=1`);
   const inList = (await g.getByTestId('inbox-list').innerText()).includes('Hart');
   check('BK2', 'A booked enquiry leaves the inbox list', !inList);
