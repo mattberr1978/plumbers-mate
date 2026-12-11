@@ -20,7 +20,7 @@ beforeEach(async () => {
 
 async function call(over: Partial<typeof enquiries.$inferInsert> = {}) {
   const [e] = await all((tx) => tx.insert(enquiries).values({
-    engineerId: eng.id, source: 'voicemail', jobType: 'service_cert', urgency: urgencyOf('service_cert'),
+    engineerId: eng.id, source: 'missed_call', jobType: 'service_cert', urgency: urgencyOf('service_cert'),
     customerName: 'Sam Patel', customerPhone: '+447700900961', phoneKind: 'mobile', address: '12 Burnt Ash Hill', postcode: 'SE12 8AA',
     installToken: `bc-${Math.random()}`, createdAt: WED.now(), updatedAt: WED.now(), ...over,
   }).returning());
@@ -60,6 +60,20 @@ describe('Book it saves the customer too', () => {
     // A landlord's job can be at another of their properties: the call's address stays.
     const [row] = await all((tx) => tx.select().from(enquiries));
     expect(row).toMatchObject({ customerId: c.id, address: '9 Other Street', postcode: 'SE12 0AB' });
+  });
+
+  it('Book it tapped twice at once saves the customer only once', async () => {
+    const e = await call();
+    const who = { kind: 'new' as const, firstName: 'Sam', surname: 'Patel', phone: '07700 900961', address: { line1: '12 Burnt Ash Hill', line2: '', town: 'London', postcode: 'SE12 8AA' } };
+    await Promise.allSettled([
+      bookWithCustomer(db, p, eng, e.id, TOMORROW, who, WED),
+      bookWithCustomer(db, p, eng, e.id, TOMORROW, who, WED),
+    ]);
+    const saved = await all((tx) => tx.select().from(customers));
+    expect(saved).toHaveLength(1);
+    expect(await all((tx) => tx.select().from(properties))).toHaveLength(1);
+    const [row] = await all((tx) => tx.select().from(enquiries));
+    expect(row.customerId).toBe(saved[0].id);
   });
 
   it('a bad date saves nothing – no half-saved customer', async () => {
