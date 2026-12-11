@@ -5,13 +5,15 @@
  */
 import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 import type { Db } from '@/db/client';
-import { withTenant } from '@/db/client';
+import { withTenant, type Tx } from '@/db/client';
 import { bookings, certReminders, documents, enquiries, messages, type Booking, type Engineer } from '@/db/schema';
 import { bookingWindow, dayLabel, slotWord } from '@/domain/booking';
 import { dueDate, gsrFromContent, recordProblems } from '@/domain/gsr';
 import { addDays, pencilDate, pencilTime, pencilledLong, pencilledShort, pickFreeDay } from '@/domain/rebook';
+import { normalisePhone } from '@/domain/phone';
+import { outcodeOf, planVisit, visitWindow, type RecordKind } from '@/domain/rounds';
 import type { Clock } from '@/domain/time';
-import { londonDate } from '@/domain/time';
+import { londonDate, londonParts } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { isFeatureOn } from './features';
 import { isOptedOut, recordOutbound } from './enquiries';
@@ -55,6 +57,15 @@ export async function pencilInNextVisit(db: Db, eng: Engineer, documentId: strin
     if (here.some((x) => x.b.status === 'booked')) return null; // the customer already confirmed next year's visit
     for (const x of here) await tx.update(bookings).set({ status: 'cancelled', updatedAt: now }).where(eq(bookings.id, x.b.id));
 
+    const planned = roundsOn(eng) ? await onTheRound(tx, eng, doc, r.checkDate, dueDate(r), address, auto.filter((x) => !here.includes(x)), today) : null;
+    if (planned) {
+      const { start, end } = bookingWindow(planned.date, 'exact', 'service_cert', planned.time);
+      const [row] = await tx.insert(bookings).values({
+        engineerId: eng.id, enquiryId: null, documentId, status: 'pencilled', bookedDate: planned.date, slot: 'exact', exactTime: planned.time, startAt: start, endAt: end, createdAt: now, updatedAt: now,
+      }).returning();
+      return row;
+    }
+
     const time = pencilTime(doc.createdAt);
     const target = pencilDate(r.checkDate, dueDate(r));
     const taken = await tx.select().from(bookings)
@@ -69,6 +80,35 @@ export async function pencilInNextVisit(db: Db, eng: Engineer, documentId: strin
       engineerId: eng.id, enquiryId: null, documentId, status: 'pencilled', bookedDate: date, slot: 'exact', exactTime: time, startAt: start, endAt: end, createdAt: now, updatedAt: now,
     }).returning();
     return row;
+  });
+}
+
+/** SR1: rounds are used when the feature is on and Gary has set at least one area. */
+const roundsOn = (eng: Engineer) => isFeatureOn(eng, 'serviceRounds') && !!eng.settings.rounds?.areas.length;
+
+const hhmm = (d: Date) => { const m = londonParts(d).minutes; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const samePhone = (a: string | null, b: string | null) => {
+  const x = a ? normalisePhone(a) : null;
+  return !!x && x === (b ? normalisePhone(b) : null);
+};
+
+/**
+ * SR1: the round day and time for next year's visit, or null to use the B4 rule. `others` are the visits from
+ * other records still in the diary (a landlord's other properties are batched onto the same day).
+ */
+async function onTheRound(
+  tx: Tx, eng: Engineer, doc: typeof documents.$inferSelect,
+  checkDate: string, dueBy: string | null, address: string, others: { b: Booking; d: typeof documents.$inferSelect }[], today: string,
+): Promise<{ date: string; time: string } | null> {
+  const kind = doc.type as RecordKind;
+  const win = visitWindow(kind, checkDate, dueBy);
+  const inDiary = await tx.select().from(bookings)
+    .where(and(inArray(bookings.status, ['pencilled', 'booked']), gte(bookings.bookedDate, win.earliest), lte(bookings.bookedDate, win.latest)));
+  const taken = inDiary.map((b) => ({ date: b.bookedDate, time: hhmm(b.startAt), minutes: Math.round((b.endAt.getTime() - b.startAt.getTime()) / 60000) }));
+  const sameLandlord = others.filter((x) => samePhone(x.d.customerPhone, doc.customerPhone)).map((x) => ({ date: x.b.bookedDate }));
+  const s = eng.settings;
+  return planVisit(s.rounds!, {
+    kind, checkDate, dueBy, outcode: outcodeOf(address), workdays: s.workdays, away: s.away?.until ?? null, taken, sameLandlord, from: addDays(today, 1),
   });
 }
 

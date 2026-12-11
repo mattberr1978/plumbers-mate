@@ -4,6 +4,7 @@ import { getDb } from '@/db/client';
 import { PRESETS, currentPreset } from '@/domain/availability';
 import { getBusinessDetails } from '@/server/business';
 import { isFeatureOn } from '@/server/features';
+import { rebookOn } from '@/server/rebook';
 import { requireEngineer } from '@/server/session';
 import StatusBar from '@/components/inbox/status-bar';
 import { AppHeader, AppTabs, layoutOn } from '@/components/inbox/tabs';
@@ -61,6 +62,7 @@ export default async function SettingsHubPage() {
             <div className="overflow-hidden rounded-[12px]">
               <Row href="/inbox/settings/business" title="Business details" sub={biz ? 'Name, Gas Safe number, bank details and logo' : (five ? 'Not filled in yet – needed on paperwork' : 'Not filled in yet – they go on every record and invoice')} alert={!biz} />
               {isFeatureOn(eng, 'calendarFeed') && isFeatureOn(eng, 'bookIt') && <Row href="/inbox/settings/calendar" title="Add to my phone calendar" sub={five ? 'Booked jobs in your calendar' : 'Booked jobs show up in your phone’s calendar'} />}
+              {isFeatureOn(eng, 'serviceRounds') && rebookOn(eng) && <Row href="/inbox/settings/rounds" title="Service days" sub="Which day you’re in each area" />}
               {isFeatureOn(eng, 'invoices') && <Row href="/inbox/invoices/settings" title="Invoice numbers and prices" sub={five ? 'Next number and quick items' : 'Your next invoice number and the items you add often'} />}
             </div>
           </section>

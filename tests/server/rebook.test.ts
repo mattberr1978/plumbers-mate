@@ -181,3 +181,56 @@ describe('the reminder text and replies', () => {
     expect((await live())[0].status).toBe('pencilled'); // nothing touched
   });
 });
+
+describe('rounds (SR1 service days)', () => {
+  const ROUNDS = { areas: [{ outcode: 'SE12', days: [2] }], perDay: 7, start: '09:00' };
+  const withRounds = (on: boolean) => insertEngineer(db, { settings: { features: { ...FLAGS, serviceRounds: on }, rounds: ROUNDS } });
+  const visits = async () => (await live()).sort((a, b) => a.startAt.getTime() - b.startAt.getTime()).map((b) => [b.bookedDate, b.exactTime]);
+
+  it('lands on the latest Tuesday before the gas safety record is due, at 9am', async () => {
+    const e = await withRounds(true);
+    await saveBusinessDetails(db, e.id, demoBusinessDetails());
+    await sentRecord('4 Elm Road, Lee, SE12 9XX', '2027-01-14', { e }); // due Fri 14 Jan 2028
+    expect(await visits()).toEqual([['2028-01-11', '09:00']]);
+  });
+
+  it('a second SE12 record goes on the same Tuesday at 10am', async () => {
+    const e = await withRounds(true);
+    await saveBusinessDetails(db, e.id, demoBusinessDetails());
+    await sentRecord('4 Elm Road, Lee, SE12 9XX', '2027-01-14', { e, phone: '07700 900111' });
+    await sentRecord('8 Ash Close, SE12 8QQ', '2027-01-13', { e, phone: '07700 900222' }); // due Thu 13 Jan 2028
+    expect(await visits()).toEqual([['2028-01-11', '09:00'], ['2028-01-11', '10:00']]);
+  });
+
+  it('a landlord’s property in an area with no round goes on the same day as their other one', async () => {
+    const e = await withRounds(true);
+    await saveBusinessDetails(db, e.id, demoBusinessDetails());
+    await sentRecord('4 Elm Road, Lee, SE12 9XX', '2027-01-14', { e, phone: '07700 900333' });
+    await sentRecord('2 Birch Way, SE9 4AB', '2027-01-20', { e, phone: '+447700900333' });
+    expect(await visits()).toEqual([['2028-01-11', '09:00'], ['2028-01-11', '10:00']]);
+  });
+
+  it('no round for the area, or no postcode → the old 51-week rule', async () => {
+    const e = await withRounds(true);
+    await saveBusinessDetails(db, e.id, demoBusinessDetails());
+    await sentRecord('2 Birch Way, SE9 4AB', '2027-01-14', { e });
+    await sentRecord('Flat 2, Oak House', '2027-01-15', { e, phone: '07700 900444' });
+    expect(await visits()).toEqual([['2028-01-06', '15:00'], ['2028-01-07', '15:00']]);
+  });
+
+  it('flag off → exactly today’s B4 date even with rounds set', async () => {
+    const e = await withRounds(false);
+    await saveBusinessDetails(db, e.id, demoBusinessDetails());
+    await sentRecord('4 Elm Road, Lee, SE12 9XX', '2027-01-14', { e });
+    expect(await visits()).toEqual([['2028-01-06', '15:00']]);
+  });
+
+  it('removing the area later leaves visits already pencilled where they are', async () => {
+    const e = await withRounds(true);
+    await saveBusinessDetails(db, e.id, demoBusinessDetails());
+    const d = await sentRecord('4 Elm Road, Lee, SE12 9XX', '2027-01-14', { e });
+    const changed = { ...e, settings: { ...e.settings, rounds: { ...ROUNDS, areas: [] } } };
+    expect((await pencilInNextVisit(db, changed, d.id, at('2027-01-14')))?.bookedDate).toBe('2028-01-11');
+    expect(await visits()).toEqual([['2028-01-11', '09:00']]);
+  });
+});

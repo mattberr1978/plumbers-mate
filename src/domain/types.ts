@@ -12,6 +12,12 @@ export type TemplateKey = 'ack' | 'postcodeRequest' | 'installLink' | 'photoLink
 
 export interface AnsweringWindow { days: number[]; from: string; to: string }
 
+/** SR1: which areas (postcode districts) Gary services on which weekdays (1=Mon..6=Sat), how many a day, from when. */
+export interface RoundsSettings { areas: { outcode: string; days: number[] }[]; perDay: number; start: string }
+
+/** Assumed defaults (Gary, 11 Dec 2026: about 7 services a day). */
+export const DEFAULT_ROUNDS: RoundsSettings = { areas: [], perDay: 7, start: '09:00' };
+
 export interface EngineerSettings {
   ringSeconds: number;
   callbackFrom: string; // 'HH:mm'
@@ -41,6 +47,8 @@ export interface EngineerSettings {
   calendarSecret?: string;
   /** Invoice choices (feature invoices): the next invoice number to use, and the quick-add items. */
   invoice?: { startNumber?: number; /** Invoice number prefix (I3, Assumed: one prefix; missing = INV). */ prefix?: string; quickItems?: { description: string; pricePence: number }[]; /** Text once, 7 days after the due date (Assumed: off). */ autoReminder?: boolean };
+  /** SR1 service days (feature serviceRounds). Missing or no areas = next year's visit uses the B4 rule. */
+  rounds?: RoundsSettings;
 }
 
 export interface Branding {
