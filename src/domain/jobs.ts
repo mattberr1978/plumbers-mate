@@ -8,7 +8,7 @@ export const JOB_LABELS: Record<JobType, string> = {
   service_cert: 'Boiler service or landlord gas safety certificate',
   install: 'New boiler / boiler quote',
   plumbing: 'Other plumbing',
-  other: 'Anything else',
+  other: 'Other job',
 };
 
 const URGENCY: Record<JobType, 1 | 2 | 3 | 4 | 5> = { no_heat: 1, install: 2, service_cert: 3, plumbing: 4, other: 5 };

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { formatPhone } from '@/domain/customer';
 import { getDb } from '@/db/client';
 import { BOOKING_SLOTS, SLOT_HOURS, defaultSlot, installLengthNote, bookingDays, bookingRange, exactTimeOptions } from '@/domain/booking';
 import { formatHour } from '@/domain/time';
@@ -33,7 +34,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   const days = bookingDays(new Date());
   const range = bookingRange(new Date());
   const currentIsLater = !!current && !days.some((d) => d.value === current.bookedDate);
-  const who = e.customerName ?? e.customerPhone ?? 'this customer';
+  const who = e.customerName ?? (e.customerPhone ? formatPhone(e.customerPhone) : 'this customer');
   const canText = e.phoneKind === 'mobile' && !!e.customerPhone;
 
   const timeLabels = Object.fromEntries(exactTimeOptions().map((t) => [t, formatHour(t)]));

@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import { formatPhone } from '@/domain/customer';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { getProviders } from '@/providers';
-import { JOB_LABELS } from '@/domain/jobs';
+import { callerTitle, problemTitle } from '@/domain/job-title';
 import { travelBand } from '@/domain/travel';
 import { conversionNote } from '@/domain/bigjob';
 import { HEARD_ABOUT_LABELS } from '@/domain/heard-about';
@@ -80,7 +81,7 @@ function MoreDetails({ eng, e, simulatedRecording, answers }: { eng: Engineer; e
   return (
     <>
       {e.recordingKey && (simulatedRecording !== null ? (
-        <div className="mt-4 rounded-[12px] bg-white px-3.5 py-3 text-[15px]"><b className="mb-1 block text-sm text-dim">Voicemail (simulated)</b>{simulatedRecording}</div>
+        simulatedRecording.trim() === e.transcript?.trim() ? null : <div className="mt-4 rounded-[12px] bg-white px-3.5 py-3 text-[15px]"><b className="mb-1 block text-sm text-dim">Voicemail (simulated)</b>{simulatedRecording}</div>
       ) : (
         <audio controls src={`/api/files/${e.recordingKey}`} className="mt-4 w-full" />
       ))}
@@ -155,7 +156,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const band = travelBand(e.travelMinutes, eng.settings);
   const away = travelText(band, e.travelMinutes);
   const tone = pipeTone(e.flags, e.urgency);
-  const who = e.customerName ?? (e.phoneKind === 'withheld' ? 'Withheld number' : 'No name given');
+  const who = callerTitle(e);
   const place = [e.address, e.postcode ?? 'Postcode not given'].filter(Boolean).join(', ') + (e.areaName && !e.address ? ` ${e.areaName}` : '');
   const showBook = bookItOn && !booking && !closed;
 
@@ -203,7 +204,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         <div aria-hidden className={`h-2.5 ${tone === 'none' ? 'bg-steel' : PIPE_BG[tone]}`} />
 
         <section className="px-[18px] pt-[18px]" data-testid="job-flow" data-stage={stage}>
-          <p className="text-[15px] font-bold text-dim">{e.jobType ? JOB_LABELS[e.jobType] : 'Enquiry'}</p>
+          <p className="text-[15px] font-bold text-dim">{problemTitle(e)}</p>
           <h1 className="mt-0.5 font-cond text-[38px] leading-none font-bold">{who}</h1>
           <p className="mt-1.5 text-base text-van-2">{place}{away && <span> – {away}</span>}</p>
           {flags.length > 0 && <div className="mt-2.5"><FlagBadges flags={flags} large /></div>}
@@ -279,7 +280,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
 
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[15.5px]">
             <dt className="text-dim">Got in touch</dt><dd>{whenLabel(e.createdAt)}, {e.source === 'manual' ? `added by you${e.contactVia ? ` (${CONTACT_LABELS[e.contactVia]})` : ''}` : `via ${e.source.replace('_', ' ')}`}</dd>
-            {e.customerPhone && <><dt className="text-dim">Phone</dt><dd>{paperworkOn ? <PhoneLink phone={e.customerPhone} /> : e.customerPhone} <span className="text-dim">({e.phoneKind})</span></dd></>}
+            {e.customerPhone && <><dt className="text-dim">Phone</dt><dd>{paperworkOn ? <PhoneLink phone={e.customerPhone} /> : formatPhone(e.customerPhone)} <span className="text-dim">({e.phoneKind})</span></dd></>}
             {heardAboutLabel && <><dt className="text-dim">Heard about us</dt><dd>{heardAboutLabel}</dd></>}
             {e.boilerMake && <><dt className="text-dim">Boiler</dt><dd>{e.boilerMake}</dd></>}
           </dl>
@@ -310,7 +311,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
 
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-steel bg-white" data-testid="action-dock">
           <div className="mx-auto max-w-lg space-y-2.5 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),18px)]">
-            {next.kind === 'call' && <CallBackButton id={e.id} disabled={!e.customerPhone} who={e.customerName ?? e.customerPhone ?? 'them'} label={gasLocked ? 'Call now' : undefined} />}
+            {next.kind === 'call' && <CallBackButton id={e.id} disabled={!e.customerPhone} who={e.customerName ?? (e.customerPhone ? formatPhone(e.customerPhone) : 'them')} label={gasLocked ? 'Call now' : undefined} />}
             {next.kind === 'link' && (next.external
               ? <a href={next.href} target="_blank" rel="noreferrer" className={`${big} bg-van text-white`} data-testid="next-step">{next.label}</a>
               : <Link href={next.href} className={`${big} bg-van text-white`} data-testid="next-step">{next.label}</Link>)}
@@ -331,7 +332,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
       <div aria-hidden className={`h-2.5 ${tone === 'none' ? 'bg-steel' : PIPE_BG[tone]}`} />
 
       <section className="px-[18px] pt-[18px]">
-        <p className="text-[15px] font-bold text-dim">{e.jobType ? JOB_LABELS[e.jobType] : 'Enquiry'}</p>
+        <p className="text-[15px] font-bold text-dim">{problemTitle(e)}</p>
         <h1 className="mt-0.5 font-cond text-[38px] leading-none font-bold">{who}</h1>
         <p className="mt-1.5 text-base text-van-2">{place}{away && <span> – {away}</span>}</p>
 
@@ -371,7 +372,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
 
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[15.5px]">
           <dt className="text-dim">Got in touch</dt><dd>{whenLabel(e.createdAt)}, {e.source === 'manual' ? `added by you${e.contactVia ? ` (${CONTACT_LABELS[e.contactVia]})` : ''}` : `via ${e.source.replace('_', ' ')}`}</dd>
-          {e.customerPhone && <><dt className="text-dim">Phone</dt><dd>{paperworkOn ? <PhoneLink phone={e.customerPhone} /> : e.customerPhone} <span className="text-dim">({e.phoneKind})</span></dd></>}
+          {e.customerPhone && <><dt className="text-dim">Phone</dt><dd>{paperworkOn ? <PhoneLink phone={e.customerPhone} /> : formatPhone(e.customerPhone)} <span className="text-dim">({e.phoneKind})</span></dd></>}
           {heardAboutLabel && <><dt className="text-dim">Heard about us</dt><dd>{heardAboutLabel}</dd></>}
           {e.boilerMake && <><dt className="text-dim">Boiler</dt><dd>{e.boilerMake}</dd></>}
         </dl>
@@ -415,7 +416,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-steel bg-white" data-testid="action-dock">
         <div className="mx-auto max-w-lg space-y-2.5 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),18px)]">
-          <CallBackButton id={e.id} disabled={!e.customerPhone} who={e.customerName ?? e.customerPhone ?? 'them'} />
+          <CallBackButton id={e.id} disabled={!e.customerPhone} who={e.customerName ?? (e.customerPhone ? formatPhone(e.customerPhone) : 'them')} />
           {showBook && (
             <Link href={`/inbox/${e.id}/book`} className="flex h-[58px] w-full items-center justify-center rounded-[14px] bg-van text-[19px] font-bold text-white">Book it</Link>
           )}

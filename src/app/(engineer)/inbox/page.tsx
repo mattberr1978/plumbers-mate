@@ -56,41 +56,41 @@ const FIRST_FEW = 5;
 type Week = Awaited<ReturnType<typeof missedCallStats>>;
 
 function WeekCard({ week }: { week: Week }) {
+  // U3: nothing to say yet → say nothing.
+  if (week.missed === 0) return null;
   return (
     <section className="border-b border-steel bg-enamel px-[18px] py-3" data-testid="week-card" aria-label="This week">
       <h2 className="font-cond text-lg font-bold">This week</h2>
-      {week.missed === 0 ? (
-        <p className="text-base text-van-2">No missed calls yet this week.</p>
-      ) : (
-        <p className="text-base text-van-2">
-          <b>{week.missed}</b> {week.missed === 1 ? 'call' : 'calls'} you couldn’t answer · <b>{week.textedBack}</b> got your text back · <b>{week.enquiries}</b> became {week.enquiries === 1 ? 'an enquiry' : 'enquiries'}
-          {week.newBoilers > 0 && <> · <b>{week.newBoilers}</b> new {week.newBoilers === 1 ? 'boiler' : 'boilers'}</>}
-          {week.avgCallbackMinutes !== null && <> · called back in <b>{week.avgCallbackMinutes} min</b> on average</>}
-        </p>
-      )}
+      <p className="text-base text-van-2">
+        <b>{week.missed}</b> {week.missed === 1 ? 'call' : 'calls'} you couldn’t answer · <b>{week.textedBack}</b> got your text back · <b>{week.enquiries}</b> became {week.enquiries === 1 ? 'an enquiry' : 'enquiries'}
+        {week.newBoilers > 0 && <> · <b>{week.newBoilers}</b> new {week.newBoilers === 1 ? 'boiler' : 'boilers'}</>}
+        {week.avgCallbackMinutes !== null && <> · called back in <b>{week.avgCallbackMinutes} min</b> on average</>}
+      </p>
     </section>
   );
 }
 
-/** N2: the Inbox grouped by what to do first, with the answerphone switch in the header and + New job by the thumb. */
+/** N2: the Inbox grouped by what to do first, with the answerphone switch and + New job in the header. */
 function GroupedInbox({ eng, rows, week, newCount, all }: { eng: Awaited<ReturnType<typeof requireEngineer>>; rows: InboxRow[]; week: Week | null; newCount: number; all: boolean }) {
   const groups = groupInbox(rows);
   const toCall = rows.filter((r) => !r.waiting).length;
   return (
-    <main className="mx-auto min-h-dvh max-w-lg pb-44">
+    <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <header className="flex items-center justify-between gap-3 bg-van px-[18px] pt-3 pb-4 text-white">
         <div className="min-w-0">
           <h1 className="truncate font-cond text-[30px] leading-tight font-bold tracking-[0.01em]">{eng.businessName}</h1>
           <p className="mt-0.5 text-base text-van-mute" data-testid="to-call-back"><b className="text-white">{toCall} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}</p>
         </div>
-        <StatusBar eng={eng} now={new Date()} variant="compact" />
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <NewJobButton from="inbox" />
+          <StatusBar eng={eng} now={new Date()} variant="compact" />
+        </div>
       </header>
       {week && <WeekCard week={week} />}
       {rows.length === 0 ? (
         <div className="px-8 py-12 text-center" data-testid="inbox-empty">
           <p className="font-cond text-[26px] leading-tight font-bold">All caught up – nothing to call back.</p>
           <p className="mt-1 text-lg text-dim">Kettle on.</p>
-          <div className="mt-5"><NewJobButton from="inbox" /></div>
         </div>
       ) : (
         <div data-testid="inbox-list">
@@ -111,13 +111,6 @@ function GroupedInbox({ eng, rows, week, newCount, all }: { eng: Awaited<ReturnT
               </section>
             );
           })}
-        </div>
-      )}
-      {rows.length > 0 && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),12px)+68px)] z-30">
-          <div className="mx-auto flex max-w-lg justify-end px-4">
-            <Link href="/inbox/jobs/new?from=inbox" aria-label="New job" className="pointer-events-auto flex size-16 items-center justify-center rounded-full bg-accent font-cond text-[34px] leading-none font-bold text-van shadow-lg" data-testid="new-job">+</Link>
-          </div>
         </div>
       )}
       <AppTabs eng={eng} active="inbox" newCount={newCount} />
