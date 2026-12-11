@@ -54,12 +54,35 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 ## Ready
 
+> **Run plan (11 Dec 2026)** – **Run 6 (simplify + rounds):** U3 quick wins and SR1 service days together (they don't overlap), then SR2 once SR1 is merged.
+>
 > **Run plan (6 Dec 2026)** – Matt starts runs by job ID; builders take only what they're given.
 > - **Run 1:** D2 share, W3 notebook website, G5 fault codes, J2 add a job yourself.
 > - **Run 2 (diary):** C3 reminder the day before, C4 on my way, C5 phone calendar, C6 today's order.
 > - **Run 3 (go-live safety):** S5 security headers, S7 real timers, S8 dependency updates, T3 Monday text. (S6 needs Matt's error-tracking account first.)
 > - **Run 4 (real phones):** T1 – once Gary agrees to divert his mobile.
 > - **Run 5 (after the pilot starts):** Q1 quotes and deposits, V1 talk the record in, M2 pass a job to a mate.
+
+### U3 · Simplify – quick wins
+**Flag:** none (fixes) · **Plan:** `docs/superpowers/plans/2026-12-11-u3-simplify-quick-wins.md` – follow it task by task.
+**Why:** review 11 Dec as a plumber who doesn't love tech: the job page says things twice, the floating + covers cards, phone numbers show as +44, the answerphone switch is in two places.
+**Touches:** job page, inbox page, More, Book it header, `src/domain/job-title.ts`, journeys.
+
+### SR1 · Service days (rounds)
+**Flag:** `serviceRounds` · **Plan:** `docs/superpowers/plans/2026-12-11-sr1-service-days.md` – follow it task by task.
+**Why:** Gary tries to work in rounds but does it by hand. About 7 services a day; landlord checks in batches. Next year's visit lands on the round day for that area.
+**Touches:** settings types, `src/domain/rounds.ts`, `src/server/rebook.ts`, new Service days page, demo seed.
+
+### SR2 · Offer the round slot by text
+**Flag:** `serviceRounds` · **Needs:** SR1 · **Plan:** `docs/superpowers/plans/2026-12-11-sr2-offer-a-slot.md` – follow it task by task.
+**Why:** customers are happy to be offered a day and a time slot. YES books it, OTHER gets two choices, no reply → one nudge → "Not answered" list. One text per landlord for all their properties.
+**Touches:** `src/server/reminders.ts`, `src/server/sms.ts`, new `src/server/round-offers.ts`, migration 0026, Jobs tab Due soon.
+
+### SR3 · Round view and "Fill this day" (later – plan when SR2 is in)
+Week view by round on the Jobs tab ("Tue · Lee & Eltham · 5 of 7 · 22 min driving") and one tap to offer a day's gaps to customers in that area who are due within 8 weeks.
+
+### SR4 · "You're in Lee on Tuesday" (later)
+When a breakdown comes in from an area with a round day this week, suggest booking it then.
 
 ### J2 · Add a job yourself (work that didn't come through the app)
 **Flag:** none
