@@ -29,7 +29,7 @@ export interface NewProperty {
   sameAsCustomer?: boolean;
 }
 
-const UUID = /^[0-9a-f-]{36}$/i;
+export const UUID = /^[0-9a-f-]{36}$/i;
 const blank = (s?: string | null) => s?.trim() || null;
 const phone = (s?: string | null) => { const t = blank(s); return t ? normalisePhone(t) ?? t.replace(/[\s\-().]/g, '') : null; };
 /** "se129xx" and "SE12  9XX" both become "SE12 9XX". */
@@ -44,7 +44,7 @@ function mustBeOn(eng: Engineer) {
 }
 
 /** The columns for a customer, checked: people need a first name, agents and contractors a company name. */
-function customerValues(input: NewCustomer) {
+export function customerValues(input: NewCustomer) {
   const kind: CustomerKind = isCustomerKind(input.kind) ? input.kind : 'homeowner';
   const split = input.firstName === undefined && input.companyName === undefined ? splitName(input.name) : null;
   const firstName = blank(split ? split.firstName : input.firstName);
