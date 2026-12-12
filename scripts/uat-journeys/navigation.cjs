@@ -23,9 +23,10 @@ module.exports = async ({ BASE, g, check }) => {
 
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'More' }).click();
   await g.getByRole('heading', { name: 'More', exact: true }).waitFor({ timeout: 10000 });
-  const sw = await g.getByRole('switch', { name: 'Answerphone' }).count();
+  // U3: the answerphone switch is on the Inbox header and Working hours, not on More as well.
   await g.getByRole('link', { name: /Working hours/ }).click();
   await g.getByRole('heading', { name: 'Working hours', exact: true }).waitFor({ timeout: 10000 });
+  const sw = await g.getByRole('switch', { name: 'Answerphone' }).count();
   const backS = await backLink('More').count();
   const adminRe = /Gas safety records|Business details|Customers|Invoices|Money/;
   // N2: the bottom bar has a Customers tab; only links on the page itself count.

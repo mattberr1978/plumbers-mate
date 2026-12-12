@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { formatPhone } from '@/domain/customer';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { TZ } from '@/domain/time';
@@ -27,7 +28,7 @@ export default async function TroubleshootPage({ params, searchParams }: { param
   if (!view || (!canTroubleshoot(eng, view.enquiry) && !view.enquiry.troubleshoot)) notFound();
   const { enquiry: e, log, walk: w, timeline } = view;
   const node = w.node;
-  const who = e.customerName ?? e.customerPhone ?? 'this customer';
+  const who = e.customerName ?? (e.customerPhone ? formatPhone(e.customerPhone) : 'this customer');
   const optedOut = e.customerPhone ? await isOptedOut(db, eng.id, e.customerPhone) : false;
   const canText = e.phoneKind === 'mobile' && !!e.customerPhone && !optedOut;
   const owner = eng.branding.ownerFirstName || eng.businessName;

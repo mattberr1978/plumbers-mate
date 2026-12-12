@@ -5,7 +5,6 @@ import { PRESETS, currentPreset } from '@/domain/availability';
 import { getBusinessDetails } from '@/server/business';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
-import StatusBar from '@/components/inbox/status-bar';
 import { AppHeader, AppTabs, layoutOn } from '@/components/inbox/tabs';
 import { logoutAction } from '../../login/actions';
 
@@ -47,9 +46,9 @@ export default async function SettingsHubPage() {
       <div className={`${five ? 'space-y-4' : 'space-y-5'} px-[18px] pt-4`}>
         <section>
           <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Your calls</h2>
-          <StatusBar eng={eng} now={new Date()} variant="card" />
-          <div className="mt-2.5 overflow-hidden rounded-[12px]">
-            <Row href="/inbox/settings" title="Working hours" sub={`Calls ring you: ${hours}`} />
+          {/* U3: the answerphone switch lives on the Inbox header only. */}
+          <div className="overflow-hidden rounded-[12px]">
+            <Row href="/inbox/settings" title="Working hours" sub={hours} />
             <Row href="/inbox/settings?away=1" title="Going away" sub={away ? `Away until ${awayLabel(away)}` : (five ? 'Holiday or day off' : 'Holiday or day off – tell customers when you’re back')} alert={!!away} />
             <Row href="/inbox/settings/alerts" title="Alerts and texts" sub={five ? 'Ring time, daily summary, alerts' : 'How long it rings, your daily summary, urgent alerts'} />
           </div>
