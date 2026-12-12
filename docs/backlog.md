@@ -54,7 +54,7 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 ## Ready
 
-> **Run plan (11 Dec 2026)** – **Run 6 (simplify + rounds):** U3 quick wins and SR1 service days together (they don't overlap), then SR2 once SR1 is merged.
+> **Run plan (11 Dec 2026)** – **Run 6 (simplify + rounds):** U3 quick wins and SR1 service days together (they don't overlap), then SR2 once SR1 is merged. **Run 7:** SR3 (Tasks 1–5 can start now; Task 6 after SR2).
 >
 > **Run plan (6 Dec 2026)** – Matt starts runs by job ID; builders take only what they're given.
 > - **Run 1:** D2 share, W3 notebook website, G5 fault codes, J2 add a job yourself.
@@ -78,8 +78,11 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 **Why:** customers are happy to be offered a day and a time slot. YES books it, OTHER gets two choices, no reply → one nudge → "Not answered" list. One text per landlord for all their properties.
 **Touches:** `src/server/reminders.ts`, `src/server/sms.ts`, new `src/server/round-offers.ts`, migration 0026, Jobs tab Due soon.
 
-### SR3 · Round view and "Fill this day" (later – plan when SR2 is in)
-Week view by round on the Jobs tab ("Tue · Lee & Eltham · 5 of 7 · 22 min driving") and one tap to offer a day's gaps to customers in that area who are due within 8 weeks.
+### SR3 · Round map, driving times and "Fill this day"
+**Flag:** `serviceRounds` · **Needs:** SR1 (Tasks 1–5); SR2 for Task 6 · **Plan:** `docs/superpowers/plans/2026-12-12-sr3-round-map-and-fill.md` – follow it task by task.
+**Why:** Matt, 12 Dec: "a map of the rounds per day and driving time between each one". Each round day gets a page: map with numbered stops (OpenFreeMap, free), road minutes between stops (OpenRouteService free key; estimate if missing), Directions per stop, "Tidy the order". The Jobs tab lists coming round days; Service days gets a customer map. It also gives live engineers real travel times instead of the SE12 demo table.
+**Matt:** optional – free key from account.heigit.org → Render env `OPENROUTESERVICE_API_KEY` (+ `OPENROUTESERVICE_URL`), and `GEO=live`. Without them the demo shows realistic fake times and live shows "about" times.
+**Touches:** `src/providers/geo/`, `src/server/geo.ts`, `src/domain/route.ts`, new day page, Jobs tab, Service days page, CSP, migration 0027, `maplibre-gl`.
 
 ### SR4 · "You're in Lee on Tuesday" (later)
 When a breakdown comes in from an area with a round day this week, suggest booking it then.
