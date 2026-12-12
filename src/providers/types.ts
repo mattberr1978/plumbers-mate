@@ -1,4 +1,5 @@
 import type { ReadSurvey } from '@/domain/survey';
+import type { Point } from '@/domain/route';
 
 export interface SmsMessage { from: string; to: string; body: string }
 export interface Messenger { send(msg: SmsMessage): Promise<{ sid: string }> }
@@ -15,6 +16,19 @@ export interface TravelTime {
   minutesFrom(baseOutcode: string, destPostcode: string): Promise<number | null>;
   /** Driving minutes from one area to another (C6 day plan); null when unknown. */
   minutesBetween(fromOutcode: string, toOutcode: string): Promise<number | null>;
+}
+
+/**
+ * SR3: map points and road times. Only postcodes (and the map points they give) ever leave the app –
+ * never names, house numbers or phone numbers.
+ */
+export interface Geo {
+  /** Map points for full postcodes; ones it doesn't know are simply missing. */
+  points(postcodes: string[]): Promise<Map<string, Point>>;
+  /** The middle of a postcode district (SE12). */
+  outcodePoint(outcode: string): Promise<Point | null>;
+  /** Road minutes between every pair of points; null = no road data (use the estimate). */
+  roadMinutes(points: Point[]): Promise<(number | null)[][] | null>;
 }
 
 export interface PostcodeInfo { postcode: string; outcode: string; areaName: string | null }
@@ -56,6 +70,7 @@ export interface Providers {
   telephony: Telephony;
   transcriber: Transcriber;
   travel: TravelTime;
+  geo: Geo;
   postcodes: PostcodeLookup;
   addresses: AddressFinder;
   files: FileStore;

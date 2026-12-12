@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey, unique, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey, unique, doublePrecision, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { HeardAbout } from '@/domain/heard-about';
 import type { ContactWay } from '@/domain/new-job';
 import type { BookingSlot } from '@/domain/booking';
@@ -244,6 +244,22 @@ export const addressCache = pgTable('address_cache', {
   addresses: jsonb('addresses').$type<{ line1: string; line2: string; town: string; postcode: string }[]>().notNull(),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** SR3: map point for a postcode, kept for a year. Shared by everyone – public postcode data, nothing about anyone. */
+export const geoPoints = pgTable('geo_points', {
+  postcode: text('postcode').primaryKey(),
+  lat: doublePrecision('lat').notNull(),
+  lng: doublePrecision('lng').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** SR3: road minutes from one postcode to another, kept for 90 days. Shared, like geo_points. */
+export const driveMinutes = pgTable('drive_minutes', {
+  fromPostcode: text('from_postcode').notNull(),
+  toPostcode: text('to_postcode').notNull(),
+  minutes: integer('minutes').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.fromPostcode, t.toPostcode] })]);
 
 /** A2: how many addresses each engineer has looked up each day (London date), for the daily limit. */
 export const addressLookups = pgTable('address_lookups', {
