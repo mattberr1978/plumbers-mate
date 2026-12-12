@@ -614,5 +614,37 @@
       "No – remember my last dates",
       "Not sure yet"
     ]
+  },
+  {
+    "id": "rounds-service-window",
+    "relatesTo": [
+      "SR1",
+      "serviceRounds"
+    ],
+    "question": "For boiler services (not landlord checks), how far either side of the year can we move the visit to fit your round day?",
+    "why": "We pencil next year's service on the round day for that area. We've assumed up to 4 weeks either side; landlord gas checks are never after they're due.",
+    "type": "choice",
+    "options": [
+      "2 weeks either side",
+      "4 weeks either side",
+      "6 weeks either side",
+      "Not sure yet"
+    ]
+  },
+  {
+    "id": "rounds-visit-length",
+    "relatesTo": [
+      "SR1",
+      "serviceRounds"
+    ],
+    "question": "On a round day, how long should we allow for each service or gas check, including getting to the next one?",
+    "why": "We've assumed an hour each, back to back from your start time.",
+    "type": "choice",
+    "options": [
+      "45 minutes",
+      "1 hour",
+      "1 hour 15",
+      "1 hour 30"
+    ]
   }
 ]

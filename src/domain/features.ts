@@ -189,6 +189,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  serviceRounds: {
+    label: 'Service days (rounds)',
+    description: 'Gary picks which day he\u2019s usually in each area (More → Service days). Next year\u2019s service or gas check is pencilled in on that area\u2019s day – up to 7 a day, back to back, and a landlord\u2019s properties on the same day – never after a gas safety record is due.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

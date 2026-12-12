@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { getDb, withTenant, type Db } from './client';
 import { engineers, enquiries, type Engineer } from './schema';
-import { DEFAULT_SETTINGS } from '@/domain/types';
+import { DEFAULT_ROUNDS, DEFAULT_SETTINGS } from '@/domain/types';
 import { urgencyOf, jobTypeFromDigit } from '@/domain/jobs';
 import type { JobType } from '@/domain/types';
 import { normalisePhone, phoneKind } from '@/domain/phone';
@@ -29,7 +29,8 @@ export async function seedDemo(db: Db): Promise<boolean> {
   await db.insert(engineers).values([
     {
       ...GARY,
-      settings: DEFAULT_SETTINGS,
+      // SR1: Gary's demo service days (only used while the serviceRounds feature is on).
+      settings: { ...DEFAULT_SETTINGS, rounds: { ...DEFAULT_ROUNDS, areas: [{ outcode: 'SE12', days: [2] }, { outcode: 'SE9', days: [2] }, { outcode: 'SE3', days: [3] }, { outcode: 'SE13', days: [4] }, { outcode: 'SE6', days: [4] }] } },
       branding: {
         ownerFirstName: GARY_FIRST_NAME,
         // A made-up logo for the fictional demo business (public/demo/). Also printed on his records and invoices.
