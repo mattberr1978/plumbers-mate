@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createTestDb, withTenant, type Db } from '@/db/client';
-import { customers, documents, engineers, properties, type Engineer } from '@/db/schema';
+import { bookings, customers, documents, engineers, properties, type Engineer } from '@/db/schema';
+import { sql } from 'drizzle-orm';
+import { bookingWindow } from '@/domain/booking';
+import { fixedClock } from '@/domain/time';
+import { createFakeProviders } from '@/providers';
 import { blankRecord } from '@/domain/gsr';
 import { fakePostcodeLookup } from '@/providers/fake/geo';
-import { areaCounts, roundsOf, saveRounds } from '@/server/rounds';
+import { areaCounts, comingRoundDays, customerPins, roundsOf, saveRounds } from '@/server/rounds';
 import { insertEngineer } from '../helpers';
 
 let db: Db; let eng: Engineer; let n = 0;
@@ -69,5 +73,50 @@ describe('saving service days', () => {
 
   it('defaults: 7 a day from 9am', () => {
     expect(roundsOf(eng)).toEqual({ areas: [], perDay: 7, start: '09:00' });
+  });
+});
+
+describe('SR3: coming round days', () => {
+  const setRounds = async (settings: Record<string, unknown> = {}) => {
+    await db.update(engineers).set({ settings: { ...eng.settings, ...settings, rounds: { areas: [{ outcode: 'SE12', days: [2] }, { outcode: 'SE3', days: [3] }], perDay: 7, start: '09:00' } } }).where(eq(engineers.id, eng.id));
+    eng = await fresh();
+  };
+  const pencil = async (date: string, time: string, status: 'pencilled' | 'booked' = 'pencilled') => {
+    const { start, end } = bookingWindow(date, 'exact', 'service_cert', time);
+    const [d] = await db.insert(documents).values({ engineerId: eng.id, type: 'gas_safety_record', number: `R${++n}`, customerName: 'Lena Landlord', propertyAddress: `${n} Lee Road, SE12 8AA`, status: 'sent', keepUntil: new Date('2030-01-01') }).returning();
+    await db.insert(bookings).values({ engineerId: eng.id, documentId: d.id, bookedDate: date, slot: 'exact', exactTime: time, startAt: start, endAt: end, status });
+  };
+  beforeEach(async () => { await db.execute(sql`TRUNCATE geo_points, drive_minutes`); });
+
+  it('four weeks of round days, skipping bank holidays and away days, with "5 of 7"-style counts', async () => {
+    await setRounds({ away: { until: '2027-12-16' } });
+    await pencil('2027-12-21', '09:00');
+    await pencil('2027-12-21', '10:00', 'booked');
+    const days = await comingRoundDays(db, createFakeProviders(db), eng, fixedClock('2027-12-13T10:00:00Z'));
+    expect(days.map((d) => d.date)).toEqual(['2027-12-21', '2027-12-22', '2027-12-29', '2028-01-04', '2028-01-05']);
+    expect(days[0]).toMatchObject({ title: 'Tue 21 Dec · Lee', booked: 1, pencilled: 1, perDay: 7 });
+    expect(days[0].totalMinutes).toBeGreaterThan(0);
+    expect(days[1]).toMatchObject({ title: 'Wed 22 Dec · Blackheath', booked: 0, pencilled: 0, totalMinutes: null });
+  });
+
+  it('nothing when service days are off, or no areas are set', async () => {
+    const p = createFakeProviders(db);
+    expect(await comingRoundDays(db, p, eng, fixedClock('2027-12-13T10:00:00Z'))).toEqual([]);
+    await setRounds();
+    await db.update(engineers).set({ settings: { ...eng.settings, features: { serviceRounds: false } } }).where(eq(engineers.id, eng.id));
+    expect(await comingRoundDays(db, p, await fresh(), fixedClock('2027-12-13T10:00:00Z'))).toEqual([]);
+  });
+
+  it('customer map: one pin per postcode from properties and records, coloured by round day, and no names', async () => {
+    await setRounds();
+    await record('4 Burnt Ash Hill, SE12 0AA', '2026-11-10');
+    await record('9 Blackheath Village, SE3 9RW', '2026-11-11');
+    await record('2 Court Road, SE9 1QP', '2026-11-12');
+    await record('No postcode here', '2026-11-12');
+    const [c] = await withTenant(db, eng.id, (tx) => tx.insert(customers).values({ engineerId: eng.id, name: 'Pat Owner' }).returning());
+    await withTenant(db, eng.id, (tx) => tx.insert(properties).values({ engineerId: eng.id, customerId: c.id, address: '5 Burnt Ash Hill', postcode: 'SE12 0AA' }));
+    const pins = await customerPins(db, createFakeProviders(db), eng);
+    expect(pins.map((p) => [p.outcode, p.day]).sort()).toEqual([['SE12', 2], ['SE3', 3], ['SE9', null]]);
+    expect(JSON.stringify(pins)).not.toMatch(/Pat|Lena|Burnt|Court/);
   });
 });

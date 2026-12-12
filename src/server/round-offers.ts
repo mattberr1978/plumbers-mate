@@ -96,29 +96,54 @@ export async function sendRoundOffers(db: Db, p: Providers, eng: Engineer, clock
   }
 
   let sent = 0;
-  for (const [key, group] of groups) {
-    const phone = group[0].phone ? storedPhone(group[0].phone) : null;
-    const claimed = await withTenant(db, eng.id, (tx) =>
-      tx.insert(certReminders).values(group.map((v) => {
-        const r = gsrFromContent(v.d.content);
-        return {
-          engineerId: eng.id, documentId: v.d.id, phone: phone ?? v.phone ?? '', propertyAddress: v.address,
-          dueDate: (v.d.type === 'gas_safety_record' && r ? dueDateOf(r) : null) ?? v.b.bookedDate, status: 'skipped' as const, sentAt: now, groupKey: key,
-        };
-      })).onConflictDoNothing().returning(),
-    );
-    if (!claimed.length || !phone || phoneKind(phone) !== 'mobile' || (await isOptedOut(db, eng.id, phone))) continue;
-    const mine = group.filter((v) => claimed.some((c) => c.documentId === v.d.id));
-    const first = eng.branding.ownerFirstName || eng.businessName;
-    const body = offerText({
-      business: eng.businessName, first, area: await areaName(p, mine[0].address), date: mine[0].b.bookedDate, time: timeOf(mine[0].b),
-      addresses: mine.map((v) => firstLine(v.address)), gasSafety: mine.every((v) => v.d.type === 'gas_safety_record'),
-    });
-    if (!(await send(db, p, eng, phone, body, 'cert_reminder', 'Round offer'))) continue;
-    await withTenant(db, eng.id, (tx) => tx.update(certReminders).set({ status: 'offered' }).where(inArray(certReminders.id, claimed.map((c) => c.id))));
-    sent++;
-  }
+  for (const [key, group] of groups) if (await offerGroup(db, p, eng, key, group, now)) sent++;
   return sent;
+}
+
+/** Claim the reminder rows for one text's visits (so it only ever goes once), then send the offer. True if a text went. */
+async function offerGroup(db: Db, p: Providers, eng: Engineer, key: string, group: Visit[], now: Date): Promise<boolean> {
+  const phone = group[0].phone ? storedPhone(group[0].phone) : null;
+  const claimed = await withTenant(db, eng.id, (tx) =>
+    tx.insert(certReminders).values(group.map((v) => {
+      const r = gsrFromContent(v.d.content);
+      return {
+        engineerId: eng.id, documentId: v.d.id, phone: phone ?? v.phone ?? '', propertyAddress: v.address,
+        dueDate: (v.d.type === 'gas_safety_record' && r ? dueDateOf(r) : null) ?? v.b.bookedDate, status: 'skipped' as const, sentAt: now, groupKey: key,
+      };
+    })).onConflictDoNothing().returning(),
+  );
+  if (!claimed.length || !phone || phoneKind(phone) !== 'mobile' || (await isOptedOut(db, eng.id, phone))) return false;
+  const mine = group.filter((v) => claimed.some((c) => c.documentId === v.d.id));
+  const first = eng.branding.ownerFirstName || eng.businessName;
+  const body = offerText({
+    business: eng.businessName, first, area: await areaName(p, mine[0].address), date: mine[0].b.bookedDate, time: timeOf(mine[0].b),
+    addresses: mine.map((v) => firstLine(v.address)), gasSafety: mine.every((v) => v.d.type === 'gas_safety_record'),
+  });
+  if (!(await send(db, p, eng, phone, body, 'cert_reminder', 'Round offer'))) return false;
+  await withTenant(db, eng.id, (tx) => tx.update(certReminders).set({ status: 'offered' }).where(inArray(certReminders.id, claimed.map((c) => c.id))));
+  return true;
+}
+
+/**
+ * SR3 "Fill this day": offer one pencilled visit now rather than 5 weeks before. The same landlord's other visits that
+ * day, not offered yet, go in the same text. True if a text went.
+ */
+export async function offerVisitNow(db: Db, p: Providers, eng: Engineer, bookingId: string, clock: Clock): Promise<boolean> {
+  if (!roundOffersOn(eng)) return false;
+  const now = clock.now();
+  const rows = await withTenant(db, eng.id, async (tx) => {
+    const [me] = await tx.select({ b: bookings, d: documents }).from(bookings).innerJoin(documents, eq(bookings.documentId, documents.id))
+      .where(and(eq(bookings.id, bookingId), eq(bookings.status, 'pencilled'), inArray(documents.type, RECORD_TYPES)));
+    if (!me || me.b.bookedDate <= londonDate(now)) return null;
+    const sameDay = await tx.select({ b: bookings, d: documents }).from(bookings).innerJoin(documents, eq(bookings.documentId, documents.id))
+      .where(and(eq(bookings.status, 'pencilled'), eq(bookings.bookedDate, me.b.bookedDate), inArray(documents.type, RECORD_TYPES))).orderBy(asc(bookings.startAt));
+    const done = (await tx.select({ id: certReminders.documentId }).from(certReminders)).map((r) => r.id);
+    return { me, sameDay: sameDay.filter((x) => !done.includes(x.d.id)) };
+  });
+  if (!rows || !rows.sameDay.some((x) => x.b.id === bookingId)) return false;
+  const visits: Visit[] = rows.sameDay.map((x) => ({ ...x, address: addressOf(x.d), phone: x.d.customerPhone }));
+  const key = groupKeyOf(visits.find((v) => v.b.id === bookingId)!);
+  return offerGroup(db, p, eng, key, visits.filter((v) => groupKeyOf(v) === key), now);
 }
 
 /** Daily: one nudge 4 days after an unanswered offer; 4 days after that it goes on the "Not answered" list. */

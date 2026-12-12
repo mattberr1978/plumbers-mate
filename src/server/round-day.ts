@@ -1,0 +1,283 @@
+/**
+ * SR3: one day's round – the stops in visiting order with a map point each, the drive between them, the total,
+ * and "Tidy the order" (re-orders the visits not yet offered to customers). Map points and road minutes come from
+ * src/server/geo.ts; the maths is src/domain/route.ts.
+ */
+import { and, eq, inArray } from 'drizzle-orm';
+import type { Db } from '@/db/client';
+import { withTenant } from '@/db/client';
+import { bookings, certReminders, documents, enquiries, type Engineer } from '@/db/schema';
+import { bookingWindow, dayLabel, slotWord } from '@/domain/booking';
+import { dueDate as dueDateOf } from '@/domain/gsr';
+import { nextFreeTime, visitWindow, VISIT_MINUTES, type RecordKind } from '@/domain/rounds';
+import { londonDate, londonParts } from '@/domain/time';
+import { gsrFromContent } from '@/domain/gsr';
+import { callLink, directionsLink } from '@/domain/phone-apps';
+import { bestOrder, estimateMinutes, routeLegs, spread, type Point } from '@/domain/route';
+import { outcodeOf } from '@/domain/rounds';
+import type { Clock } from '@/domain/time';
+import type { Providers } from '@/providers';
+import { wholePostcode } from './addresses';
+import { isFeatureOn } from './features';
+import { minutesGrid, pointsFor } from './geo';
+import { roundsOf } from './rounds';
+import { offerVisitNow } from './round-offers';
+
+/** Assumed: "Tidy the order" only shows when it saves at least this many minutes of driving. */
+export const TIDY_MIN_SAVING = 10;
+/** Offers out to the customer: those visits keep their day and time. */
+const OFFERED = ['sent', 'offered', 'choosing'] as const;
+
+export interface RoundStop {
+  n: number;
+  bookingId: string;
+  name: string;
+  address: string;
+  postcode: string | null;
+  /** "9am", or "Morning" for slot bookings. */
+  time: string | null;
+  point: Point | null;
+  /** Minutes from the stop before (home for the first); null when either end has no map point. */
+  legMinutes: number | null;
+  directionsUrl: string;
+  callUrl: string | null;
+  href: string;
+  /** Pencilled in and not offered yet: "Tidy the order" can move it. */
+  movable: boolean;
+}
+
+export interface RoundDay {
+  date: string;
+  title: string;
+  base: { postcode: string; point: Point | null };
+  stops: RoundStop[];
+  totalMinutes: number;
+  estimated: boolean;
+  complete: boolean;
+  /** Minutes "Tidy the order" would save, when it's worth it (10 or more); otherwise null. */
+  tidySaves: number | null;
+}
+
+const hhmm = (d: Date) => { const m = londonParts(d).minutes; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const FULL_POSTCODE = /[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}/g;
+const postcodeIn = (text: string) => wholePostcode((text ?? '').toUpperCase().match(FULL_POSTCODE)?.pop() ?? '');
+
+/** "Lee & Eltham": the round areas for that weekday, else the areas the stops are in. */
+export async function dayTitle(p: Pick<Providers, 'postcodes'>, eng: Engineer, date: string, stopOutcodes: string[]): Promise<string> {
+  const round = roundsOf(eng).areas.filter((a) => a.days.includes(weekday(date))).map((a) => a.outcode);
+  const outcodes = round.length ? round : [...new Set(stopOutcodes)];
+  const names: string[] = [];
+  for (const oc of outcodes) {
+    const name = (await p.postcodes.lookup(oc).catch(() => null))?.areaName ?? oc;
+    if (!names.includes(name)) names.push(name);
+  }
+  return [dayLabel(date), names.join(' & ')].filter(Boolean).join(' · ');
+}
+
+interface Raw { bookingId: string; name: string; address: string; postcode: string | null; time: string | null; exactTime: string | null; phone: string | null; href: string; movable: boolean }
+
+/** That day's visits and jobs (booked and pencilled in), in booked-time order. */
+async function visitsOn(db: Db, eng: Engineer, date: string): Promise<Raw[]> {
+  return withTenant(db, eng.id, async (tx) => {
+    const rows = await tx.select({ b: bookings, e: enquiries, d: documents }).from(bookings)
+      .leftJoin(enquiries, eq(bookings.enquiryId, enquiries.id))
+      .leftJoin(documents, eq(bookings.documentId, documents.id))
+      .where(and(eq(bookings.bookedDate, date), inArray(bookings.status, ['booked', 'pencilled'])))
+      .orderBy(bookings.startAt, bookings.createdAt);
+    const docIds = rows.flatMap((r) => (r.d ? [r.d.id] : []));
+    const offered = docIds.length
+      ? (await tx.select({ id: certReminders.documentId }).from(certReminders).where(and(inArray(certReminders.documentId, docIds), inArray(certReminders.status, [...OFFERED])))).map((r) => r.id)
+      : [];
+    return rows.filter((r) => r.e || r.d).map(({ b, e, d }) => {
+      const time = cap(slotWord(b.slot, b.exactTime));
+      if (e) {
+        const address = [e.address, e.postcode].filter(Boolean).join(', ') || e.areaName || '';
+        return { bookingId: b.id, name: e.customerName ?? 'Customer', address, postcode: wholePostcode(e.postcode ?? '') ?? postcodeIn(e.address ?? ''), time, exactTime: b.exactTime, phone: e.customerPhone, href: `/inbox/${e.id}`, movable: false };
+      }
+      const address = (gsrFromContent(d!.content)?.propertyAddress || d!.propertyAddress || '').trim();
+      return {
+        bookingId: b.id, name: d!.customerName, address, postcode: postcodeIn(address), time, exactTime: b.exactTime, phone: d!.customerPhone, href: `/inbox/documents/${d!.id}`,
+        movable: b.status === 'pencilled' && b.slot === 'exact' && !!b.exactTime && !offered.includes(d!.id),
+      };
+    });
+  });
+}
+
+/** Map points for home and each stop (same-postcode pins nudged apart), and the road minutes between the mapped ones. */
+async function layout(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, raw: Raw[]) {
+  const basePc = wholePostcode(eng.basePostcode) ?? eng.basePostcode;
+  const pts = await pointsFor(db, p, [basePc, ...raw.flatMap((r) => (r.postcode ? [r.postcode] : []))]);
+  const basePoint = pts.get(basePc) ?? null;
+  // Node 0 = home; then each stop that has a point.
+  const nodes: { i: number; postcode: string; point: Point }[] = basePoint ? [{ i: -1, postcode: basePc, point: basePoint }] : [];
+  raw.forEach((r, i) => { const pt = r.postcode ? pts.get(r.postcode) : undefined; if (pt && basePoint) nodes.push({ i, postcode: r.postcode!, point: pt }); });
+  const { grid, estimated } = nodes.length > 1 ? await minutesGrid(db, p, nodes) : { grid: [] as (number | null)[][], estimated: false };
+  const shown = spread([...(basePoint ? [basePoint] : []), ...raw.map((r) => (r.postcode ? pts.get(r.postcode) ?? null : null)).filter((x): x is Point => !!x)]);
+  let k = basePoint ? 1 : 0;
+  const stopPoints = raw.map((r) => (r.postcode && pts.get(r.postcode) ? shown[k++] : null));
+  return { basePc, basePoint, nodes, grid, estimated, stopPoints };
+}
+
+/** The better order for the mapped stops (home fixed first, booked/offered visits fixed in place). */
+function tidyPlan(raw: Raw[], nodes: { i: number }[], grid: (number | null)[][]) {
+  if (nodes.length < 3) return null;
+  const locked = new Set(nodes.flatMap((nd, k) => (k > 0 && !raw[nd.i].movable ? [k] : [])));
+  const now = [...nodes.keys()];
+  const order = bestOrder(grid, locked);
+  const saved = routeLegs(now, grid, false).total - routeLegs(order, grid, false).total;
+  return { order, saved };
+}
+
+/** One round day, ready for the day page. */
+export async function roundDay(db: Db, p: Pick<Providers, 'geo' | 'postcodes'>, eng: Engineer, date: string, _clock: Clock): Promise<RoundDay> {
+  void _clock;
+  const raw = await visitsOn(db, eng, date);
+  const { basePc, basePoint, nodes, grid, estimated, stopPoints } = await layout(db, p, eng, raw);
+  const nodeOf = new Map(nodes.map((nd, k) => [nd.i, k]));
+  let prev: number | null = basePoint ? 0 : null;
+  let total = 0;
+  let complete = !!basePoint;
+  const stops: RoundStop[] = raw.map((r, i) => {
+    const k = nodeOf.get(i);
+    let leg: number | null = null;
+    if (k === undefined) complete = false;
+    else {
+      leg = prev !== null ? grid[prev][k] : null;
+      if (leg === null) complete = false; else total += leg;
+      prev = k;
+    }
+    return {
+      n: i + 1, bookingId: r.bookingId, name: r.name, address: r.address, postcode: r.postcode, time: r.time, point: stopPoints[i], legMinutes: leg,
+      directionsUrl: directionsLink(r.address || r.postcode || ''), callUrl: r.phone ? callLink(r.phone) : null, href: r.href, movable: r.movable,
+    };
+  });
+  const plan = isFeatureOn(eng, 'serviceRounds') ? tidyPlan(raw, nodes, grid) : null;
+  const title = await dayTitle(p, eng, date, raw.flatMap((r) => (r.postcode ? [outcodeOf(r.postcode) ?? ''] : [])).filter(Boolean));
+  return {
+    date, title, base: { postcode: basePc, point: basePoint }, stops, totalMinutes: total, estimated, complete: complete && raw.length > 0,
+    tidySaves: plan && plan.saved >= TIDY_MIN_SAVING ? plan.saved : null,
+  };
+}
+
+/** "Tidy the order": visits not yet offered swap times so the driving is shorter. Booked and offered ones stay put. */
+export async function tidyOrder(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, date: string, clock: Clock): Promise<{ moved: number; savedMinutes: number }> {
+  if (!isFeatureOn(eng, 'serviceRounds')) return { moved: 0, savedMinutes: 0 };
+  const raw = await visitsOn(db, eng, date);
+  const { nodes, grid } = await layout(db, p, eng, raw);
+  const plan = tidyPlan(raw, nodes, grid);
+  if (!plan || plan.saved < TIDY_MIN_SAVING) return { moved: 0, savedMinutes: 0 };
+  // The movable visits' times, earliest first, handed out in the new order.
+  const movablePositions = [...nodes.keys()].filter((k) => k > 0 && raw[nodes[k].i].movable);
+  const times = movablePositions.map((k) => raw[nodes[k].i].exactTime!).sort();
+  const now = clock.now();
+  let moved = 0;
+  await withTenant(db, eng.id, async (tx) => {
+    let t = 0;
+    for (let pos = 1; pos < plan.order.length; pos++) {
+      const r = raw[nodes[plan.order[pos]].i];
+      if (!r.movable) continue;
+      const time = times[t++];
+      if (time === r.exactTime) continue;
+      const { start, end } = bookingWindow(date, 'exact', 'service_cert', time);
+      await tx.update(bookings).set({ exactTime: time, startAt: start, endAt: end, updatedAt: now }).where(and(eq(bookings.id, r.bookingId), eq(bookings.status, 'pencilled')));
+      moved++;
+    }
+  });
+  return { moved, savedMinutes: plan.saved };
+}
+
+/** Assumed: "Fill this day" lists at most this many nearby customers (the nearest ones). */
+export const FILL_LIST_MAX = 10;
+
+export interface FillCandidate { documentId: string; name: string; address: string; outcode: string; dueDate: string; minutesFromNearestStop: number | null }
+
+const RECORD_TYPES: RecordKind[] = ['gas_safety_record', 'service_record'];
+
+/** How many more visits fit on that day. */
+async function gapsOn(db: Db, eng: Engineer, date: string): Promise<{ gaps: number; raw: Raw[] }> {
+  const raw = await visitsOn(db, eng, date);
+  return { gaps: Math.max(0, roundsOf(eng).perDay - raw.length), raw };
+}
+
+/**
+ * SR3 "Fill this day": customers whose next visit could be on this day (inside its window), in that weekday's round
+ * areas, not booked and never offered, nearest to the day's stops first. Empty when the day is full or past.
+ */
+export async function fillCandidates(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, date: string, clock: Clock): Promise<FillCandidate[]> {
+  if (!isFeatureOn(eng, 'serviceRounds') || date <= londonDate(clock.now())) return [];
+  const areas = roundsOf(eng).areas.filter((a) => a.days.includes(weekday(date))).map((a) => a.outcode);
+  if (!areas.length) return [];
+  const { gaps, raw } = await gapsOn(db, eng, date);
+  if (!gaps) return [];
+  const { docs, taken, asked } = await withTenant(db, eng.id, async (tx) => ({
+    docs: await tx.select().from(documents).where(and(inArray(documents.type, RECORD_TYPES), inArray(documents.status, ['sent', 'paid']))),
+    taken: await tx.select({ id: bookings.documentId, status: bookings.status, date: bookings.bookedDate }).from(bookings).where(inArray(bookings.status, ['booked', 'pencilled'])),
+    asked: (await tx.select({ id: certReminders.documentId }).from(certReminders)).map((r) => r.id),
+  }));
+  // The newest record for each property only.
+  const newest = new Map<string, { d: typeof docs[number]; checkDate: string; address: string }>();
+  for (const d of docs) {
+    const r = gsrFromContent(d.content);
+    const address = (r?.propertyAddress || d.propertyAddress || '').trim();
+    if (!r || !address) continue;
+    const key = address.toLowerCase().replace(/\s+/g, ' ');
+    const had = newest.get(key);
+    if (!had || had.checkDate < r.checkDate) newest.set(key, { d, checkDate: r.checkDate, address });
+  }
+  const list: (Omit<FillCandidate, 'minutesFromNearestStop'> & { postcode: string | null })[] = [];
+  for (const { d, address } of newest.values()) {
+    const r = gsrFromContent(d.content)!;
+    const oc = outcodeOf(address);
+    if (!oc || !areas.includes(oc) || asked.includes(d.id)) continue;
+    if (taken.some((b) => b.id === d.id && (b.status === 'booked' || b.date === date))) continue;
+    const due = dueDateOf(r);
+    const win = visitWindow(d.type as RecordKind, r.checkDate, due);
+    if (date < win.earliest || date > win.latest) continue;
+    list.push({ documentId: d.id, name: d.customerName, address, outcode: oc, dueDate: due ?? win.latest, postcode: postcodeIn(address) });
+  }
+  if (!list.length) return [];
+  const basePc = wholePostcode(eng.basePostcode) ?? eng.basePostcode;
+  const stopPcs = [basePc, ...raw.flatMap((r) => (r.postcode ? [r.postcode] : []))];
+  const pts = await pointsFor(db, p, [...stopPcs, ...list.flatMap((c) => (c.postcode ? [c.postcode] : []))]);
+  const stopPts = stopPcs.flatMap((pc) => (pts.get(pc) ? [pts.get(pc)!] : []));
+  const out = list.map(({ postcode, ...c }) => {
+    const pt = postcode ? pts.get(postcode) : undefined;
+    return { ...c, minutesFromNearestStop: pt && stopPts.length ? Math.min(...stopPts.map((s) => estimateMinutes(s, pt))) : null };
+  });
+  return out.sort((a, b) => (a.minutesFromNearestStop ?? 999) - (b.minutesFromNearestStop ?? 999) || a.dueDate.localeCompare(b.dueDate)).slice(0, FILL_LIST_MAX);
+}
+
+/**
+ * SR3 "Fill this day": put each picked customer's next visit on this day at the next free time (moving the visit
+ * already pencilled in, or pencilling one in) and send the SR2 offer text now. A landlord's properties share one text.
+ * Never more than the day's gaps. Returns how many visits were put on the day.
+ */
+export async function fillDay(db: Db, p: Providers, eng: Engineer, date: string, documentIds: string[], clock: Clock): Promise<number> {
+  const allowed = new Set((await fillCandidates(db, p, eng, date, clock)).map((c) => c.documentId));
+  const picked = [...new Set(documentIds)].filter((id) => allowed.has(id));
+  if (!picked.length) return 0;
+  const r = roundsOf(eng);
+  const now = clock.now();
+  const placed: string[] = [];
+  await withTenant(db, eng.id, async (tx) => {
+    for (const documentId of picked) {
+      const onDay = await tx.select().from(bookings).where(and(eq(bookings.bookedDate, date), inArray(bookings.status, ['booked', 'pencilled'])));
+      const taken = onDay.map((b) => ({ date, time: b.exactTime ?? hhmm(b.startAt), minutes: Math.round((b.endAt.getTime() - b.startAt.getTime()) / 60000) || VISIT_MINUTES }));
+      const time = nextFreeTime(r, date, taken);
+      if (!time) break;
+      const { start, end } = bookingWindow(date, 'exact', 'service_cert', time);
+      const [had] = await tx.select().from(bookings).where(and(eq(bookings.documentId, documentId), eq(bookings.status, 'pencilled'))).orderBy(bookings.startAt).limit(1);
+      if (had) {
+        await tx.update(bookings).set({ bookedDate: date, slot: 'exact', exactTime: time, startAt: start, endAt: end, updatedAt: now }).where(eq(bookings.id, had.id));
+        placed.push(had.id);
+      } else {
+        const [row] = await tx.insert(bookings).values({ engineerId: eng.id, enquiryId: null, documentId, status: 'pencilled', bookedDate: date, slot: 'exact', exactTime: time, startAt: start, endAt: end, createdAt: now, updatedAt: now }).returning();
+        placed.push(row.id);
+      }
+    }
+  });
+  for (const id of placed) await offerVisitNow(db, p, eng, id, clock);
+  return placed.length;
+}
