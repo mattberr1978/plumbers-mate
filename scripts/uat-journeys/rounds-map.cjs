@@ -47,7 +47,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
     await g.goto(`${BASE}${h}`);
     const fill = g.getByTestId('fill-day');
     if (!(await wait(fill, 3000))) continue;
-    if (!(await fill.innerText()).includes('Fiona')) continue;
+    if (!((await fill.textContent()) ?? '').includes('Fiona')) continue; // folded shut, so not innerText
     found = h;
     await fill.locator('summary').click();
     for (const box of await fill.locator('input[type=checkbox]').all()) await box.setChecked(false);

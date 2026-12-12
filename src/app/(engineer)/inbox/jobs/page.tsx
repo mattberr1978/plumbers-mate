@@ -102,26 +102,41 @@ function Days({ days, eng, phoneAppsOn, Heading = 'h2' }: { days: JobDay[]; eng:
 }
 
 /** SR3: the coming round days, how full each is, and the driving – each opens its day page. */
+function RoundRow({ d }: { d: ComingRoundDay }) {
+  return (
+    <li className="border-b border-steel">
+      <Link href={`/inbox/jobs/day/${d.date}`} className="flex min-h-[60px] items-center gap-3 px-[18px] py-2 active:bg-enamel" data-testid="round-row">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-cond text-[21px] leading-tight font-bold">{d.title}</span>
+          <span className="block text-base text-van-2">
+            {d.booked + d.pencilled} of {d.perDay}{d.totalMinutes !== null ? ` · ${d.estimated ? 'about ' : ''}${d.totalMinutes} min driving` : ''}
+          </span>
+        </span>
+        <span aria-hidden className="text-2xl text-dim">›</span>
+      </Link>
+    </li>
+  );
+}
+
+/** Assumed: the next 3 round days show; the rest of the 4 weeks fold away so "This week" stays near the top. */
+const ROUNDS_SHOWN = 3;
+
+/** SR3: the coming round days, how full each is, and the driving – each opens its day page. */
 function YourRounds({ days }: { days: ComingRoundDay[] }) {
   if (days.length === 0) return null;
+  const rest = days.slice(ROUNDS_SHOWN);
   return (
     <section aria-labelledby="your-rounds" data-testid="your-rounds">
       <h2 id="your-rounds" className="px-[18px] pt-6 pb-1.5 font-cond text-[24px] font-bold">Your rounds</h2>
       <ul className="bg-white">
-        {days.map((d) => (
-          <li key={d.date} className="border-b border-steel">
-            <Link href={`/inbox/jobs/day/${d.date}`} className="flex min-h-[60px] items-center gap-3 px-[18px] py-2 active:bg-enamel" data-testid="round-row">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-cond text-[21px] leading-tight font-bold">{d.title}</span>
-                <span className="block text-base text-van-2">
-                  {d.booked + d.pencilled} of {d.perDay}{d.totalMinutes !== null ? ` · ${d.estimated ? 'about ' : ''}${d.totalMinutes} min driving` : ''}
-                </span>
-              </span>
-              <span aria-hidden className="text-2xl text-dim">›</span>
-            </Link>
-          </li>
-        ))}
+        {days.slice(0, ROUNDS_SHOWN).map((d) => <RoundRow key={d.date} d={d} />)}
       </ul>
+      {rest.length > 0 && (
+        <details className="bg-white" data-testid="more-rounds">
+          <summary className="flex min-h-12 cursor-pointer items-center px-[18px] font-bold text-van underline">{rest.length} more round {rest.length === 1 ? 'day' : 'days'}</summary>
+          <ul>{rest.map((d) => <RoundRow key={d.date} d={d} />)}</ul>
+        </details>
+      )}
     </section>
   );
 }

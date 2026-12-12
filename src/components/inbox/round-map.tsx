@@ -53,9 +53,12 @@ export default function RoundMap({ pins, line = false, height = '45dvh', testId 
       }
       const bounds = new maplibregl.LngLatBounds();
       for (const pin of pins) bounds.extend([pin.point.lng, pin.point.lat]);
-      map.fitBounds(bounds, { padding: 40, maxZoom: 15, duration: 0 });
+      const m = map;
+      // Fit once the box has its real size (and again when the style has loaded), so every pin shows.
+      const fit = () => { m.resize(); m.fitBounds(bounds, { padding: { top: 40, bottom: 64, left: 40, right: 40 }, maxZoom: 15, duration: 0 }); };
+      requestAnimationFrame(fit);
+      m.on('load', fit);
       if (line && pins.length > 1) {
-        const m = map;
         m.on('load', () => {
           m.addSource('route', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pins.map((p) => [p.point.lng, p.point.lat]) } } });
           m.addLayer({ id: 'route', type: 'line', source: 'route', paint: { 'line-color': '#c2410c', 'line-width': 4, 'line-opacity': 0.8 } });
