@@ -191,7 +191,7 @@ export const FEATURES = {
   },
   serviceRounds: {
     label: 'Service days (rounds)',
-    description: 'Gary picks which day he\u2019s usually in each area (More → Service days). Next year\u2019s service or gas check is pencilled in on that area\u2019s day – up to 7 a day, back to back, and a landlord\u2019s properties on the same day – never after a gas safety record is due.',
+    description: 'Gary picks which day he\u2019s usually in each area (More → Service days). Next year\u2019s service or gas check is pencilled in on that area\u2019s day – up to 7 a day, back to back, and a landlord\u2019s properties on the same day – never after a gas safety record is due. 5 weeks before, the customer is offered that day by text (YES books it, OTHER gets two more days); no reply after a nudge puts them on Jobs → "Not answered".',
     demo: true,
     live: false,
   },

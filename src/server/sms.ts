@@ -12,6 +12,8 @@ import { isYes } from '@/domain/reminders';
 import { isChange } from '@/domain/rebook';
 import { confirmPencilled, linkChangeToEnquiry, pencilledForReminder } from './rebook';
 import { longDate } from '@/domain/gsr';
+import { isFeatureOn } from './features';
+import { answerRoundOffer } from './round-offers';
 
 const STOP_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
 
@@ -41,6 +43,9 @@ async function processSms(db: Db, p: Providers, eng: Engineer, form: URLSearchPa
     });
     return;
   }
+
+  // SR2: a reply to a round offer (YES, OTHER, 1/2, CALL) is dealt with there; anything else carries on as before.
+  if (isFeatureOn(eng, 'serviceRounds') && (await answerRoundOffer(db, p, eng, from, body, sid, clock))) return;
 
   // A YES to a "your gas safety check is due" text becomes a service job for that property (R4).
   const reminder = isYes(body) ? await claimReminderReply(db, eng, from, clock) : null;

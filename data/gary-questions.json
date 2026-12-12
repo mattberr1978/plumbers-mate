@@ -646,5 +646,21 @@
       "1 hour 15",
       "1 hour 30"
     ]
+  },
+  {
+    "id": "round-offer-timing",
+    "relatesTo": [
+      "SR2",
+      "serviceRounds"
+    ],
+    "question": "How far ahead should we text a customer to offer them your round day?",
+    "why": "We've assumed 5 weeks before the visit, one reminder 4 days later if they don't answer, and 4 days after that they go on your \"Not answered\" list to ring.",
+    "type": "choice",
+    "options": [
+      "3 weeks",
+      "4 weeks",
+      "5 weeks",
+      "6 weeks"
+    ]
   }
 ]
