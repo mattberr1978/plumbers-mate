@@ -10,6 +10,11 @@ const schema = z.object({
   CRON_SECRET: z.string().default('dev-cron-secret'),
   /** Checks webhooks really come from Twilio. Set in Render's settings only – never in code. */
   TWILIO_AUTH_TOKEN: z.string().optional(),
+  /** SR3: "live" = real map points (postcodes.io) and road times (OpenRouteService, if its key is set). Anything else = the demo's fake. */
+  GEO: z.string().default('fake'),
+  /** SR3: OpenRouteService key and address. Set in Render's settings only – never in code. Without both, times are "about". */
+  OPENROUTESERVICE_API_KEY: z.string().optional(),
+  OPENROUTESERVICE_URL: z.string().optional(),
 });
 
 export type Config = Omit<z.infer<typeof schema>, 'APP_URL'> & { APP_URL: string };

@@ -22,6 +22,8 @@ import { DateFilter } from '@/components/inbox/date-filter';
 import { callLink, directionsLink } from '@/domain/phone-apps';
 import { NewJobButton } from '@/components/inbox/new-job-button';
 import { splitJobDays } from '@/domain/layout-hubs';
+import { comingRoundDays, type ComingRoundDay } from '@/server/rounds';
+import { config } from '@/config';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Jobs' };
@@ -79,15 +81,64 @@ function JobItem({ j, eng, phoneAppsOn }: { j: JobRow; eng: Engineer; phoneAppsO
 }
 
 function Days({ days, eng, phoneAppsOn, Heading = 'h2' }: { days: JobDay[]; eng: Engineer; phoneAppsOn: boolean; Heading?: 'h2' | 'h3' }) {
+  const maps = isFeatureOn(eng, 'serviceRounds');
   return days.map((d, i) => (
     <section key={d.date} aria-labelledby={`day-${d.date}`}>
       {d.later && !days[i - 1]?.later && <p className="mt-3 border-t-2 border-steel px-[18px] pt-3 text-[15px] font-bold text-dim">After this week</p>}
-      <Heading id={`day-${d.date}`} className="px-[18px] pt-4 pb-1.5 font-cond text-[22px] font-semibold text-dim">{d.label}</Heading>
+      {maps ? (
+        <div className="flex items-baseline justify-between gap-3 px-[18px] pt-4 pb-1.5">
+          <Heading id={`day-${d.date}`} className="font-cond text-[22px] font-semibold text-dim">{d.label}</Heading>
+          {/* SR3: that day's map and driving times. */}
+          <Link href={`/inbox/jobs/day/${d.date}`} className="flex min-h-11 items-center font-bold text-van underline" data-testid="day-map-link">Map &amp; route ›</Link>
+        </div>
+      ) : (
+        <Heading id={`day-${d.date}`} className="px-[18px] pt-4 pb-1.5 font-cond text-[22px] font-semibold text-dim">{d.label}</Heading>
+      )}
       <ul className="bg-white">
         {d.jobs.map((j) => <JobItem key={j.bookingId} j={j} eng={eng} phoneAppsOn={phoneAppsOn} />)}
       </ul>
     </section>
   ));
+}
+
+/** SR3: the coming round days, how full each is, and the driving – each opens its day page. */
+function RoundRow({ d }: { d: ComingRoundDay }) {
+  return (
+    <li className="border-b border-steel">
+      <Link href={`/inbox/jobs/day/${d.date}`} className="flex min-h-[60px] items-center gap-3 px-[18px] py-2 active:bg-enamel" data-testid="round-row">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-cond text-[21px] leading-tight font-bold">{d.title}</span>
+          <span className="block text-base text-van-2">
+            {d.booked + d.pencilled} of {d.perDay}{d.totalMinutes !== null ? ` · ${d.estimated ? 'about ' : ''}${d.totalMinutes} min driving` : ''}
+          </span>
+        </span>
+        <span aria-hidden className="text-2xl text-dim">›</span>
+      </Link>
+    </li>
+  );
+}
+
+/** Assumed: the next 3 round days show; the rest of the 4 weeks fold away so "This week" stays near the top. */
+const ROUNDS_SHOWN = 3;
+
+/** SR3: the coming round days, how full each is, and the driving – each opens its day page. */
+function YourRounds({ days }: { days: ComingRoundDay[] }) {
+  if (days.length === 0) return null;
+  const rest = days.slice(ROUNDS_SHOWN);
+  return (
+    <section aria-labelledby="your-rounds" data-testid="your-rounds">
+      <h2 id="your-rounds" className="px-[18px] pt-6 pb-1.5 font-cond text-[24px] font-bold">Your rounds</h2>
+      <ul className="bg-white">
+        {days.slice(0, ROUNDS_SHOWN).map((d) => <RoundRow key={d.date} d={d} />)}
+      </ul>
+      {rest.length > 0 && (
+        <details className="bg-white" data-testid="more-rounds">
+          <summary className="flex min-h-12 cursor-pointer items-center px-[18px] font-bold text-van underline">{rest.length} more round {rest.length === 1 ? 'day' : 'days'}</summary>
+          <ul>{rest.map((d) => <RoundRow key={d.date} d={d} />)}</ul>
+        </details>
+      )}
+    </section>
+  );
 }
 
 function Pencilled({ pencilled, today, soft }: { pencilled: JobDay[]; today: string; soft?: boolean }) {
@@ -205,6 +256,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const pencilled = await listJobs(db, eng, systemClock, { pencilled: true });
   const today = londonDate(systemClock.now());
   const plan = range ? null : await planToday(db, getProviders(db), eng, systemClock);
+  // SR3: the demo's road times are free; for real engineers the list uses cached times only (the day page fetches them).
+  const rounds = range ? [] : await comingRoundDays(db, getProviders(db), eng, systemClock, 4, { askRoad: config().GEO !== 'live' });
 
   if (layoutOn(eng)) {
     // N3: Today first (with the day plan and On my way), then this week, then pencilled in and due soon; dates behind Find a date.
@@ -243,6 +296,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                     <p className="mx-[18px] rounded-[12px] bg-white px-4 py-5 text-center text-lg text-dim" data-testid={days.length === 0 ? 'jobs-empty' : 'today-empty'}><NothingToday waiting={waiting} /></p>
                   )}
                 </section>
+                <YourRounds days={rounds} />
                 {split.week.length + split.later.length > 0 && (
                   <section aria-labelledby="jobs-week-title" data-testid="jobs-week">
                     <h2 id="jobs-week-title" className="px-[18px] pt-6 font-cond text-[24px] font-bold">This week</h2>
@@ -269,6 +323,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       {moved && <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">Moved ✓</p>}
       {booking && <DateFilter path="/inbox/jobs" chips={JOB_CHIPS} state={sp} jump resultCount={days.length} active={Boolean(range)} />}
       {plan && <DayPlan plan={plan} />}
+      <YourRounds days={rounds} />
       {booking && (days.length === 0 ? (
         range ? null : (
         <p className="px-8 py-12 text-center text-lg text-dim" data-testid="jobs-empty">

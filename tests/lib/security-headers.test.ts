@@ -31,4 +31,11 @@ describe('securityHeaders', () => {
     expect(p).toContain('camera=(self)');
     expect(p).toContain('microphone=(self)');
   });
+  it('lets the round map load OpenFreeMap tiles in a worker, and nothing else new', () => {
+    const csp = get(prod, 'Content-Security-Policy');
+    expect(csp).toContain("connect-src 'self' https://tiles.openfreemap.org");
+    expect(csp).toContain("img-src 'self' data: blob: https://tiles.openfreemap.org");
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).not.toMatch(/script-src[^;]*https:/);
+  });
 });
