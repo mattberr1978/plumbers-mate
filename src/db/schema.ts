@@ -148,10 +148,19 @@ export const certReminders = pgTable('cert_reminders', {
   phone: text('phone').notNull(),
   propertyAddress: text('property_address').notNull(),
   dueDate: text('due_date').notNull(),
-  /** sent = waiting for a reply; replied = they said YES; skipped = couldn't text them. */
-  status: text('status').$type<'sent' | 'replied' | 'skipped'>().notNull().default('sent'),
+  /**
+   * sent = waiting for a reply; replied = they said YES; skipped = couldn't text them.
+   * SR2 round offers: offered = waiting; choosing = sent two other days; unanswered = no reply after the nudge.
+   */
+  status: text('status').$type<'sent' | 'replied' | 'skipped' | 'offered' | 'choosing' | 'unanswered'>().notNull().default('sent'),
   enquiryId: uuid('enquiry_id').references(() => enquiries.id),
   sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  /** SR2: when the one nudge went. */
+  nudgedAt: timestamp('nudged_at', { withTimezone: true }),
+  /** SR2: the other days offered after OTHER (first visit's start time). */
+  choices: jsonb('choices').$type<{ date: string; time: string }[]>().notNull().default([]),
+  /** SR2: customer phone + visit day; a landlord's properties on the same day share one text. */
+  groupKey: text('group_key'),
 });
 
 export const customers = pgTable('customers', {

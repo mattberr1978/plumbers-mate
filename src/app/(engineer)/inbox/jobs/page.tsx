@@ -19,7 +19,7 @@ import { londonDate } from '@/domain/time';
 import { onMyWayAction, movePencilledAction, removePencilledAction } from './actions';
 import { JOB_CHIPS, parseRange } from '@/domain/date-range';
 import { DateFilter } from '@/components/inbox/date-filter';
-import { directionsLink } from '@/domain/phone-apps';
+import { callLink, directionsLink } from '@/domain/phone-apps';
 import { NewJobButton } from '@/components/inbox/new-job-button';
 import { splitJobDays } from '@/domain/layout-hubs';
 
@@ -125,9 +125,41 @@ function Pencilled({ pencilled, today, soft }: { pencilled: JobDay[]; today: str
   );
 }
 
-function DueSoonList({ dueSoon }: { dueSoon: DueSoon }) {
-  if (dueSoon.length === 0) return null;
+const STATE_WORDS = { offered: ' · Day offered', choosing: ' · Picking another day', booked: ' · Booked', unanswered: '' } as const;
+
+/** SR2: round offers with no reply after the nudge – Gary rings them. */
+function NotAnswered({ rows }: { rows: DueSoon }) {
+  if (rows.length === 0) return null;
   return (
+    <section aria-labelledby="not-answered" data-testid="not-answered">
+      <h2 id="not-answered" className="px-[18px] pt-6 pb-1.5 font-cond text-[22px] font-semibold text-dim">Not answered – give them a ring</h2>
+      <ul className="bg-white">
+        {rows.map((d) => {
+          const tel = d.phone ? callLink(d.phone) : null;
+          return (
+            <li key={d.documentId} className="flex items-center gap-3 border-b border-steel px-[18px] py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-cond text-[23px] leading-[1.05] font-bold">{d.name}</span>
+                <span className="mt-0.5 block truncate text-base text-van-2">{d.address}</span>
+                {d.offered && <span className="block text-sm text-dim">Offered {d.offered}</span>}
+              </span>
+              {tel && <a href={tel} className="flex min-h-12 items-center rounded-[12px] bg-van px-4 font-cond text-lg font-bold text-white">Call</a>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function DueSoonList({ dueSoon: all }: { dueSoon: DueSoon }) {
+  const unanswered = all.filter((d) => d.state === 'unanswered');
+  const dueSoon = all.filter((d) => d.state !== 'unanswered');
+  if (all.length === 0) return null;
+  return (
+    <>
+    <NotAnswered rows={unanswered} />
+    {dueSoon.length > 0 && (
     <section aria-labelledby="due-soon" data-testid="due-soon">
       <h2 id="due-soon" className="px-[18px] pt-6 pb-1.5 font-cond text-[22px] font-semibold text-dim">Due soon</h2>
       <ul className="bg-white">
@@ -137,7 +169,7 @@ function DueSoonList({ dueSoon }: { dueSoon: DueSoon }) {
               <span className="block truncate font-cond text-[23px] leading-[1.05] font-bold">{d.name}</span>
               <span className="mt-0.5 block truncate text-base text-van-2">{d.address}</span>
               <span className={`block text-sm ${d.days < 0 ? 'font-bold text-alarm' : 'text-dim'}`}>
-                {dueLabel(d.days)} · {longDate(d.dueDate)}{d.asked ? ' · Said YES' : d.reminded ? ' · Reminder sent' : ''}
+                {dueLabel(d.days)} · {longDate(d.dueDate)}{d.state ? `${STATE_WORDS[d.state]}${d.offered ? ` ${d.offered}` : ''}` : d.asked ? ' · Said YES' : d.reminded ? ' · Reminder sent' : ''}
               </span>
             </span>
             <form action={bookInDueAction.bind(null, d.documentId)}>
@@ -147,6 +179,8 @@ function DueSoonList({ dueSoon }: { dueSoon: DueSoon }) {
         ))}
       </ul>
     </section>
+    )}
+    </>
   );
 }
 

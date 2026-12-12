@@ -1,7 +1,9 @@
-import { and, desc, eq, gte } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
-import { certReminders, documents, engineers, enquiries, type Engineer } from '@/db/schema';
+import { bookings, certReminders, documents, engineers, enquiries, type Engineer } from '@/db/schema';
+import { dayLabel } from '@/domain/booking';
+import { windowWords } from '@/domain/round-offer';
 import { gsrFromContent, longDate, nextDue } from '@/domain/gsr';
 import { DUE_SOON_DAYS, REMIND_DAYS, REPLY_WINDOW_DAYS, daysUntil, pencilledReminderText, reminderText } from '@/domain/reminders';
 import { phoneKind, storedPhone } from '@/domain/phone';
@@ -10,7 +12,8 @@ import { londonDate } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { createOrAttachEnquiry, isOptedOut, recordOutbound } from './enquiries';
 import { isFeatureOn } from './features';
-import { pencilledServices, pencilledWhen } from './rebook';
+import { pencilledServices, pencilledWhen, rebookOn } from './rebook';
+import { nudgeRoundOffers, sendRoundOffers } from './round-offers';
 
 export const remindersOn = (eng: Engineer) => isFeatureOn(eng, 'certReminders') && isFeatureOn(eng, 'certificates') && isFeatureOn(eng, 'paperwork');
 
@@ -26,6 +29,12 @@ export interface DueRecord {
   /** They replied YES. */
   asked: boolean;
   enquiryId: string | null;
+  /** Gas safety record, or (SR2, service days on) a boiler service with next year's visit in the diary. */
+  kind: 'gas_safety_record' | 'service_record';
+  /** SR2 (service days on): where the round offer has got to; null otherwise. */
+  state: 'offered' | 'booked' | 'choosing' | 'unanswered' | null;
+  /** SR2: the day offered, "Tue 11 Jan 9–11am", while the offer is open. */
+  offered: string | null;
 }
 
 /** The latest sent record for each property, with when it is next due. Older versions and drafts don't count. */
@@ -52,6 +61,7 @@ async function latestPerProperty(db: Db, eng: Engineer, clock: Clock): Promise<D
       documentId: doc.id, name: doc.customerName, phone: doc.customerPhone,
       address: (gsrFromContent(doc.content)!.propertyAddress).trim(), dueDate, days: daysUntil(dueDate, today),
       reminded: !!rem && rem.status !== 'skipped', asked: rem?.status === 'replied', enquiryId: rem?.enquiryId ?? null,
+      kind: 'gas_safety_record' as const, state: null, offered: null,
     };
   });
 }
@@ -59,7 +69,41 @@ async function latestPerProperty(db: Db, eng: Engineer, clock: Clock): Promise<D
 /** The "Due soon" list for the Jobs tab: due within 60 days, or already overdue. Soonest first. */
 export async function listDueSoon(db: Db, eng: Engineer, clock: Clock): Promise<DueRecord[]> {
   if (!remindersOn(eng)) return [];
-  return (await latestPerProperty(db, eng, clock)).filter((d) => d.days <= DUE_SOON_DAYS).sort((a, b) => a.days - b.days);
+  const all = await latestPerProperty(db, eng, clock);
+  if (isFeatureOn(eng, 'serviceRounds') && rebookOn(eng)) await withRounds(db, eng, clock, all);
+  return all.filter((d) => d.days <= DUE_SOON_DAYS).sort((a, b) => a.days - b.days);
+}
+
+/** SR2: add boiler service visits in the diary, and where each round offer has got to. */
+async function withRounds(db: Db, eng: Engineer, clock: Clock, list: DueRecord[]): Promise<void> {
+  const today = londonDate(clock.now());
+  const rows = await withTenant(db, eng.id, async (tx) => ({
+    visits: await tx.select({ b: bookings, d: documents }).from(bookings).innerJoin(documents, eq(bookings.documentId, documents.id))
+      .where(inArray(bookings.status, ['pencilled', 'booked'])),
+    rems: await tx.select().from(certReminders),
+  }));
+  const services = new Map<string, (typeof rows.visits)[number]>();
+  for (const v of rows.visits) {
+    if (v.d.type !== 'service_record' || (v.d.status !== 'sent' && v.d.status !== 'paid')) continue;
+    const key = (gsrFromContent(v.d.content)?.propertyAddress ?? v.d.propertyAddress ?? '').trim().toLowerCase();
+    const cur = services.get(key);
+    if (key && (!cur || v.d.createdAt > cur.d.createdAt)) services.set(key, v);
+  }
+  for (const { b, d } of services.values()) {
+    const rem = rows.rems.find((x) => x.documentId === d.id);
+    list.push({
+      documentId: d.id, name: d.customerName, phone: d.customerPhone, address: (gsrFromContent(d.content)?.propertyAddress ?? d.propertyAddress ?? '').trim(),
+      dueDate: b.bookedDate, days: daysUntil(b.bookedDate, today), reminded: !!rem && rem.status !== 'skipped', asked: rem?.status === 'replied',
+      enquiryId: rem?.enquiryId ?? null, kind: 'service_record', state: null, offered: null,
+    });
+  }
+  for (const item of list) {
+    const rem = rows.rems.find((x) => x.documentId === item.documentId);
+    const visit = rows.visits.find((v) => v.b.documentId === item.documentId);
+    const open = rem && (rem.status === 'offered' || rem.status === 'choosing' || rem.status === 'unanswered') ? rem.status : null;
+    item.state = open ?? (visit?.b.status === 'booked' ? 'booked' : null);
+    if (open && visit) item.offered = `${dayLabel(visit.b.bookedDate)} ${windowWords(visit.b.exactTime ?? '09:00')}`;
+  }
 }
 
 /**
@@ -73,6 +117,10 @@ export async function runCertReminders(db: Db, p: Providers, clock: Clock): Prom
   let sent = 0;
   for (const eng of await db.select().from(engineers)) {
     if (!remindersOn(eng)) continue;
+    // SR2: round visits get an offer 35 days ahead instead. Claiming their reminder rows first means the texts
+    // below skip them (one reminder per record).
+    sent += await sendRoundOffers(db, p, eng, clock);
+    sent += (await nudgeRoundOffers(db, p, eng, clock)).nudged;
     for (const d of await latestPerProperty(db, eng, clock)) {
       if (d.reminded || d.days > REMIND_DAYS || d.days < 0) continue;
       const phone = d.phone ? storedPhone(d.phone) : null;
@@ -141,7 +189,7 @@ export async function startDueJob(db: Db, eng: Engineer, documentId: string, clo
   if (row.enquiryId) return row.enquiryId;
   const { enquiry } = await createOrAttachEnquiry(db, eng, { source: 'sms', rawPhone: row.phone ?? '', customerName: row.name, jobType: 'service_cert' }, clock);
   await withTenant(db, eng.id, (tx) =>
-    tx.update(enquiries).set({ address: row.address, summary: `Gas safety check due by ${longDate(row.dueDate)} – started from the Due soon list` }).where(eq(enquiries.id, enquiry.id)),
+    tx.update(enquiries).set({ address: row.address, summary: `${row.kind === 'service_record' ? 'Boiler service due' : 'Gas safety check due by'} ${longDate(row.dueDate)} – started from the Due soon list` }).where(eq(enquiries.id, enquiry.id)),
   );
   return enquiry.id;
 }
