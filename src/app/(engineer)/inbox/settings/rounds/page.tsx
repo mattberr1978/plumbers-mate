@@ -4,6 +4,7 @@ import { getProviders } from '@/providers';
 import { isFeatureOn } from '@/server/features';
 import { rebookOn } from '@/server/rebook';
 import { areaCounts, customerPins, roundsOf } from '@/server/rounds';
+import { DEFAULT_TRAFFIC_FACTOR, isLondon } from '@/domain/route';
 import { RoundMapLazy } from '@/components/inbox/round-map-lazy';
 import type { MapPin } from '@/components/inbox/round-map';
 import { requireEngineer } from '@/server/session';
@@ -19,6 +20,8 @@ const chip = 'flex min-h-[48px] min-w-[52px] items-center justify-center rounded
 const DAY_COLOURS: Record<number, string> = { 1: '#2b63c6', 2: '#1f7a4a', 3: '#c2410c', 4: '#c8952a', 5: '#c62f25', 6: '#14213d' };
 const NO_DAY = '#8a969c';
 const STARTS = [['08:00', '8am'], ['09:00', '9am'], ['10:00', '10am']] as const;
+/** SR5: London traffic choices (Assumed: Normal, +30%). */
+const TRAFFIC = [[1, 'None'], [1.3, 'Normal (+30%)'], [1.5, 'Heavy (+50%)']] as const;
 
 function DayChips({ name, days, checked, usually }: { name: string; days: number[]; checked: number[]; usually?: number | null }) {
   return (
@@ -56,6 +59,8 @@ export default async function ServiceDaysPage({ searchParams }: { searchParams: 
     point: c.point, label: c.day ? DAY[c.day].charAt(0) : '·', color: c.day ? DAY_COLOURS[c.day] : NO_DAY, title: `${c.outcode}${c.day ? ` – ${DAY[c.day]}` : ' – no round day'}`,
   }));
   const keyDays = [...new Set(rounds.areas.flatMap((a) => a.days))].sort();
+  const london = isLondon(eng.basePostcode) || rows.some((a) => isLondon(a.outcode));
+  const traffic = rounds.trafficFactor ?? DEFAULT_TRAFFIC_FACTOR;
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
@@ -111,6 +116,20 @@ export default async function ServiceDaysPage({ searchParams }: { searchParams: 
             </div>
           </fieldset>
           <p className="text-[14.5px] text-dim">Each visit is an hour, back to back. Gas safety records are never booked after they’re due.</p>
+          {london && (
+            <fieldset data-testid="london-traffic">
+              <legend className="font-semibold">London traffic</legend>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {TRAFFIC.map(([v, label]) => (
+                  <label key={v} className="block">
+                    <input type="radio" name="traffic" value={v} defaultChecked={traffic === v} className="peer sr-only" />
+                    <span className={chip}>{label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-[14.5px] text-dim">Road maps don’t know about traffic. This adds time in London on weekdays.</p>
+            </fieldset>
+          )}
         </div>
         <button className="min-h-14 w-full rounded-[12px] bg-van text-[17px] font-bold text-white">Save</button>
       </form>

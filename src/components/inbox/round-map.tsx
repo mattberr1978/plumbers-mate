@@ -2,7 +2,8 @@
 
 /**
  * SR3: a map of pins (OpenFreeMap tiles, MapLibre). Numbered pins in visiting order joined by a line for a round
- * day, or coloured dots for the customer map. Loads only where it's used. A phone without WebGL gets no map and
+ * day, or coloured dots for the customer map. SR5: the line follows the roads (solid), or is dashed when it's only a
+ * straight line between the pins. Loads only where it's used. A phone without WebGL gets no map and
  * no error – the list underneath still has everything.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -10,6 +11,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Point } from '@/domain/route';
 
 export interface MapPin { point: Point; label: string; color?: string; title: string; targetId?: string }
+/** The day's line as [lng, lat] pairs: along the roads (`road`), or straight between the pins. */
+export interface MapLine { coords: [number, number][]; road: boolean }
 
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
@@ -22,7 +25,7 @@ function hasWebGl(): boolean {
   }
 }
 
-export default function RoundMap({ pins, line = false, height = '45dvh', testId = 'round-map' }: { pins: MapPin[]; line?: boolean; height?: string; testId?: string }) {
+export default function RoundMap({ pins, line = null, height = '45dvh', testId = 'round-map' }: { pins: MapPin[]; line?: MapLine | null; height?: string; testId?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [off, setOff] = useState(false);
 
@@ -53,15 +56,19 @@ export default function RoundMap({ pins, line = false, height = '45dvh', testId 
       }
       const bounds = new maplibregl.LngLatBounds();
       for (const pin of pins) bounds.extend([pin.point.lng, pin.point.lat]);
+      for (const c of line?.coords ?? []) bounds.extend(c);
       const m = map;
       // Fit once the box has its real size (and again when the style has loaded), so every pin shows.
       const fit = () => { m.resize(); m.fitBounds(bounds, { padding: { top: 40, bottom: 64, left: 40, right: 40 }, maxZoom: 15, duration: 0 }); };
       requestAnimationFrame(fit);
       m.on('load', fit);
-      if (line && pins.length > 1) {
+      if (line && line.coords.length > 1) {
         m.on('load', () => {
-          m.addSource('route', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pins.map((p) => [p.point.lng, p.point.lat]) } } });
-          m.addLayer({ id: 'route', type: 'line', source: 'route', paint: { 'line-color': '#c2410c', 'line-width': 4, 'line-opacity': 0.8 } });
+          m.addSource('route', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line.coords } } });
+          m.addLayer({
+            id: 'route', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': '#c2410c', 'line-width': 4, 'line-opacity': 0.8, ...(line.road ? {} : { 'line-dasharray': [2, 2] }) },
+          });
         });
       }
     })().catch(() => setOff(true));

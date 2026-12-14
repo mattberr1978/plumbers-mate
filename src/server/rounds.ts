@@ -66,7 +66,10 @@ export async function areaCounts(db: Db, eng: Engineer, postcodes?: PostcodeLook
   return out.sort((x, y) => y.count - x.count || x.outcode.localeCompare(y.outcode, 'en', { numeric: true }));
 }
 
-/** Save Gary's service days. Areas with no day ticked are left out. */
+/** SR5: London traffic choices – none, normal (+30%, Assumed default), heavy (+50%). */
+export const TRAFFIC_FACTORS = [1, 1.3, 1.5] as const;
+
+/** Save Gary's service days. Areas with no day ticked are left out. London traffic is kept as it was if not given. */
 export async function saveRounds(db: Db, eng: Engineer, input: RoundsSettings): Promise<{ ok: true } | { ok: false; errors: string[] }> {
   if (!isFeatureOn(eng, 'serviceRounds')) return { ok: false, errors: ['Service days are switched off'] };
   const clean: RoundsSettings = {
@@ -76,7 +79,10 @@ export async function saveRounds(db: Db, eng: Engineer, input: RoundsSettings): 
     perDay: Number(input.perDay),
     start: String(input.start ?? ''),
   };
+  const traffic = input.trafficFactor ?? eng.settings.rounds?.trafficFactor;
+  if (traffic !== undefined) clean.trafficFactor = Number(traffic);
   const errors = roundsProblems(clean, eng.settings.workdays);
+  if (clean.trafficFactor !== undefined && !(TRAFFIC_FACTORS as readonly number[]).includes(clean.trafficFactor)) errors.push('Pick None, Normal or Heavy for London traffic');
   if (errors.length) return { ok: false, errors };
   await mergeSettings(db, eng.id, { rounds: clean });
   return { ok: true };
@@ -86,7 +92,8 @@ export interface ComingRoundDay { date: string; title: string; booked: number; p
 
 /**
  * SR3: the round days in the next few weeks (from Gary's service days, skipping bank holidays, days off and away days),
- * with how full each is and the day's driving. Road times here come from the cache only (an estimate otherwise),
+ * with how full each is and the day's driving (the same rule as the day page, SR5). Road times and routes here come
+ * from the cache only (an estimate otherwise),
  * so the Jobs tab never waits on the road-times service – opening the day page fills the cache.
  */
 export async function comingRoundDays(db: Db, p: Pick<Providers, 'geo' | 'postcodes'>, eng: Engineer, clock: Clock, weeks = 4, opts: { askRoad?: boolean } = {}): Promise<ComingRoundDay[]> {
@@ -102,7 +109,7 @@ export async function comingRoundDays(db: Db, p: Pick<Providers, 'geo' | 'postco
     tx.select({ date: bookings.bookedDate, status: bookings.status }).from(bookings)
       .where(and(inArray(bookings.status, ['booked', 'pencilled']), gte(bookings.bookedDate, dates[0]), lte(bookings.bookedDate, dates[dates.length - 1]))),
   );
-  const geo = opts.askRoad ? p.geo : { ...p.geo, roadMinutes: async () => null };
+  const geo = opts.askRoad ? p.geo : { ...p.geo, roadMinutes: async () => null, route: async () => null };
   const out: ComingRoundDay[] = [];
   for (const date of dates) {
     const booked = inDiary.filter((b) => b.date === date && b.status === 'booked').length;

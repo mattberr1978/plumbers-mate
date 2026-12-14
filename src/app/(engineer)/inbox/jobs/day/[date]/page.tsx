@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { config } from '@/config';
 import { systemClock } from '@/domain/time';
 import { getProviders } from '@/providers';
 import { isFeatureOn } from '@/server/features';
 import { fillCandidates, roundDay } from '@/server/round-day';
 import { roundsOf } from '@/server/rounds';
 import { longDate } from '@/domain/gsr';
+import { DEFAULT_TRAFFIC_FACTOR } from '@/domain/route';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { RoundMapLazy } from '@/components/inbox/round-map-lazy';
@@ -31,6 +31,7 @@ export default async function RoundDayPage({ params, searchParams }: { params: P
   const candidates = await fillCandidates(db, getProviders(db), eng, date, systemClock);
   const gaps = Math.max(0, roundsOf(eng).perDay - day.stops.length);
   const about = day.estimated;
+  const traffic = (roundsOf(eng).trafficFactor ?? DEFAULT_TRAFFIC_FACTOR) !== 1;
   const n = day.stops.length;
   const sub = n === 0 ? 'Nothing booked yet' : `${n} ${n === 1 ? 'visit' : 'visits'} · ${day.complete ? '' : 'at least '}${mins(day.totalMinutes, about)} driving`;
   const pins: MapPin[] = [
@@ -41,7 +42,10 @@ export default async function RoundDayPage({ params, searchParams }: { params: P
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={day.title} sub={<span data-testid="round-total">{sub}</span>} back={{ href: '/inbox/jobs', label: 'Jobs' }} />
-      {pins.length > 1 && <RoundMapLazy pins={pins} line />}
+      {pins.length > 1 && <RoundMapLazy pins={pins} line={day.line} />}
+      {pins.length > 1 && day.line && !day.line.road && (
+        <p className="px-[18px] pt-1 text-sm text-dim" data-testid="straight-line">Straight line – no road data</p>
+      )}
       {tidied !== undefined && (
         <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">
           {Number(tidied) > 0 ? `Tidied ✓ – ${tidied} min less driving` : 'Already in a good order'}
@@ -110,7 +114,7 @@ export default async function RoundDayPage({ params, searchParams }: { params: P
       </ol>
       {n === 0 && <p className="px-[18px] py-6 text-center text-lg text-dim">Nothing booked or pencilled in on this day.</p>}
       <p className="px-[18px] pt-4 text-sm text-dim" data-testid="times-source">
-        {about ? 'Times are estimates.' : config().GEO === 'live' ? 'Times from OpenRouteService.' : 'Demo driving times.'} Map © OpenStreetMap contributors, OpenFreeMap.
+        {about ? 'Times are estimates – straight line, no road data.' : `Road times from OpenRouteService${traffic ? ', with London traffic added' : ''}.`} Map © OpenStreetMap contributors, OpenFreeMap.
       </p>
       <AppTabs eng={eng} active="jobs" />
     </main>

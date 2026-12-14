@@ -66,6 +66,20 @@ describe('saving service days', () => {
     expect((await fresh()).settings.rounds).toBeUndefined();
   });
 
+  it('SR5: keeps a London traffic setting of None, Normal or Heavy, and refuses anything else', async () => {
+    expect(await saveRounds(db, eng, { areas: [{ outcode: 'SE12', days: [2] }], perDay: 7, start: '09:00', trafficFactor: 1.5 })).toEqual({ ok: true });
+    expect(roundsOf(await fresh()).trafficFactor).toBe(1.5);
+    const kept = await fresh();
+    expect(await saveRounds(db, kept, { areas: [{ outcode: 'SE12', days: [2] }], perDay: 6, start: '09:00' })).toEqual({ ok: true });
+    expect(roundsOf(await fresh()).trafficFactor).toBe(1.5); // not on the form → unchanged
+    expect(await saveRounds(db, await fresh(), { areas: [], perDay: 7, start: '09:00', trafficFactor: 1.3 })).toEqual({ ok: true });
+    expect(roundsOf(await fresh()).trafficFactor).toBe(1.3);
+    expect(await saveRounds(db, await fresh(), { areas: [], perDay: 7, start: '09:00', trafficFactor: 1 })).toEqual({ ok: true });
+    expect(roundsOf(await fresh()).trafficFactor).toBe(1);
+    expect((await saveRounds(db, await fresh(), { areas: [], perDay: 7, start: '09:00', trafficFactor: 2 })).ok).toBe(false);
+    expect(roundsOf(await fresh()).trafficFactor).toBe(1);
+  });
+
   it('does nothing with the feature off', async () => {
     const off = await insertEngineer(db, { settings: { features: { serviceRounds: false } } });
     expect((await saveRounds(db, off, { areas: [], perDay: 7, start: '09:00' })).ok).toBe(false);
@@ -86,7 +100,7 @@ describe('SR3: coming round days', () => {
     const [d] = await db.insert(documents).values({ engineerId: eng.id, type: 'gas_safety_record', number: `R${++n}`, customerName: 'Lena Landlord', propertyAddress: `${n} Lee Road, SE12 8AA`, status: 'sent', keepUntil: new Date('2030-01-01') }).returning();
     await db.insert(bookings).values({ engineerId: eng.id, documentId: d.id, bookedDate: date, slot: 'exact', exactTime: time, startAt: start, endAt: end, status });
   };
-  beforeEach(async () => { await db.execute(sql`TRUNCATE geo_points, drive_minutes`); });
+  beforeEach(async () => { await db.execute(sql`TRUNCATE geo_points, drive_minutes, day_routes`); });
 
   it('four weeks of round days, skipping bank holidays and away days, with "5 of 7"-style counts', async () => {
     await setRounds({ away: { until: '2027-12-16' } });

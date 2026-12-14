@@ -1,7 +1,8 @@
 /**
  * SR3: one day's round – the stops in visiting order with a map point each, the drive between them, the total,
  * and "Tidy the order" (re-orders the visits not yet offered to customers). Map points and road minutes come from
- * src/server/geo.ts; the maths is src/domain/route.ts.
+ * src/server/geo.ts; the maths is src/domain/route.ts. SR5: the leg times and the map line come from one road route
+ * for the day (dashed straight line and estimates when there's no road data), with London traffic added.
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '@/db/client';
@@ -13,13 +14,13 @@ import { nextFreeTime, visitWindow, VISIT_MINUTES, type RecordKind } from '@/dom
 import { londonDate, londonParts } from '@/domain/time';
 import { gsrFromContent } from '@/domain/gsr';
 import { callLink, directionsLink } from '@/domain/phone-apps';
-import { bestOrder, estimateMinutes, routeLegs, spread, type Point } from '@/domain/route';
+import { bestOrder, DEFAULT_TRAFFIC_FACTOR, estimateMinutes, estimateMinutesAt, isLondon, routeLegs, spread, trafficMinutes, type Point } from '@/domain/route';
 import { outcodeOf } from '@/domain/rounds';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { wholePostcode } from './addresses';
 import { isFeatureOn } from './features';
-import { minutesGrid, pointsFor } from './geo';
+import { dayRoute, minutesGrid, pointsFor, SAME_POSTCODE_MINUTES } from './geo';
 import { roundsOf } from './rounds';
 import { offerVisitNow } from './round-offers';
 
@@ -56,6 +57,8 @@ export interface RoundDay {
   complete: boolean;
   /** Minutes "Tidy the order" would save, when it's worth it (10 or more); otherwise null. */
   tidySaves: number | null;
+  /** SR5: the line on the map – along the roads (`road`), or straight between the pins when there's no road data. */
+  line: { coords: [number, number][]; road: boolean } | null;
 }
 
 const hhmm = (d: Date) => { const m = londonParts(d).minutes; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -105,19 +108,48 @@ async function visitsOn(db: Db, eng: Engineer, date: string): Promise<Raw[]> {
   });
 }
 
-/** Map points for home and each stop (same-postcode pins nudged apart), and the road minutes between the mapped ones. */
+type Node = { i: number; postcode: string; point: Point };
+const londonLeg = (a: Node, b: Node) => isLondon(a.postcode) || isLondon(b.postcode);
+/** SR5: London traffic for this engineer (Assumed 1.3 unless changed on Service days). */
+const trafficOf = (eng: Engineer) => roundsOf(eng).trafficFactor ?? DEFAULT_TRAFFIC_FACTOR;
+
+/**
+ * Map points for home and each stop (same-postcode pins nudged apart), and the minutes between every pair of mapped
+ * ones (for "Tidy the order"), London traffic added.
+ */
 async function layout(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, raw: Raw[]) {
   const basePc = wholePostcode(eng.basePostcode) ?? eng.basePostcode;
   const pts = await pointsFor(db, p, [basePc, ...raw.flatMap((r) => (r.postcode ? [r.postcode] : []))]);
   const basePoint = pts.get(basePc) ?? null;
   // Node 0 = home; then each stop that has a point.
-  const nodes: { i: number; postcode: string; point: Point }[] = basePoint ? [{ i: -1, postcode: basePc, point: basePoint }] : [];
+  const nodes: Node[] = basePoint ? [{ i: -1, postcode: basePc, point: basePoint }] : [];
   raw.forEach((r, i) => { const pt = r.postcode ? pts.get(r.postcode) : undefined; if (pt && basePoint) nodes.push({ i, postcode: r.postcode!, point: pt }); });
-  const { grid, estimated } = nodes.length > 1 ? await minutesGrid(db, p, nodes) : { grid: [] as (number | null)[][], estimated: false };
+  const factor = trafficOf(eng);
+  const { grid: rawGrid, estimated } = nodes.length > 1 ? await minutesGrid(db, p, nodes) : { grid: [] as (number | null)[][], estimated: false };
+  const grid = rawGrid.map((row, a) => row.map((m, b) => (m === null ? null : trafficMinutes(m, londonLeg(nodes[a], nodes[b]), factor))));
   const shown = spread([...(basePoint ? [basePoint] : []), ...raw.map((r) => (r.postcode ? pts.get(r.postcode) ?? null : null)).filter((x): x is Point => !!x)]);
   let k = basePoint ? 1 : 0;
   const stopPoints = raw.map((r) => (r.postcode && pts.get(r.postcode) ? shown[k++] : null));
   return { basePc, basePoint, nodes, grid, estimated, stopPoints };
+}
+
+/**
+ * SR5: the minutes for each leg in visiting order (nodes[k-1] → nodes[k]) and the map line. One road route for the
+ * whole day, or – with no road data for every leg – estimates (slower in London) and a straight line. Traffic added.
+ */
+async function dayLegs(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, nodes: Node[]) {
+  if (nodes.length < 2) return { legs: [] as number[], estimated: false, line: null };
+  const factor = trafficOf(eng);
+  const route = await dayRoute(db, p, nodes);
+  const legs = nodes.slice(1).map((b, k) => {
+    const a = nodes[k];
+    const m = route ? route.legMinutes[k] : a.postcode === b.postcode ? SAME_POSTCODE_MINUTES : estimateMinutesAt(a.point, b.point, londonLeg(a, b));
+    return trafficMinutes(m, londonLeg(a, b), factor);
+  });
+  const line = route
+    ? { coords: route.line, road: true }
+    : { coords: nodes.map((nd) => [nd.point.lng, nd.point.lat] as [number, number]), road: false };
+  return { legs, estimated: !route, line };
 }
 
 /** The better order for the mapped stops (home fixed first, booked/offered visits fixed in place). */
@@ -134,20 +166,15 @@ function tidyPlan(raw: Raw[], nodes: { i: number }[], grid: (number | null)[][])
 export async function roundDay(db: Db, p: Pick<Providers, 'geo' | 'postcodes'>, eng: Engineer, date: string, _clock: Clock): Promise<RoundDay> {
   void _clock;
   const raw = await visitsOn(db, eng, date);
-  const { basePc, basePoint, nodes, grid, estimated, stopPoints } = await layout(db, p, eng, raw);
+  const { basePc, basePoint, nodes, grid, stopPoints } = await layout(db, p, eng, raw);
+  const { legs, estimated, line } = await dayLegs(db, p, eng, nodes);
   const nodeOf = new Map(nodes.map((nd, k) => [nd.i, k]));
-  let prev: number | null = basePoint ? 0 : null;
   let total = 0;
   let complete = !!basePoint;
   const stops: RoundStop[] = raw.map((r, i) => {
     const k = nodeOf.get(i);
-    let leg: number | null = null;
-    if (k === undefined) complete = false;
-    else {
-      leg = prev !== null ? grid[prev][k] : null;
-      if (leg === null) complete = false; else total += leg;
-      prev = k;
-    }
+    const leg = k === undefined ? null : legs[k - 1] ?? null;
+    if (leg === null) complete = false; else total += leg;
     return {
       n: i + 1, bookingId: r.bookingId, name: r.name, address: r.address, postcode: r.postcode, time: r.time, point: stopPoints[i], legMinutes: leg,
       directionsUrl: directionsLink(r.address || r.postcode || ''), callUrl: r.phone ? callLink(r.phone) : null, href: r.href, movable: r.movable,
@@ -157,7 +184,7 @@ export async function roundDay(db: Db, p: Pick<Providers, 'geo' | 'postcodes'>, 
   const title = await dayTitle(p, eng, date, raw.flatMap((r) => (r.postcode ? [outcodeOf(r.postcode) ?? ''] : [])).filter(Boolean));
   return {
     date, title, base: { postcode: basePc, point: basePoint }, stops, totalMinutes: total, estimated, complete: complete && raw.length > 0,
-    tidySaves: plan && plan.saved >= TIDY_MIN_SAVING ? plan.saved : null,
+    tidySaves: plan && plan.saved >= TIDY_MIN_SAVING ? plan.saved : null, line,
   };
 }
 

@@ -12,6 +12,10 @@ export async function saveRoundsAction(form: FormData) {
   const outcodes = form.getAll('area').map(String);
   const areas = outcodes.map((outcode) => ({ outcode, days: form.getAll(`day_${outcode}`).map(Number) }));
   if (extra) areas.push({ outcode: extra, days: form.getAll('day_new').map(Number) });
-  const res = await saveRounds(await getDb(), eng, { areas, perDay: Number(form.get('perDay')), start: String(form.get('start') ?? '') });
+  const traffic = form.get('traffic');
+  const res = await saveRounds(await getDb(), eng, {
+    areas, perDay: Number(form.get('perDay')), start: String(form.get('start') ?? ''),
+    ...(traffic !== null ? { trafficFactor: Number(traffic) } : {}),
+  });
   redirect(res.ok ? '/inbox/settings/rounds?saved=1' : `/inbox/settings/rounds?error=${encodeURIComponent(res.errors[0])}`);
 }
