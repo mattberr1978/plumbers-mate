@@ -84,6 +84,12 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 **Matt:** optional – free key from account.heigit.org → Render env `OPENROUTESERVICE_API_KEY` (+ `OPENROUTESERVICE_URL`), and `GEO=live`. Without them the demo shows realistic fake times and live shows "about" times.
 **Touches:** `src/providers/geo/`, `src/server/geo.ts`, `src/domain/route.ts`, new day page, Jobs tab, Service days page, CSP, migration 0027, `maplibre-gl`.
 
+### SR5 · Real roads on the round map
+**Flag:** `serviceRounds` · **Needs:** SR3 · **Plan:** `docs/superpowers/plans/2026-12-14-sr5-real-roads.md` – follow it task by task.
+**Why:** Matt, 14 Dec: "The route planner is as the crow flies – this doesn't work so well in London." The map line follows the roads (ORS Directions, one call per day, cached), leg times come from that route, London traffic is added (Assumed +30%, setting on Service days), London estimates are slower, and with no road data the line is dashed and says so. The demo stops pretending its estimates are road times.
+**Matt:** for road times, Render needs `GEO=live`, `OPENROUTESERVICE_API_KEY` and `OPENROUTESERVICE_URL=https://api.heigit.org/openrouteservice`.
+**Touches:** `src/domain/route.ts`, `src/providers/geo/*`, `src/server/geo.ts`, `src/server/round-day.ts`, `round-map.tsx`, day page, Service days page, migration 0028.
+
 ### SR4 · "You're in Lee on Tuesday" (later)
 When a breakdown comes in from an area with a round day this week, suggest booking it then.
 
