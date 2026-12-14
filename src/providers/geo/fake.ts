@@ -1,9 +1,10 @@
 /**
  * SR3: the demo's map points and road times – no network. Real postcodes used in the demo have their real points
  * (looked up once on postcodes.io, 12 Dec 2026); made-up ones in a known district (SE12 9ZZ) get a steady spot
- * near the middle of that district, so every demo stop shows on the map. Road minutes = the estimate × 1.15.
+ * near the middle of that district, so every demo stop shows on the map. No road times or road route (SR5): the
+ * demo is honest that its driving times are estimates.
  */
-import { estimateMinutes, type Point } from '@/domain/route';
+import type { Point } from '@/domain/route';
 import { outcodeOf } from '@/domain/postcode';
 import type { Geo } from '../types';
 
@@ -55,8 +56,11 @@ export function fakeGeo(): Geo {
       const mid = OUTCODES[outcode.trim().toUpperCase()];
       return mid ? pt(mid) : null;
     },
-    async roadMinutes(points) {
-      return points.map((a, i) => points.map((b, j) => (i === j ? null : Math.round(estimateMinutes(a, b) * 1.15))));
+    async roadMinutes() {
+      return null;
+    },
+    async route() {
+      return null;
     },
   };
 }

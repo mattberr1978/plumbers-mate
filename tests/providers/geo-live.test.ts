@@ -65,6 +65,55 @@ describe('live geo', () => {
   });
 });
 
+describe('live geo: the day\'s road route (SR5)', () => {
+  const three = [...pts, { lat: 51.47, lng: 0.02 }];
+  const answer = (segments: unknown[], coordinates: unknown[] = Array.from({ length: 1200 }, (_, i) => [0.01 + i / 1e5, 51.45 + i / 1e5])) =>
+    ({ status: 200, json: { type: 'FeatureCollection', features: [{ geometry: { type: 'LineString', coordinates }, properties: { segments } }] } });
+  const live = (f: typeof fetch, limitMs?: number) => liveGeo({ fetch: f, orsKey: 'k-test', orsUrl: 'https://ors.example/', limitMs });
+
+  it('posts the points in visiting order as [lng, lat], key in the header; leg seconds and a thinned line back', async () => {
+    const { f, calls } = fakeFetch(() => answer([{ duration: 600.4 }, { duration: 0 }]));
+    const r = await live(f).route(three);
+    expect(calls[0].url).toBe('https://ors.example/v2/directions/driving-car/geojson');
+    expect(calls[0].headers.authorization).toBe('k-test');
+    expect(calls[0].url).not.toContain('k-test');
+    expect(JSON.parse(calls[0].body!)).toEqual({ coordinates: [[0.014, 51.45], [0.065, 51.46], [0.02, 51.47]] });
+    expect(r!.legSeconds).toEqual([600.4, 0]);
+    expect(r!.line).toHaveLength(500);
+    expect(r!.line[0]).toEqual([0.01, 51.45]);
+  });
+
+  it('fewer segments than legs → null (no half-road day)', async () => {
+    const { f } = fakeFetch(() => answer([{ duration: 600 }]));
+    expect(await live(f).route(three)).toBeNull();
+  });
+
+  it('a segment with no duration → null', async () => {
+    const { f } = fakeFetch(() => answer([{ duration: 600 }, {}]));
+    expect(await live(f).route(three)).toBeNull();
+  });
+
+  it('not 200 → null', async () => {
+    const { f } = fakeFetch(() => ({ status: 404, json: { error: { code: 2010, message: 'Could not find routable point' } } }));
+    expect(await live(f).route(three)).toBeNull();
+  });
+
+  it('no key or no address → null without calling', async () => {
+    const { f, calls } = fakeFetch(() => answer([{ duration: 1 }]));
+    expect(await liveGeo({ fetch: f }).route(pts)).toBeNull();
+    expect(await liveGeo({ fetch: f, orsKey: 'k' }).route(pts)).toBeNull();
+    expect(await liveGeo({ fetch: f, orsUrl: 'https://ors.example' }).route(pts)).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('a stalled call gives up after the time limit', async () => {
+    const f = (() => new Promise(() => {})) as unknown as typeof fetch;
+    const t = Date.now();
+    expect(await live(f, 50).route(pts)).toBeNull();
+    expect(Date.now() - t).toBeLessThan(1000);
+  });
+});
+
 describe('fake geo and travel times from it', () => {
   it('real demo postcodes have their points; made-up ones sit in their district; unknown districts are missing', async () => {
     const got = await fakeGeo().points(['SE12 8AA', 'SE12 9ZZ', 'ZZ9 9ZZ']);
@@ -73,10 +122,9 @@ describe('fake geo and travel times from it', () => {
     expect(got.has('ZZ9 9ZZ')).toBe(false);
   });
 
-  it('road minutes look real (no "about")', async () => {
-    const g = (await fakeGeo().roadMinutes(pts))!;
-    expect(g[0][0]).toBeNull();
-    expect(g[0][1]).toBeGreaterThan(5);
+  it('SR5: no road times or road route in the demo – it says its times are estimates', async () => {
+    expect(await fakeGeo().roadMinutes(pts)).toBeNull();
+    expect(await fakeGeo().route(pts)).toBeNull();
   });
 
   it('travel times from district points', async () => {

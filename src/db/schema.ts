@@ -261,6 +261,14 @@ export const driveMinutes = pgTable('drive_minutes', {
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.fromPostcode, t.toPostcode] })]);
 
+/** SR5: a day's road route, keyed by its postcodes in visiting order; raw minutes per leg and the road line. Kept 30 days. */
+export const dayRoutes = pgTable('day_routes', {
+  routeKey: text('route_key').primaryKey(),
+  legMinutes: jsonb('leg_minutes').$type<number[]>().notNull(),
+  line: jsonb('line').$type<[number, number][]>().notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** A2: how many addresses each engineer has looked up each day (London date), for the daily limit. */
 export const addressLookups = pgTable('address_lookups', {
   engineerId: uuid('engineer_id').notNull().references(() => engineers.id),

@@ -54,7 +54,7 @@ async function setUp(features: Record<string, boolean> = FLAGS) {
 
 beforeEach(async () => {
   db = await createTestDb();
-  await db.execute(sql`TRUNCATE geo_points, drive_minutes`);
+  await db.execute(sql`TRUNCATE geo_points, drive_minutes, day_routes`);
   p = createFakeProviders(db); n = 0;
 });
 

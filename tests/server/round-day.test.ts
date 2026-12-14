@@ -5,6 +5,7 @@ import { bookings, certReminders, documents, enquiries, type Engineer } from '@/
 import { bookingWindow } from '@/domain/booking';
 import { fixedClock } from '@/domain/time';
 import { createFakeProviders, type Providers } from '@/providers';
+import { estimateMinutesAt, type Point } from '@/domain/route';
 import { roundDay, tidyOrder } from '@/server/round-day';
 import { insertEngineer } from '../helpers';
 
@@ -42,7 +43,7 @@ async function job(name: string, postcode: string | null, time: string, address:
 
 beforeEach(async () => {
   db = await createTestDb();
-  await db.execute(sql`TRUNCATE geo_points, drive_minutes`);
+  await db.execute(sql`TRUNCATE geo_points, drive_minutes, day_routes`);
   p = createFakeProviders(db);
   n = 0;
 });
@@ -61,7 +62,7 @@ describe('roundDay', () => {
     expect(day.stops[1].legMinutes).toBeGreaterThan(day.stops[0].legMinutes!);
     expect(day.totalMinutes).toBe(day.stops[0].legMinutes! + day.stops[1].legMinutes!);
     expect(day.complete).toBe(true);
-    expect(day.estimated).toBe(false);
+    expect(day.estimated).toBe(true); // SR5: the demo has no road data, so its times are estimates
     expect(day.stops[1].directionsUrl).toBe(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('2 Court Road, Eltham, SE9 1QP')}`);
     expect(day.stops[0].time).toBe('9am');
   });
@@ -100,6 +101,74 @@ describe('roundDay', () => {
     expect(day.stops).toHaveLength(1);
     expect(day.stops[0].legMinutes).toBeGreaterThan(0);
     expect(day.tidySaves).toBeNull();
+  });
+});
+
+describe('roundDay: road route and London traffic (SR5)', () => {
+  const routed: Point[][] = [];
+  /** Road route: 10 min, then 20 min, then 30 min… along a made-up road line. */
+  const withRoute = () => {
+    p = { ...p, geo: { ...p.geo, route: async (pts: Point[]) => { routed.push(pts); return { legSeconds: pts.slice(1).map((_, i) => (i + 1) * 600), line: [[0, 51], [0.01, 51.01], [0.02, 51.02]] as [number, number][] }; } } };
+  };
+  beforeEach(() => { routed.length = 0; });
+
+  it('legs come from the road route with London traffic (×1.3), the line follows the roads', async () => {
+    await setUp();
+    withRoute();
+    await job('Ann First', 'SE12 8LJ', '09:00', '1 Lee Road');
+    await visit('Pat Second', '2 Court Road, Eltham, SE9 1QP', '10:00');
+    const day = await roundDay(db, p, eng, TUE, clock);
+    expect(day.stops.map((s) => s.legMinutes)).toEqual([13, 26]);
+    expect(day.totalMinutes).toBe(39);
+    expect(day.estimated).toBe(false);
+    expect(day.complete).toBe(true);
+    expect(day.line).toEqual({ coords: [[0, 51], [0.01, 51.01], [0.02, 51.02]], road: true });
+    expect(routed).toHaveLength(1);
+    expect(routed[0]).toHaveLength(3);
+  });
+
+  it('traffic "none" (1): road minutes exactly as given', async () => {
+    eng = await insertEngineer(db, { settings: { features: FLAGS, rounds: { ...ROUNDS, trafficFactor: 1 } } });
+    withRoute();
+    await job('Ann First', 'SE12 8LJ', '09:00');
+    await job('Pat Second', 'SE9 1QP', '10:00');
+    expect((await roundDay(db, p, eng, TUE, clock)).stops.map((s) => s.legMinutes)).toEqual([10, 20]);
+  });
+
+  it('no road data: London estimates with traffic, marked as estimates, a straight line through the pins', async () => {
+    await setUp();
+    await job('Ann First', 'SE12 8LJ', '09:00');
+    await job('Pat Second', 'SE9 1QP', '10:00');
+    const day = await roundDay(db, p, eng, TUE, clock);
+    const base = day.base.point!, a = day.stops[0].point!, b = day.stops[1].point!;
+    expect(day.stops.map((s) => s.legMinutes)).toEqual([Math.round(estimateMinutesAt(base, a, true) * 1.3), Math.round(estimateMinutesAt(a, b, true) * 1.3)]);
+    expect(day.estimated).toBe(true);
+    expect(day.line).toEqual({ coords: [[base.lng, base.lat], [a.lng, a.lat], [b.lng, b.lat]], road: false });
+  });
+
+  it('a stop with no map point is left out of the route; it has no leg and the total is "at least"', async () => {
+    await setUp();
+    withRoute();
+    await job('Known', 'SE12 8LJ', '09:00');
+    await job('Unknown', 'ZZ9 9ZZ', '10:00');
+    await job('Also known', 'SE9 1QP', '11:00');
+    const day = await roundDay(db, p, eng, TUE, clock);
+    expect(routed[0]).toHaveLength(3);
+    expect(day.stops.map((s) => s.legMinutes)).toEqual([13, null, 26]);
+    expect(day.complete).toBe(false);
+  });
+
+  it('"Tidy the order" asks for the new order\'s route, not the old one', async () => {
+    await setUp();
+    await visit('East One', '1 Eltham High St, SE9 1QP', '09:00');
+    await visit('West One', '1 Lewisham Rd, SE13 5AA', '10:00');
+    await visit('East Two', '2 Well Hall Rd, SE9 6TU', '11:00');
+    withRoute();
+    await roundDay(db, p, eng, TUE, clock);
+    await tidyOrder(db, p, eng, TUE, clock);
+    await roundDay(db, p, eng, TUE, clock);
+    expect(routed).toHaveLength(2);
+    expect(routed[1]).not.toEqual(routed[0]);
   });
 });
 

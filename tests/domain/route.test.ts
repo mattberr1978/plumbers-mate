@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestOrder, estimateMinutes, routeLegs, spread, straightKm } from '@/domain/route';
+import { bestOrder, estimateMinutes, estimateMinutesAt, isLondon, routeLegs, spread, straightKm, thinLine, trafficMinutes } from '@/domain/route';
 
 const lee = { lat: 51.4486, lng: 0.0106 }, eltham = { lat: 51.4504, lng: 0.0526 };
 
@@ -44,5 +44,41 @@ describe('route maths', () => {
     expect(straightKm(a, b)).toBeLessThan(0.05);
     expect(c).toEqual(eltham);
     expect(spread([lee, lee])[0]).not.toEqual(spread([lee, lee])[1]);
+  });
+});
+
+describe('SR5: London', () => {
+  it('knows London postcode areas from their letters', () => {
+    expect(isLondon('SE12 8AA')).toBe(true);
+    expect(isLondon('BR1')).toBe(true);
+    expect(isLondon('ec1a 1bb')).toBe(true);
+    expect(isLondon('S70 1AA')).toBe(false);
+    expect(isLondon('SL4 1AA')).toBe(false);
+    expect(isLondon(null)).toBe(false);
+    expect(isLondon('')).toBe(false);
+  });
+
+  it('estimates are slower in London', () => {
+    expect(estimateMinutesAt(lee, eltham, true)).toBe(12); // 2.92 km × 1.4 / 20 × 60 = 12.3
+    expect(estimateMinutesAt(lee, eltham, false)).toBe(8);
+    expect(estimateMinutesAt(lee, lee, true)).toBe(3);
+  });
+
+  it('London traffic: × factor in London only, never 0', () => {
+    expect(trafficMinutes(10, true)).toBe(13);
+    expect(trafficMinutes(10, false)).toBe(10);
+    expect(trafficMinutes(10, true, 1)).toBe(10);
+    expect(trafficMinutes(10, true, 1.5)).toBe(15);
+    expect(trafficMinutes(0, true)).toBe(1);
+    expect(trafficMinutes(0, false)).toBe(1);
+  });
+
+  it('thins a long line, keeping the ends', () => {
+    const long = Array.from({ length: 1001 }, (_, i) => [i, i] as [number, number]);
+    const t = thinLine(long, 500);
+    expect(t).toHaveLength(500);
+    expect(t[0]).toEqual([0, 0]);
+    expect(t[499]).toEqual([1000, 1000]);
+    expect(thinLine(long.slice(0, 10))).toHaveLength(10);
   });
 });

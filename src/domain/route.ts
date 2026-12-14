@@ -98,3 +98,38 @@ export function spread(points: Point[]): Point[] {
     return { lat: p.lat + NUDGE * Math.cos(angle), lng: p.lng + (NUDGE * Math.sin(angle)) / Math.cos(rad(p.lat)) };
   });
 }
+
+/**
+ * SR5: London. Postcode areas (the leading letters) inside Greater London, Assumed. Traffic is added to legs with
+ * either end in one, and the estimate is slower there.
+ */
+export const LONDON_AREAS: readonly string[] = ['E', 'EC', 'N', 'NW', 'SE', 'SW', 'W', 'WC', 'BR', 'CR', 'DA', 'EN', 'HA', 'IG', 'KT', 'RM', 'SM', 'TW', 'UB'];
+/** Assumed: about 12 mph across London. */
+export const LONDON_KMH = 20;
+/** Assumed: "Normal" London traffic adds 30%. */
+export const DEFAULT_TRAFFIC_FACTOR = 1.3;
+
+/** Is this postcode (or district, "SE12") in a London postcode area? */
+export function isLondon(postcodeOrOutcode: string | null): boolean {
+  const area = (postcodeOrOutcode ?? '').trim().toUpperCase().match(/^[A-Z]{1,2}(?=\d)/)?.[0];
+  return !!area && LONDON_AREAS.includes(area);
+}
+
+/** "About" driving minutes, slower in London (20 km/h) than elsewhere (32 km/h). At least 3. */
+export function estimateMinutesAt(a: Point, b: Point, london: boolean): number {
+  return Math.max(MIN_ESTIMATE, Math.round(((straightKm(a, b) * ROAD_FACTOR) / (london ? LONDON_KMH : TOWN_KMH)) * 60));
+}
+
+/** London traffic on top of a road (or estimated) time: × factor when in London, rounded, never under 1 minute. */
+export function trafficMinutes(minutes: number, london: boolean, factor = DEFAULT_TRAFFIC_FACTOR): number {
+  return Math.max(1, Math.round(london ? minutes * factor : minutes));
+}
+
+/** At most `max` points of a route line, evenly picked, always keeping the first and last. */
+export function thinLine(coords: [number, number][], max = 500): [number, number][] {
+  if (coords.length <= max) return coords;
+  if (max < 2) return coords.slice(0, Math.max(0, max));
+  const out: [number, number][] = [];
+  for (let k = 0; k < max; k++) out.push(coords[Math.round((k * (coords.length - 1)) / (max - 1))]);
+  return out;
+}

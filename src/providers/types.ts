@@ -29,6 +29,11 @@ export interface Geo {
   outcodePoint(outcode: string): Promise<Point | null>;
   /** Road minutes between every pair of points; null = no road data (use the estimate). */
   roadMinutes(points: Point[]): Promise<(number | null)[][] | null>;
+  /**
+   * SR5: the driving route through the points in this order – seconds for each leg (points.length - 1 of them) and the
+   * road line as [lng, lat] pairs. null = no road data (draw a straight line, use estimates).
+   */
+  route(points: Point[]): Promise<{ legSeconds: number[]; line: [number, number][] } | null>;
 }
 
 export interface PostcodeInfo { postcode: string; outcode: string; areaName: string | null }
