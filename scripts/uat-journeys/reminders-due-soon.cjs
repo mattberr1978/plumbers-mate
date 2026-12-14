@@ -53,14 +53,16 @@ module.exports = async ({ BASE, g, check }) => {
   const txt = shown ? await list.innerText() : '';
   check('CR1', 'Due soon: a record due next month is on the Jobs tab with its property and due date', /Rita Renter-Owner/.test(txt) && /9 Oak Lane/.test(txt) && /Due (in|next)/.test(txt), txt.slice(0, 120));
 
-  await list.getByRole('button', { name: 'Book in' }).click();
+  // The demo also has the rounds customers in Due soon, so pick Rita's row.
+  const rita = () => g.getByTestId('due-soon').locator('li').filter({ hasText: 'Rita Renter-Owner' }).getByRole('button', { name: /Book in|Open/ });
+  await rita().click();
   const opened = await wait(g.getByRole('link', { name: 'Book it' }));
   const page = await g.locator('body').innerText();
   check('CR2', 'Due soon: Book in opens a job for that property, ready to Book it', opened && /Rita Renter-Owner/.test(page) && /9 Oak Lane/.test(page));
 
   const jobUrl = g.url();
   await g.goto(`${BASE}/inbox/jobs`);
-  await g.getByTestId('due-soon').getByRole('button', { name: 'Book in' }).click();
+  await rita().click();
   await wait(g.getByRole('link', { name: 'Book it' }));
   check('CR3', 'Due soon: tapping Book in again opens the same job, not a second one', g.url() === jobUrl, g.url());
 };

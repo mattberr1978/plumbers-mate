@@ -10,6 +10,7 @@ import examples from '../../data/demo-enquiries.json';
 import { getProviders } from '@/providers';
 import { putFakeRecording } from '@/providers/fake/transcriber';
 import { readWithRules } from '@/providers/reader/rules';
+import { seedRounds } from './seed-rounds';
 
 const GARY_FIRST_NAME = 'Gary';
 
@@ -47,6 +48,8 @@ export async function seedDemo(db: Db): Promise<boolean> {
   ]);
   const [gary] = await db.select().from(engineers).orderBy(engineers.createdAt).limit(1);
   await seedSampleEnquiries(db, gary);
+  // SR1–SR5: customers, last year's records and this month's round visits, offers and replies.
+  await seedRounds(db, gary);
   return true;
 }
 
