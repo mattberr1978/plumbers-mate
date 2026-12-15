@@ -106,3 +106,6 @@ body {
 .nb-route > li:not(:last-child)::after { content: ""; display: inline-block; width: 24px; height: 6px; margin: 0 6px; background: var(--color-pipe); vertical-align: middle; }
 /* N2: a job that moves on (e.g. just booked) slides in with its tick; never for people who ask for less motion. */
 @keyframes slidein { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Front page: SMS bubbles fade in once (skipped for people who prefer less motion – see motion-safe in landing/phone.tsx). */
+@keyframes pm-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
