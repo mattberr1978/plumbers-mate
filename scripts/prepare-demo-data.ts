@@ -8,7 +8,7 @@ import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 /** Changes whenever the sample data (or the database layout) changes, so the server knows to reinstall it. */
 export function demoDataVersion(): string {
-  const files = ['src/db/seed.ts', 'data/demo-enquiries.json', ...readdirSync('src/db/migrations').sort().map((f) => `src/db/migrations/${f}`)];
+  const files = ['src/db/seed.ts', 'src/db/seed-rounds.ts', 'data/demo-enquiries.json', ...readdirSync('src/db/migrations').sort().map((f) => `src/db/migrations/${f}`)];
   const h = createHash('sha256');
   for (const f of files) h.update(f).update(readFileSync(f));
   return h.digest('hex').slice(0, 16);

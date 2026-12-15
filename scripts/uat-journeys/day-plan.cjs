@@ -1,5 +1,6 @@
 // C6: with two jobs booked today the Jobs tab suggests a best order with the driving total.
 // Books Dave Hart (07700 900813) and the first other enquiry in the inbox for this evening, then cancels both.
+// On a round day the demo's own visits (seed-rounds.ts) are on today's list too, so there can be more than two.
 module.exports = async ({ BASE, g, check }) => {
   const bookToday = async (link) => {
     await link.click();
@@ -27,7 +28,7 @@ module.exports = async ({ BASE, g, check }) => {
   const plan = g.getByTestId('day-plan');
   await plan.waitFor({ timeout: 10000 });
   const txt = await plan.innerText();
-  check('DP1', 'Day plan: Jobs tab shows "Today\'s best order" with the driving minutes and both jobs', /best order/i.test(txt) && /About \d+ min driving/.test(txt) && (await plan.locator('li').count()) === 2, txt.slice(0, 80));
+  check('DP1', 'Day plan: Jobs tab shows "Today\'s best order" with the driving minutes and both jobs', /best order/i.test(txt) && /About \d+ min driving/.test(txt) && (await plan.locator('li').count()) >= 2 && /Hart/.test(txt), txt.slice(0, 80));
   for (const u of urls) {
     await g.goto(u);
     await g.getByRole('button', { name: 'Cancel', exact: true }).click();

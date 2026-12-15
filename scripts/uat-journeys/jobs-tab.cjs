@@ -4,8 +4,9 @@ module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox?all=1`);
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Jobs', exact: true }).click();
   await g.getByText(/^(Everything booked, soonest first|Today first, then the week)$/).waitFor({ timeout: 10000 }); // N3: Today first
-  const empty = await g.getByTestId('jobs-empty').count();
-  check('JB1', 'Jobs tab: nothing booked yet shows the friendly empty message', empty === 1);
+  // The demo comes with this month's round visits booked (seed-rounds.ts), so the Jobs tab is never empty.
+  const hasJobs = await g.getByTestId('jobs-list').count();
+  check('JB1', 'Jobs tab: the demo opens with booked round visits listed', hasJobs >= 1);
 
   await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Hart' }).first().locator('a').first().click();
@@ -30,7 +31,8 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByRole('button', { name: 'Cancel', exact: true }).click();
   await g.getByRole('link', { name: 'Book it' }).waitFor({ timeout: 10000 });
   await g.goto(`${BASE}/inbox/jobs`);
-  check('JB4', 'Jobs tab: a cancelled job disappears', (await g.getByTestId('jobs-empty').count()) === 1);
+  const after = (await g.getByTestId('jobs-list').allInnerTexts()).join(' ');
+  check('JB4', 'Jobs tab: a cancelled job disappears', !/Hart/.test(after));
 
   // Booking well ahead: pick a later date (about six weeks out) and it shows after this week.
   const ahead = new Date(Date.now() + 42 * 86400000).toISOString().slice(0, 10);
