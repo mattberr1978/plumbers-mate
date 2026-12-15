@@ -22,7 +22,7 @@ export async function tryPlumbersMateAction(formData: FormData) {
   }, systemClock);
   if (!result.ok) {
     const first = Object.values(result.errors)[0];
-    redirect(`/?${referrer ? `ref=${referrer.slug}&` : ''}error=${encodeURIComponent(first)}`);
+    redirect(`/?${referrer ? `ref=${referrer.slug}&` : ''}error=${encodeURIComponent(first)}#try`);
   }
-  redirect('/?thanks=1');
+  redirect('/?thanks=1#try');
 }

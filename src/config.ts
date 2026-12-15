@@ -12,6 +12,8 @@ const schema = z.object({
   TWILIO_AUTH_TOKEN: z.string().optional(),
   /** SR3: "live" = real map points (postcodes.io) and road times (OpenRouteService, if its key is set). Anything else = the demo's fake. */
   GEO: z.string().default('fake'),
+  /** Front page on the live copy: where "Have a look round the demo" goes (the demo site). Missing = no demo button. */
+  DEMO_URL: z.string().url().optional(),
   /** SR3: OpenRouteService key and address. Set in Render's settings only – never in code. Without both, times are "about". */
   OPENROUTESERVICE_API_KEY: z.string().optional(),
   OPENROUTESERVICE_URL: z.string().optional(),
