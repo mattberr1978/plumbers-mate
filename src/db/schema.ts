@@ -372,3 +372,31 @@ export const referralLeads = pgTable('referral_leads', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 export type ReferralLead = typeof referralLeads.$inferSelect;
+
+/** RD: a route day – one day's list of addresses, with AM/PM windows. */
+export const routeDays = pgTable('route_days', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  day: text('day').notNull(),
+  title: text('title').notNull().default(''),
+  startPostcode: text('start_postcode').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+export type RouteDay = typeof routeDays.$inferSelect;
+
+export const routeStops = pgTable('route_stops', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  dayId: uuid('day_id').notNull().references(() => routeDays.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  ref: text('ref'),
+  address: text('address').notNull(),
+  postcode: text('postcode'),
+  slot: text('slot').$type<'am' | 'pm' | 'any'>().notNull(),
+  status: text('status').$type<'todo' | 'done' | 'no_access' | 'later'>().notNull().default('todo'),
+  reason: text('reason'),
+  note: text('note'),
+  photoKeys: text('photo_keys').array().notNull().default([]),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+});
+export type RouteStop = typeof routeStops.$inferSelect;

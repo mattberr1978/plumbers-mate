@@ -165,6 +165,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  routeDay: {
+    label: 'Route day',
+    description: 'For days with a long list of addresses (15–40, often from a contractor) with AM (9–1) and PM (1–6) windows. Paste or upload the list, and Plumbers Mate puts it in a sensible order, shows the next stop and the PMs worth a knock on the way, and keeps track of done and no access (with photos). Export the results at the end of the day.',
+    demo: true,
+    live: false,
+  },
   jobTasks: {
     label: 'Tasks on a job',
     description: 'On a job, Gary lists the tasks (e.g. “Cap gas”, “Make good flue hole”) and gives each to himself or to one of the trades on the job. Each trade sees and ticks only their own tasks on their private link. Needs “Other trades on a job”.',

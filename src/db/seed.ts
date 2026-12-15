@@ -11,6 +11,7 @@ import { getProviders } from '@/providers';
 import { putFakeRecording } from '@/providers/fake/transcriber';
 import { readWithRules } from '@/providers/reader/rules';
 import { seedRounds } from './seed-rounds';
+import { seedRoute } from './seed-route';
 
 const GARY_FIRST_NAME = 'Gary';
 
@@ -50,6 +51,8 @@ export async function seedDemo(db: Db): Promise<boolean> {
   await seedSampleEnquiries(db, gary);
   // SR1–SR5: customers, last year's records and this month's round visits, offers and replies.
   await seedRounds(db, gary);
+  // RD: a contractor's list of addresses for today, under way.
+  await seedRoute(db, gary);
   return true;
 }
 
