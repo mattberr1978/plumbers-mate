@@ -1,0 +1,184 @@
+/**
+ * RD: Route day – a day's list of addresses with AM/PM windows, worked through in a sensible order.
+ * The list comes in pasted or as a CSV / text file; each stop ends Done, No access (reason, note, photos) or Later.
+ * The order is worked out again after every stop, from where Gary is (the last stop he finished).
+ */
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import type { Db } from '@/db/client';
+import { withTenant } from '@/db/client';
+import { routeDays, routeStops, type Engineer, type RouteDay, type RouteStop } from '@/db/schema';
+import { SLOT_HOURS, chanceIt, parseList, planRest, type PlannedStop, type PlanStop } from '@/domain/route-day';
+import { estimateMinutesAt, isLondon, type Point } from '@/domain/route';
+import { londonDate, londonParts, type Clock } from '@/domain/time';
+import type { Providers } from '@/providers';
+import { pointsFor } from './geo';
+import { isFeatureOn } from './features';
+import { PHOTO_EXT, validatePhotos, type Photo } from './install';
+import { tidyPostcode } from './customers';
+
+export class RouteDayError extends Error {}
+export const MAX_STOPS = 80;
+export const NO_ACCESS_REASONS = [['no_answer', 'No answer'], ['card_left', 'Card left'], ['refused', 'Refused'], ['wrong_address', 'Wrong address'], ['other', 'Other']] as const;
+export type NoAccessReason = (typeof NO_ACCESS_REASONS)[number][0];
+
+const UUID = /^[0-9a-f-]{36}$/i;
+const mustBeOn = (eng: Engineer) => { if (!isFeatureOn(eng, 'routeDay')) throw new RouteDayError('Route day is switched off'); };
+
+/** Save a new route day from a pasted list or file. Returns it, or throws with a message for Gary. */
+export async function createRouteDay(db: Db, eng: Engineer, input: { text: string; startPostcode?: string | null; day?: string | null; title?: string | null }, clock: Clock): Promise<RouteDay> {
+  mustBeOn(eng);
+  const stops = parseList(input.text);
+  if (!stops.length) throw new RouteDayError('No addresses found – paste one address per line, or pick a CSV or text file.');
+  if (stops.length > MAX_STOPS) throw new RouteDayError(`That’s ${stops.length} addresses – the most for one day is ${MAX_STOPS}.`);
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(input.day ?? '') ? input.day! : londonDate(clock.now());
+  const start = tidyPostcode(input.startPostcode) ?? tidyPostcode(eng.basePostcode) ?? eng.basePostcode;
+  return withTenant(db, eng.id, async (tx) => {
+    const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, day, title: input.title?.trim().slice(0, 80) ?? '', startPostcode: start, createdAt: clock.now() }).returning();
+    await tx.insert(routeStops).values(stops.map((s, i) => ({ engineerId: eng.id, dayId: d.id, position: i, ref: s.ref?.slice(0, 40) ?? null, address: s.address.slice(0, 200), postcode: s.postcode, slot: s.slot })));
+    return d;
+  });
+}
+
+export async function listRouteDays(db: Db, eng: Engineer, limit = 10): Promise<(RouteDay & { stops: number; left: number })[]> {
+  if (!isFeatureOn(eng, 'routeDay')) return [];
+  return withTenant(db, eng.id, async (tx) => {
+    const days = await tx.select().from(routeDays).orderBy(desc(routeDays.day), desc(routeDays.createdAt)).limit(limit);
+    const counts = await tx.select({ dayId: routeStops.dayId, n: sql<number>`count(*)::int`, left: sql<number>`count(*) filter (where ${routeStops.status} in ('todo','later'))::int` }).from(routeStops).groupBy(routeStops.dayId);
+    return days.map((d) => ({ ...d, stops: counts.find((c) => c.dayId === d.id)?.n ?? 0, left: counts.find((c) => c.dayId === d.id)?.left ?? 0 }));
+  });
+}
+
+async function load(db: Db, eng: Engineer, dayId: string): Promise<{ day: RouteDay; stops: RouteStop[] } | null> {
+  if (!UUID.test(dayId)) return null;
+  return withTenant(db, eng.id, async (tx) => {
+    const [day] = await tx.select().from(routeDays).where(eq(routeDays.id, dayId));
+    if (!day) return null;
+    return { day, stops: await tx.select().from(routeStops).where(eq(routeStops.dayId, dayId)).orderBy(asc(routeStops.position)) };
+  });
+}
+
+export interface RunStop extends RouteStop { point: Point | null; plan: PlannedStop | null; n: number | null; chance: boolean }
+export interface RunView {
+  day: RouteDay;
+  stops: RunStop[];
+  /** Still to do, in the suggested order (Later ones last). */
+  order: RunStop[];
+  next: RunStop | null;
+  /** PMs worth a knock on the way (mornings only). */
+  chance: RunStop[];
+  done: RunStop[];
+  here: Point | null;
+  counts: { total: number; done: number; noAccess: number; left: number; amLeft: number; pmLeft: number };
+  /** Minutes after midnight, London (9am when planning outside the working day). */
+  now: number;
+  /** Planned as if starting at 9am (another day, or after 6pm). */
+  fromNine: boolean;
+}
+
+/** The day as Gary works it: where he is, the next stop, the rest in order with times, and what's finished. */
+export async function runView(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, dayId: string, clock: Clock): Promise<RunView | null> {
+  if (!isFeatureOn(eng, 'routeDay')) return null;
+  const found = await load(db, eng, dayId);
+  if (!found) return null;
+  const { day, stops } = found;
+  const pts = await pointsFor(db, p, [day.startPostcode, ...stops.flatMap((s) => (s.postcode ? [s.postcode] : []))]);
+  const pointOf = (pc: string | null) => (pc ? pts.get(tidyPostcode(pc) ?? pc) ?? pts.get(pc) ?? null : null);
+  const london = isLondon(day.startPostcode);
+  const minutes = (a: Point, b: Point) => estimateMinutesAt(a, b, london);
+
+  const finished = stops.filter((s) => s.status === 'done' || s.status === 'no_access').sort((a, b) => (a.finishedAt?.getTime() ?? 0) - (b.finishedAt?.getTime() ?? 0));
+  const lastWithPoint = [...finished].reverse().find((s) => pointOf(s.postcode));
+  const here = lastWithPoint ? pointOf(lastWithPoint.postcode) : pointOf(day.startPostcode);
+  // Before the day it's planned from 9am; on the day from now; a past day as if it were the end of the day.
+  const today = londonDate(clock.now());
+  // Outside the working day (before 9am, or from 6pm when it's too late to matter) it's planned from 9am.
+  const clockNow = londonParts(clock.now()).minutes;
+  const afterHours = day.day !== today || clockNow >= SLOT_HOURS.pm.to;
+  const now = day.day === today && !afterHours ? clockNow : SLOT_HOURS.am.from;
+
+  const asPlan = (s: RouteStop): PlanStop => ({ id: s.id, slot: s.slot, point: pointOf(s.postcode) });
+  const todo = stops.filter((s) => s.status === 'todo');
+  const later = stops.filter((s) => s.status === 'later');
+  const plan = planRest(here, todo.map(asPlan), now, minutes);
+  const lastPlanned = [...plan].reverse().map((x) => pointOf(stops.find((s) => s.id === x.id)!.postcode)).find(Boolean) ?? here;
+  const endAt = plan.length ? plan[plan.length - 1].eta + 15 : now;
+  const laterPlan = planRest(lastPlanned, later.map(asPlan), Math.max(now, endAt), minutes);
+  const planned = new Map([...plan, ...laterPlan].map((x) => [x.id, x]));
+  const order = [...plan, ...laterPlan].map((x) => x.id);
+  const nextId = order[0] ?? null;
+  const nextPoint = nextId ? pointOf(stops.find((s) => s.id === nextId)!.postcode) : null;
+  const chanceIds = new Set(now < 13 * 60 ? chanceIt(here, nextPoint, todo.filter((s) => s.slot === 'pm' && s.id !== nextId).map(asPlan), minutes) : []);
+
+  const run: RunStop[] = stops.map((s) => ({ ...s, point: pointOf(s.postcode), plan: planned.get(s.id) ?? null, n: order.indexOf(s.id) >= 0 ? order.indexOf(s.id) + 1 : null, chance: chanceIds.has(s.id) }));
+  const byId = new Map(run.map((s) => [s.id, s]));
+  const open = run.filter((s) => s.status === 'todo' || s.status === 'later');
+  return {
+    day, stops: run,
+    order: order.map((id) => byId.get(id)!),
+    next: nextId ? byId.get(nextId)! : null,
+    chance: [...chanceIds].map((id) => byId.get(id)!),
+    done: finished.map((s) => byId.get(s.id)!).reverse(),
+    here,
+    counts: {
+      total: stops.length, done: stops.filter((s) => s.status === 'done').length, noAccess: stops.filter((s) => s.status === 'no_access').length,
+      left: open.length, amLeft: open.filter((s) => s.slot === 'am').length, pmLeft: open.filter((s) => s.slot === 'pm').length,
+    },
+    now,
+    fromNine: afterHours,
+  };
+}
+
+export async function getStop(db: Db, eng: Engineer, stopId: string): Promise<RouteStop | null> {
+  if (!UUID.test(stopId) || !isFeatureOn(eng, 'routeDay')) return null;
+  const [s] = await withTenant(db, eng.id, (tx) => tx.select().from(routeStops).where(eq(routeStops.id, stopId)));
+  return s ?? null;
+}
+
+/** Finish a stop: done, no access (reason, note, photos) or later. `todo` puts it back. */
+export async function markStop(db: Db, p: Pick<Providers, 'files'>, eng: Engineer, stopId: string, input: { status: RouteStop['status']; reason?: string | null; note?: string | null; photos?: Photo[] }, clock: Clock): Promise<RouteStop> {
+  mustBeOn(eng);
+  const stop = await getStop(db, eng, stopId);
+  if (!stop) throw new RouteDayError('Stop not found');
+  if (!['todo', 'done', 'no_access', 'later'].includes(input.status)) throw new RouteDayError('Pick what happened');
+  const reason = input.status === 'no_access' ? (NO_ACCESS_REASONS.some(([k]) => k === input.reason) ? input.reason! : 'no_answer') : null;
+  let keys = stop.photoKeys;
+  if (input.photos?.length) {
+    let real: Photo[];
+    try { real = validatePhotos(input.photos, stop.photoKeys.length); } catch (e) { throw new RouteDayError((e as Error).message); }
+    for (const ph of real) {
+      const key = `${eng.id}/route/${stop.id}/${crypto.randomUUID()}.${PHOTO_EXT[ph.type] ?? 'img'}`;
+      await p.files.put(key, ph.data, ph.type);
+      keys = [...keys, key];
+    }
+  }
+  const finished = input.status === 'done' || input.status === 'no_access';
+  const [row] = await withTenant(db, eng.id, (tx) => tx.update(routeStops).set({
+    status: input.status, reason, note: input.note === undefined ? stop.note : input.note?.trim().slice(0, 500) || null, photoKeys: keys, finishedAt: finished ? clock.now() : null,
+  }).where(and(eq(routeStops.id, stopId), eq(routeStops.engineerId, eng.id))).returning());
+  return row;
+}
+
+const csvCell = (v: string | number | null | undefined) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const RESULT: Record<RouteStop['status'], string> = { todo: 'Not done', later: 'Not done', done: 'Done', no_access: 'No access' };
+
+/** The day's results as CSV, to send back to whoever sent the list. */
+export async function routeDayCsv(db: Db, eng: Engineer, dayId: string): Promise<{ name: string; csv: string } | null> {
+  if (!isFeatureOn(eng, 'routeDay')) return null;
+  const found = await load(db, eng, dayId);
+  if (!found) return null;
+  const head = ['Ref', 'Address', 'Postcode', 'Slot', 'Result', 'Reason', 'Note', 'Time', 'Photos'];
+  const rows = found.stops.map((s) => [s.ref, s.address, s.postcode, s.slot.toUpperCase(), RESULT[s.status], NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] ?? '', s.note, s.finishedAt ? `${londonDate(s.finishedAt)} ${String(Math.floor(londonParts(s.finishedAt).minutes / 60)).padStart(2, '0')}:${String(londonParts(s.finishedAt).minutes % 60).padStart(2, '0')}` : '', s.photoKeys.length]);
+  return { name: `route-${found.day.day}.csv`, csv: [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n' };
+}
+
+/** "Start this list again today": a fresh copy of an old day's stops, all to do (same order, slots and job numbers). */
+export async function copyRouteDay(db: Db, eng: Engineer, dayId: string, clock: Clock): Promise<RouteDay> {
+  mustBeOn(eng);
+  const found = await load(db, eng, dayId);
+  if (!found) throw new RouteDayError('List not found');
+  return withTenant(db, eng.id, async (tx) => {
+    const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, day: londonDate(clock.now()), title: found.day.title, startPostcode: found.day.startPostcode, createdAt: clock.now() }).returning();
+    await tx.insert(routeStops).values(found.stops.map((s) => ({ engineerId: eng.id, dayId: d.id, position: s.position, ref: s.ref, address: s.address, postcode: s.postcode, slot: s.slot })));
+    return d;
+  });
+}

@@ -272,7 +272,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     );
     return (
       <main className="mx-auto min-h-dvh max-w-lg pb-28">
-        <AppHeader title="Jobs" sub={booking ? (range ? 'Jobs on the days you picked' : 'Today first, then the week') : 'Coming up'} right={<NewJobButton />} />
+        <AppHeader title="Jobs" sub={booking ? (range ? 'Jobs on the days you picked' : 'Today first, then the week') : 'Coming up'} right={<span className="flex shrink-0 gap-2">{isFeatureOn(eng, 'routeDay') && <Link href="/inbox/route" className="inline-flex min-h-11 items-center rounded-[12px] border-2 border-van-mute px-3 text-base font-bold text-white" data-testid="route-day-link">Route day</Link>}<NewJobButton /></span>} />
         {error && <p role="alert" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         {moved && <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">Moved ✓</p>}
         {range ? (
@@ -318,7 +318,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Jobs" sub={booking ? (range ? 'Jobs on the days you picked' : "Everything booked, soonest first") : "Coming up"} right={<NewJobButton />} />
+      <AppHeader title="Jobs" sub={booking ? (range ? 'Jobs on the days you picked' : "Everything booked, soonest first") : "Coming up"} right={<span className="flex shrink-0 gap-2">{isFeatureOn(eng, 'routeDay') && <Link href="/inbox/route" className="inline-flex min-h-11 items-center rounded-[12px] border-2 border-van-mute px-3 text-base font-bold text-white" data-testid="route-day-link">Route day</Link>}<NewJobButton /></span>} />
       {error && <p role="alert" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
       {moved && <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">Moved ✓</p>}
       {booking && <DateFilter path="/inbox/jobs" chips={JOB_CHIPS} state={sp} jump resultCount={days.length} active={Boolean(range)} />}

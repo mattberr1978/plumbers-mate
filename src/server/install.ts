@@ -30,6 +30,9 @@ export class NotFoundError extends Error {}
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'image/gif': 'gif' };
 
+/** Photo types we accept, and their file endings (RD route day photos use the same rules). */
+export const PHOTO_EXT = EXT;
+
 /** Token lookup deliberately bypasses RLS: the unguessable install token is the customer's credential. */
 async function byToken(db: Db, token: string): Promise<Enquiry | null> {
   if (!token || token.length < 6) return null;
