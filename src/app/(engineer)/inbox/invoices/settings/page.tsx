@@ -52,6 +52,7 @@ export default async function InvoiceSettingsPage({ searchParams }: { searchPara
           <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="autoReminder" defaultChecked={!!eng.settings.invoice?.autoReminder} className="size-6" /><span className="font-semibold">Send one reminder by text for me, 7 days after it’s due</span></label>
         </div>
         <h2 className="font-cond text-[22px] font-semibold">Your usual items</h2>
+        {isFeatureOn(eng, 'travelPrices') && <p className="text-dim">Leave a price blank to type it on each invoice – you’ll see what you charged last time.</p>}
         {rows.map((r, i) => (
           <div key={i} className="grid grid-cols-[1fr_7rem] gap-3 rounded-[12px] bg-white p-3">
             <label className="block"><span className="text-sm font-semibold">Item</span><input name={`d${i}`} defaultValue={r.description} className={input} /></label>

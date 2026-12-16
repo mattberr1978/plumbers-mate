@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { billingAddress, getCustomer, listProperties, pickList, propertyAddress } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
-import { quickItems } from '@/server/invoices';
+import { lastPriceHint, itemKey } from '@/domain/invoices';
+import { lastPricesFor, quickItems } from '@/server/invoices';
 import { requireEngineer } from '@/server/session';
 import { CustomerSearchBox } from '@/components/inbox/customer-search';
 import { Highlight } from '@/components/inbox/highlight';
@@ -44,7 +45,9 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
       </main>
     );
   }
-  const [props, quick] = await Promise.all([listProperties(db, eng.id, c.id), quickItems(eng)]);
+  const travelPrices = isFeatureOn(eng, 'travelPrices');
+  const [props, items, last] = await Promise.all([listProperties(db, eng.id, c.id), quickItems(eng), travelPrices ? lastPricesFor(db, eng, c.id) : null]);
+  const quick = last ? items.map((i) => ({ ...i, hint: lastPriceHint(last.get(itemKey(i.description)), c.name) })) : items;
   const billTo = billingAddress(c);
   // Came from a certificate for one of the customer's properties: start with that property as the job address.
   const fromProperty = props.find((p) => p.id === property);
@@ -75,7 +78,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           </div>
         </div>
         {lineText && <p className="rounded-[12px] bg-white p-3 font-semibold">“{lineText}” is filled in below – type the price.</p>}
-        <p className="text-dim">Type how many of each. Leave the rest blank.</p>
+        <p className="text-dim">Type how many of each{travelPrices ? ' and the price' : ''}. Leave the rest blank.</p>
         <LineRows quick={quick} lines={lineText ? [{ description: lineText, quantity: 1, unitPence: 0 }] : undefined} blanks={3} />
         <button className="min-h-14 w-full rounded-[12px] bg-van text-[17px] font-bold text-white">Make the invoice</button>
       </form>
