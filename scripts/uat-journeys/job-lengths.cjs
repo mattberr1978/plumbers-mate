@@ -8,7 +8,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   const note = await g.getByText(/about 4–6 hours/).count();
   check('JL1', 'Book it for an install: All day 8–5 is pre-selected and the 4–6 hours note shows', preset && note > 0);
   await g.locator('input[name=date]').nth(2).evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
-  await g.getByRole('button', { name: /Book it/ }).click();
+  await g.getByRole('button', { name: /Confirm booking/ }).click();
   const box = g.getByTestId('booking-box');
   await box.waitFor({ timeout: 10000 });
   const enquiryUrl = g.url();

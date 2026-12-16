@@ -62,15 +62,13 @@ export interface RoundDay {
 }
 
 const hhmm = (d: Date) => { const m = londonParts(d).minutes; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const FULL_POSTCODE = /[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}/g;
 const postcodeIn = (text: string) => wholePostcode((text ?? '').toUpperCase().match(FULL_POSTCODE)?.pop() ?? '');
 
-/** "Lee & Eltham": the round areas for that weekday, else the areas the stops are in. */
-export async function dayTitle(p: Pick<Providers, 'postcodes'>, eng: Engineer, date: string, stopOutcodes: string[]): Promise<string> {
-  const round = roundsOf(eng).areas.filter((a) => a.days.includes(weekday(date))).map((a) => a.outcode);
-  const outcodes = round.length ? round : [...new Set(stopOutcodes)];
+/** "Tue 22 Dec · Lee & Eltham": the areas that day's stops are in. */
+export async function dayTitle(p: Pick<Providers, 'postcodes'>, _eng: Engineer, date: string, stopOutcodes: string[]): Promise<string> {
+  const outcodes = [...new Set(stopOutcodes)];
   const names: string[] = [];
   for (const oc of outcodes) {
     const name = (await p.postcodes.lookup(oc).catch(() => null))?.areaName ?? oc;
@@ -110,7 +108,7 @@ async function visitsOn(db: Db, eng: Engineer, date: string): Promise<Raw[]> {
 
 type Node = { i: number; postcode: string; point: Point };
 const londonLeg = (a: Node, b: Node) => isLondon(a.postcode) || isLondon(b.postcode);
-/** SR5: London traffic for this engineer (Assumed 1.3 unless changed on Service days). */
+/** SR5: London traffic for this engineer (Assumed 1.3 unless changed on Your days). */
 const trafficOf = (eng: Engineer) => roundsOf(eng).trafficFactor ?? DEFAULT_TRAFFIC_FACTOR;
 
 /**
@@ -217,6 +215,8 @@ export async function tidyOrder(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer
 
 /** Assumed: "Fill this day" lists at most this many nearby customers (the nearest ones). */
 export const FILL_LIST_MAX = 10;
+/** How far (estimated drive) from a stop already on the day a customer can be and still be offered for it. */
+export const FILL_NEAR_MINUTES = 15;
 
 export interface FillCandidate { documentId: string; name: string; address: string; outcode: string; dueDate: string; minutesFromNearestStop: number | null }
 
@@ -229,15 +229,15 @@ async function gapsOn(db: Db, eng: Engineer, date: string): Promise<{ gaps: numb
 }
 
 /**
- * SR3 "Fill this day": customers whose next visit could be on this day (inside its window), in that weekday's round
- * areas, not booked and never offered, nearest to the day's stops first. Empty when the day is full or past.
+ * SR3 "Fill this day": customers whose next visit could be on this day (inside its window), not booked and never
+ * offered, within FILL_NEAR_MINUTES of a stop already on the day (or in the same district), nearest first. Organic:
+ * the day grows around what's on it. Empty when the day is empty, full or past.
  */
 export async function fillCandidates(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, date: string, clock: Clock): Promise<FillCandidate[]> {
   if (!isFeatureOn(eng, 'serviceRounds') || date <= londonDate(clock.now())) return [];
-  const areas = roundsOf(eng).areas.filter((a) => a.days.includes(weekday(date))).map((a) => a.outcode);
-  if (!areas.length) return [];
   const { gaps, raw } = await gapsOn(db, eng, date);
-  if (!gaps) return [];
+  if (!gaps || !raw.length) return [];
+  const areas = [...new Set(raw.flatMap((r) => { const oc = r.postcode ? outcodeOf(r.postcode) : null; return oc ? [oc] : []; }))];
   const { docs, taken, asked } = await withTenant(db, eng.id, async (tx) => ({
     docs: await tx.select().from(documents).where(and(inArray(documents.type, RECORD_TYPES), inArray(documents.status, ['sent', 'paid']))),
     taken: await tx.select({ id: bookings.documentId, status: bookings.status, date: bookings.bookedDate }).from(bookings).where(inArray(bookings.status, ['booked', 'pencilled'])),
@@ -257,7 +257,7 @@ export async function fillCandidates(db: Db, p: Pick<Providers, 'geo'>, eng: Eng
   for (const { d, address } of newest.values()) {
     const r = gsrFromContent(d.content)!;
     const oc = outcodeOf(address);
-    if (!oc || !areas.includes(oc) || asked.includes(d.id)) continue;
+    if (!oc || asked.includes(d.id)) continue;
     if (taken.some((b) => b.id === d.id && (b.status === 'booked' || b.date === date))) continue;
     const due = dueDateOf(r);
     const win = visitWindow(d.type as RecordKind, r.checkDate, due);
@@ -265,15 +265,14 @@ export async function fillCandidates(db: Db, p: Pick<Providers, 'geo'>, eng: Eng
     list.push({ documentId: d.id, name: d.customerName, address, outcode: oc, dueDate: due ?? win.latest, postcode: postcodeIn(address) });
   }
   if (!list.length) return [];
-  const basePc = wholePostcode(eng.basePostcode) ?? eng.basePostcode;
-  const stopPcs = [basePc, ...raw.flatMap((r) => (r.postcode ? [r.postcode] : []))];
+  const stopPcs = raw.flatMap((r) => (r.postcode ? [r.postcode] : []));
   const pts = await pointsFor(db, p, [...stopPcs, ...list.flatMap((c) => (c.postcode ? [c.postcode] : []))]);
   const stopPts = stopPcs.flatMap((pc) => (pts.get(pc) ? [pts.get(pc)!] : []));
   const out = list.map(({ postcode, ...c }) => {
     const pt = postcode ? pts.get(postcode) : undefined;
     return { ...c, minutesFromNearestStop: pt && stopPts.length ? Math.min(...stopPts.map((s) => estimateMinutes(s, pt))) : null };
   });
-  return out.sort((a, b) => (a.minutesFromNearestStop ?? 999) - (b.minutesFromNearestStop ?? 999) || a.dueDate.localeCompare(b.dueDate)).slice(0, FILL_LIST_MAX);
+  return out.filter((c) => areas.includes(c.outcode) || (c.minutesFromNearestStop ?? 999) <= FILL_NEAR_MINUTES).sort((a, b) => (a.minutesFromNearestStop ?? 999) - (b.minutesFromNearestStop ?? 999) || a.dueDate.localeCompare(b.dueDate)).slice(0, FILL_LIST_MAX);
 }
 
 /**

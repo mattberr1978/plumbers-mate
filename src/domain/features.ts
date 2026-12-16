@@ -196,8 +196,8 @@ export const FEATURES = {
     live: false,
   },
   serviceRounds: {
-    label: 'Service days (rounds)',
-    description: 'Gary picks which day he\u2019s usually in each area (More → Service days). Next year\u2019s service or gas check is pencilled in on that area\u2019s day – up to 7 a day, back to back, and a landlord\u2019s properties on the same day – never after a gas safety record is due. 5 weeks before, the customer is offered that day by text (YES books it, OTHER gets two more days); no reply after a nudge puts them on Jobs → "Not answered". Each round day has a map with the drive between stops, Directions per stop, "Tidy the order" and "Fill this day"; Jobs lists "Your rounds".',
+    label: 'Days that build themselves',
+    description: 'No fixed service days: next year\u2019s service or gas check is pencilled in on a day that already has a visit in the same district (or the same landlord\u2019s day) – up to 7 a day, back to back – never after a gas safety record is due; otherwise on the anniversary. 5 weeks before, the customer is offered that day by text (YES books it, OTHER gets two more days, nearby days first); no reply after a nudge puts them on Jobs → "Not answered". Each day has a map with the drive between stops, Directions per stop, "Tidy the order" and "Fill this day" (customers due near that day\u2019s jobs). More → Your days sets visits a day and start time.',
     demo: true,
     live: false,
   },

@@ -1,7 +1,7 @@
 /**
- * Demo data for service rounds (SR1–SR5): about 40 fictional customers across Gary's round areas, each with last
- * year's gas safety or service record, so next year's visits are pencilled onto his round days over the coming
- * weeks. Then the offer texts are run as if over the last nine days, so the demo shows every state: booked,
+ * Demo data for next year's visits (SR1–SR5): about 40 fictional customers around Lee, Eltham, Blackheath, Lewisham
+ * and Catford, each with last year's gas safety or service record, so next year's visits are pencilled in over the
+ * coming weeks – and, with no fixed service days, they group up by area on their own. Then the offer texts are run as if over the last nine days, so the demo shows every state: booked,
  * offered, nudged, choosing another day, not answered – plus a letting agent and a landlord whose properties go
  * on the same day. Everything goes through the real code (records, pencilling, offers, replies).
  *
@@ -22,13 +22,13 @@ import { pencilInNextVisit } from '@/server/rebook';
 import { answerRoundOffer, nudgeRoundOffers, sendRoundOffers } from '@/server/round-offers';
 
 type Kind = 'service' | 'landlord';
-/** One property: who, where, and how many days from today its visit should fall (roughly – the round day decides). */
+/** One property: who, where, and how many days from today its visit should fall (roughly – nearby visits already in the diary decide). */
 interface Home { first: string; last: string; phone: string; street: string; postcode: string; kind: Kind; inDays: number; make: string; model: string }
 
 const H = (first: string, last: string, n: number, street: string, postcode: string, inDays: number, make = 'Worcester Bosch', model = 'Greenstar 30i', kind: Kind = 'service'): Home =>
   ({ first, last, phone: `07700 900${String(400 + n).padStart(3, '0')}`, street, postcode, kind, inDays, make, model });
 
-/** Homeowners with a boiler service each year. Tue = Lee (SE12) + Eltham (SE9), Wed = Blackheath (SE3), Thu = Lewisham (SE13) + Catford (SE6). */
+/** Homeowners with a boiler service each year, in Lee (SE12), Eltham (SE9), Blackheath (SE3), Lewisham (SE13) and Catford (SE6). */
 const HOMES: Home[] = [
   // Lee – SE12
   H('Margaret', 'Doyle', 1, '14 Burnt Ash Hill', 'SE12 0AA', 4, 'Vaillant', 'ecoTEC plus 832'),
@@ -82,8 +82,8 @@ const boiler = (make: string, model: string, landlord: boolean) => ({
   serviced: 'yes' as const, safeToUse: 'yes' as const, ...(landlord ? { landlordsAppliance: 'yes' as const } : {}),
 });
 
-/** Last year's check date so next year's visit lands about `inDays` from today (gas safety: due a year on; service: 51 weeks ± 4). */
-const checkDateFor = (today: string, kind: Kind, inDays: number) => addDays(today, inDays - (kind === 'landlord' ? 365 : 385));
+/** Last year's check date so next year's visit lands about `inDays` from today (gas safety: due a year on; service: 51 weeks on). */
+const checkDateFor = (today: string, kind: Kind, inDays: number) => addDays(today, inDays - (kind === 'landlord' ? 365 : 357));
 const at = (iso: string, hhmm = '10:00') => fixedClock(`${iso}T${hhmm}:00Z`);
 
 async function sentRecord(db: Db, eng: Engineer, o: { customerId: string; propertyId: string; kind: Kind; checkDate: string; landlordAddress?: string; make: string; model: string }): Promise<string> {

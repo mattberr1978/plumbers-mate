@@ -18,7 +18,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await chip('Boiler service');
   await chip('Tomorrow');
   await chip('At a time');
-  await g.getByRole('button', { name: /^Save – .*9am/ }).click();
+  await g.getByRole('button', { name: /^Confirm booking – .*9am/ }).click();
   const box = g.getByTestId('booking-box');
   const booked = await wait(box);
   const seconds = (Date.now() - started) / 1000;
@@ -48,6 +48,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   check('NJ3', 'New job: picking a time that clashes shows a warning (not a block)', clash);
 
   await chip('Not booked yet');
+  await g.getByTestId('more-details').locator('summary').click(); // how they got in touch is folded away
   await chip('WhatsApp');
   await g.getByRole('button', { name: /^Save – to sort later/ }).click();
   await wait(g.getByRole('heading', { name: 'Nora Newman' }));

@@ -93,5 +93,5 @@ export async function newJobAction(form: FormData) {
   }
   revalidatePath('/inbox');
   revalidatePath('/inbox/jobs');
-  redirect(`/inbox/${id}`);
+  redirect(`/inbox/${id}?booked=1`);
 }

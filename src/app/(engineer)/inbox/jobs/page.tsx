@@ -22,9 +22,7 @@ import { DateFilter } from '@/components/inbox/date-filter';
 import { callLink, directionsLink } from '@/domain/phone-apps';
 import { NewJobButton } from '@/components/inbox/new-job-button';
 import { splitJobDays } from '@/domain/layout-hubs';
-import { roundsOf } from '@/server/rounds';
 import { diaryDays, type DiaryDay } from '@/server/diary';
-import type { Providers } from '@/providers';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Diary' };
@@ -102,10 +100,6 @@ function Days({ days, eng, phoneAppsOn, Heading = 'h2' }: { days: JobDay[]; eng:
   ));
 }
 
-/** N4: "Service day · Lee & Eltham". */
-function ServiceBadge({ areas }: { areas: string }) {
-  return <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#e6f3ec] px-2 py-0.5 text-[15px] font-bold text-go" data-testid="service-badge"><span aria-hidden>●</span>Service day · {areas}</span>;
-}
 
 /** N4: a list of addresses (Route day) on a day. */
 function ListLine({ l }: { l: DiaryDay['lists'][number] }) {
@@ -120,23 +114,21 @@ function ListLine({ l }: { l: DiaryDay['lists'][number] }) {
 /** Assumed: a day card shows its first 4 jobs; the rest are on the day page. */
 const CARD_JOBS = 4;
 
-/** N4: one coming day – what kind of day, how full, the first few jobs; tap for the day page. */
+/** N4: one coming day – where it is, how full, the first few jobs; tap for the day page. */
 function DayCard({ d }: { d: DiaryDay }) {
   const visits = d.jobs.length;
   const pencilledN = d.jobs.filter((j) => j.pencilled).length;
   const firm = visits - pencilledN;
   const free = Math.max(0, d.perDay - visits);
-  const meta = d.service
-    ? `${visits} of ${d.perDay} booked${pencilledN ? ` (${firm} confirmed, ${pencilledN} pencilled)` : ''}${free ? ` · ${free} free` : ' · full'}`
-    : `${visits} ${visits === 1 ? 'job' : 'jobs'}`;
+  const meta = [d.areas, `${visits} ${visits === 1 ? 'job' : 'jobs'}${pencilledN ? ` (${firm} confirmed, ${pencilledN} pencilled)` : ''}`, free ? null : 'full']
+    .filter(Boolean).join(' · ');
   const more = d.jobs.length - CARD_JOBS;
   return (
-    <li className={`rounded-[14px] border-2 bg-white ${d.service ? 'border-go' : 'border-steel'}`} data-testid="diary-day">
-      <Link href={`/inbox/jobs/day/${d.date}`} className="flex min-h-[60px] items-center gap-3 px-4 pt-2.5 pb-1.5" data-testid={d.service ? 'round-row' : 'day-map-link'}>
+    <li className="rounded-[14px] border-2 border-steel bg-white" data-testid="diary-day">
+      <Link href={`/inbox/jobs/day/${d.date}`} className="flex min-h-[60px] items-center gap-3 px-4 pt-2.5 pb-1.5" data-testid="day-map-link">
         <span className="min-w-0 flex-1">
           <h3 id={`day-${d.date}`} className="font-cond text-[23px] leading-tight font-bold">{d.label}</h3>
-          {d.service && <ServiceBadge areas={d.service} />}
-          {(visits > 0 || d.service) && <span className="mt-0.5 block text-[15px] text-dim">{meta}</span>}
+          {visits > 0 && <span className="mt-0.5 block text-[15px] text-dim">{meta}</span>}
         </span>
         <span aria-hidden className="text-2xl text-dim">›</span>
       </Link>
@@ -154,26 +146,8 @@ function DayCard({ d }: { d: DiaryDay }) {
         </ul>
       )}
       {d.lists.map((l) => <ListLine key={l.id} l={l} />)}
-      {d.service && visits === 0 && !d.lists.length && <p className="px-4 pb-3 text-[15px] text-dim">Nothing booked yet – open the day to fill it.</p>}
     </li>
   );
-}
-
-/** "Tue Lee & Eltham · Wed Blackheath" for the Diary's Service days link. */
-async function serviceDaysSummary(p: Pick<Providers, 'postcodes'>, eng: Engineer): Promise<string | null> {
-  if (!isFeatureOn(eng, 'serviceRounds')) return null;
-  const areas = roundsOf(eng).areas.filter((a) => a.days.length);
-  if (!areas.length) return 'Set which day you’re in each area';
-  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const parts: string[] = [];
-  for (const d of [1, 2, 3, 4, 5, 6]) {
-    const here = areas.filter((a) => a.days.includes(d));
-    if (!here.length) continue;
-    const ns: string[] = [];
-    for (const a of here) { const n = (await p.postcodes.lookup(a.outcode).catch(() => null))?.areaName ?? a.outcode; if (!ns.includes(n)) ns.push(n); }
-    parts.push(`${names[d]} ${ns.join(' & ')}`);
-  }
-  return parts.join(' · ');
 }
 
 /** Next year's visits pencilled in from records – the customer is offered the day by text before it. Each opens its visit. */
@@ -307,12 +281,11 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const plan = range ? null : await planToday(db, getProviders(db), eng, systemClock);
 
   if (layoutOn(eng)) {
-    // N4: the Diary – today in full, then each coming day as one card (service days say so), then what's to book.
+    // N4: the Diary – today in full, then each coming day as one card (each says where it is), then what's to book.
     const split = splitJobDays(days, today);
     const diary = range ? [] : await diaryDays(db, getProviders(db), eng, systemClock);
     const todayDay = diary.find((d) => d.date === today) ?? null;
     const coming = diary.filter((d) => d.date !== today);
-    const serviceSummary = await serviceDaysSummary(getProviders(db), eng);
     const findDate = booking && (
       <details className="mx-[18px] mt-4 rounded-[12px] bg-white" data-testid="find-a-date" open={Boolean(range)}>
         <summary className="flex min-h-[56px] cursor-pointer items-center justify-between px-4 text-[17px] font-bold">Find a date <span aria-hidden className="text-dim">›</span></summary>
@@ -341,7 +314,6 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                     <h2 id="jobs-today-title" className="font-cond text-[24px] font-bold">Today{split.today ? ` · ${split.today.jobs.length}` : ''}</h2>
                     <Link href={`/inbox/jobs/day/${today}`} className="flex min-h-11 items-center font-bold text-van underline" data-testid="open-today">Map &amp; day ›</Link>
                   </div>
-                  {todayDay?.service && <p className="px-[18px] pb-2"><ServiceBadge areas={todayDay.service} /></p>}
                   {plan && <div className="pb-3"><DayPlan plan={plan} /></div>}
                   {todayDay?.lists.map((l) => <ListLine key={l.id} l={l} />)}
                   {split.today ? (
@@ -363,11 +335,6 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             <DueSoonList dueSoon={dueSoon} />
             <Pencilled pencilled={pencilled} today={today} soft />
             {findDate}
-            {serviceSummary && (
-              <Link href="/inbox/settings/rounds" className="mx-[18px] mt-4 flex min-h-[56px] items-center justify-between gap-3 rounded-[12px] bg-white px-4 py-2" data-testid="service-days-link">
-                <span><b className="block">Service days</b><span className="text-[15px] text-dim">{serviceSummary}</span></span><span aria-hidden className="text-dim">Change ›</span>
-              </Link>
-            )}
           </>
         )}
         <AppTabs eng={eng} active="jobs" />

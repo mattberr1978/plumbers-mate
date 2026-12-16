@@ -6,7 +6,6 @@ import { getProviders } from '@/providers';
 import { isFeatureOn } from '@/server/features';
 import { fillCandidates, roundDay } from '@/server/round-day';
 import { roundsOf } from '@/server/rounds';
-import { serviceAreasOn } from '@/server/diary';
 import { listRouteDays } from '@/server/route-day';
 import { dayLabel } from '@/domain/booking';
 import { londonDate } from '@/domain/time';
@@ -24,8 +23,8 @@ export const metadata = { title: 'Day' };
 const mins = (m: number, about: boolean) => `${about ? 'about ' : ''}${m} min`;
 
 /**
- * N4: the day page – the same for every day. A service day says so (and can be filled); any day can take a job or a
- * list of addresses. Map, the stops in order with the drive between them, Directions and Call for each.
+ * N4: the day page – the same for every day. Days build up on their own: once a day has jobs it says where they are
+ * and offers customers due nearby to fill its gaps. Any day can take a job or a list of addresses. Map, the stops in order with the drive between them, Directions and Call for each.
  */
 export default async function DayPage({ params, searchParams }: { params: Promise<{ date: string }>; searchParams: Promise<{ tidied?: string; offered?: string; removed?: string }> }) {
   const { date } = await params;
@@ -40,11 +39,11 @@ export default async function DayPage({ params, searchParams }: { params: Promis
   const about = day.estimated;
   const traffic = (roundsOf(eng).trafficFactor ?? DEFAULT_TRAFFIC_FACTOR) !== 1;
   const n = day.stops.length;
-  const service = await serviceAreasOn(getProviders(db), eng, date);
+  const where = day.title.split(' · ').slice(1).join(' · ');
   const lists = isFeatureOn(eng, 'routeDay') ? (await listRouteDays(db, eng, 60)).filter((l) => l.day === date) : [];
   const today = londonDate(systemClock.now());
   const label = date === today ? 'Today' : dayLabel(date);
-  const sub = n === 0 ? 'Nothing booked yet' : `${n} ${n === 1 ? (service ? 'visit' : 'job') : (service ? 'visits' : 'jobs')} · ${day.complete ? '' : 'at least '}${mins(day.totalMinutes, about)} driving`;
+  const sub = n === 0 ? 'Nothing booked yet' : `${n} ${n === 1 ? 'job' : 'jobs'} · ${day.complete ? '' : 'at least '}${mins(day.totalMinutes, about)} driving`;
   const pins: MapPin[] = [
     ...(day.base.point ? [{ point: day.base.point, label: '⌂', title: 'Home', color: '#c2410c' }] : []),
     ...day.stops.flatMap((s) => (s.point ? [{ point: s.point, label: String(s.n), title: `${s.n} ${s.name}`, targetId: `stop-${s.n}` }] : [])),
@@ -53,11 +52,7 @@ export default async function DayPage({ params, searchParams }: { params: Promis
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={label} sub={<span data-testid="round-total">{sub}</span>} back={{ href: '/inbox/jobs', label: 'Diary' }} />
-      <p className="px-[18px] pt-3" data-testid="day-kind">
-        {service
-          ? <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#e6f3ec] px-2 py-0.5 font-bold text-go"><span aria-hidden>●</span>Service day · {service}</span>
-          : <span className="text-dim">A normal day{isFeatureOn(eng, 'serviceRounds') ? ' – not one of your service days' : ''}</span>}
-      </p>
+      {where && <p className="px-[18px] pt-3 font-bold text-van-2" data-testid="day-kind">{where}</p>}
       {removed && <p role="status" className="mx-[18px] mt-3 rounded-[12px] bg-white p-4 font-semibold text-van">Removed from the diary ✓</p>}
       {pins.length > 1 && <div className="mt-3"><RoundMapLazy pins={pins} line={day.line} /></div>}
       {pins.length > 1 && day.line && !day.line.road && (
@@ -73,10 +68,10 @@ export default async function DayPage({ params, searchParams }: { params: Promis
           {Number(offered) > 0 ? `Offered ✓ – ${offered} ${Number(offered) === 1 ? 'visit' : 'visits'} pencilled in. They’ll get a text; YES books it.` : 'Nothing offered – that day may be full now.'}
         </p>
       )}
-      {service && gaps > 0 && candidates.length > 0 && (
+      {gaps > 0 && candidates.length > 0 && (
         <details className="mx-[18px] mt-3 rounded-[12px] border-2 border-van bg-white" data-testid="fill-day">
           <summary className="flex min-h-14 cursor-pointer items-center justify-between px-4 font-cond text-xl font-bold">
-            {gaps} {gaps === 1 ? 'gap' : 'gaps'} – {candidates.length} {candidates.length === 1 ? 'customer' : 'customers'} nearby {candidates.length === 1 ? 'is' : 'are'} due <span aria-hidden className="text-dim">›</span>
+            {gaps} {gaps === 1 ? 'gap' : 'gaps'} – {candidates.length} {candidates.length === 1 ? 'customer' : 'customers'} near this day {candidates.length === 1 ? 'is' : 'are'} due <span aria-hidden className="text-dim">›</span>
           </summary>
           <form action={fillDayAction.bind(null, date)} className="space-y-2 px-4 pb-4">
             <ul className="space-y-1">
@@ -141,7 +136,7 @@ export default async function DayPage({ params, searchParams }: { params: Promis
         </section>
       )}
       <div className="grid grid-cols-2 gap-2 px-[18px] pt-4" data-testid="day-add">
-        <Link href={`/inbox/jobs/new?date=${date}`} className="flex min-h-14 items-center justify-center rounded-[12px] border-2 border-van bg-white text-center font-cond text-[19px] font-bold text-van">+ Add a job</Link>
+        <Link href={`/inbox/jobs/day/${date}/add`} className="flex min-h-14 items-center justify-center rounded-[12px] border-2 border-van bg-white text-center font-cond text-[19px] font-bold text-van">+ Add a job</Link>
         {isFeatureOn(eng, 'routeDay') && <Link href={`/inbox/route?day=${date}`} className="flex min-h-14 items-center justify-center rounded-[12px] border-2 border-van bg-white px-2 text-center font-cond text-[19px] leading-tight font-bold text-van">+ Add a list of addresses</Link>}
       </div>
       <p className="px-[18px] pt-4 text-sm text-dim" data-testid="times-source">

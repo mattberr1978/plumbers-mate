@@ -31,8 +31,8 @@ export async function seedDemo(db: Db): Promise<boolean> {
   await db.insert(engineers).values([
     {
       ...GARY,
-      // SR1: Gary's demo service days (only used while the serviceRounds feature is on).
-      settings: { ...DEFAULT_SETTINGS, rounds: { ...DEFAULT_ROUNDS, areas: [{ outcode: 'SE12', days: [2] }, { outcode: 'SE9', days: [2] }, { outcode: 'SE3', days: [3] }, { outcode: 'SE13', days: [4] }, { outcode: 'SE6', days: [4] }] } },
+      // Gary's demo day settings (only used while the serviceRounds feature is on). Days build up on their own.
+      settings: { ...DEFAULT_SETTINGS, rounds: { ...DEFAULT_ROUNDS } },
       branding: {
         ownerFirstName: GARY_FIRST_NAME,
         // A made-up logo for the fictional demo business (public/demo/). Also printed on his records and invoices.

@@ -14,17 +14,22 @@ module.exports = async ({ BASE, g, check }) => {
   // Tomorrow, so the test doesn't fail after 8pm when today's evening slot has gone.
   await g.locator('input[name=date]').nth(1).evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await g.getByText('Evening 5–8').click();
-  await g.getByRole('button', { name: 'Book it' }).click();
+  await g.getByRole('button', { name: /Confirm booking/ }).click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });
-  const enquiryUrl = g.url();
+  const enquiryUrl = g.url().split('?')[0]; // just booked: ?booked=1 shows the way back to the diary
 
+  // Tomorrow's card on the Diary (a busy day shows its first few and "+ N more"), then the day itself.
   await g.goto(`${BASE}/inbox/jobs`);
-  const list = g.getByTestId('jobs-list');
+  const card = g.getByTestId('diary-day').filter({ hasText: 'Tomorrow' }).first();
+  await card.waitFor({ timeout: 10000 });
+  const cardText = await card.innerText();
+  await card.getByTestId('day-map-link').click();
+  const list = g.getByTestId('round-stops');
   await list.waitFor({ timeout: 10000 });
   const txt = await list.innerText();
-  check('JB2', 'Jobs tab: a job booked for tomorrow shows under Tomorrow with its slot and name', /tomorrow/i.test(txt) && /Evening/.test(txt) && /Hart/.test(txt), txt.slice(0, 80));
+  check('JB2', 'Diary: a job booked for tomorrow is on Tomorrow\'s card (or its "+ more") and on that day with its slot and name', (/Hart/.test(cardText) || /\+ \d+ more/.test(cardText)) && /Hart/.test(txt) && /5pm|Evening/i.test(txt), txt.slice(0, 120));
 
-  await list.getByRole('link', { name: /Hart/ }).click();
+  await list.getByRole('link', { name: /Hart/ }).first().click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });
   check('JB3', 'Jobs tab: tapping a job opens the enquiry', g.url() === enquiryUrl, g.url());
 
@@ -40,7 +45,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByRole('link', { name: 'Book it' }).click();
   await g.locator('input[name=laterDate]').fill(ahead);
   await g.getByText('Morning 8–12').click();
-  await g.getByRole('button', { name: /Book it/ }).click();
+  await g.getByRole('button', { name: /Confirm booking/ }).click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });
   const booked = await g.getByTestId('booking-box').innerText();
   // N4: the Diary covers two weeks; a job further out is on its own day page (and Find a date).

@@ -90,7 +90,8 @@ export async function bookAction(id: string, form: FormData) {
     redirect(`/inbox/${id}/book?error=${encodeURIComponent((e as Error).message)}`);
   }
   revalidatePath('/inbox');
-  redirect(`/inbox/${id}`);
+  revalidatePath('/inbox/jobs');
+  redirect(`/inbox/${id}?booked=1`);
 }
 
 export async function cancelBookingAction(id: string) {

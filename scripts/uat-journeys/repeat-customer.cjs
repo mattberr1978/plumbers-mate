@@ -5,8 +5,8 @@ module.exports = async ({ BASE, g, check, setCaller, text }) => {
   await text('Hi it\'s Pat Elmwood, boiler service please, 3 Elm Road SE12 8AA');
   await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Elmwood' }).first().locator('a').first().click();
-  await g.getByRole('button', { name: 'Done' }).click();
-  await g.getByRole('button', { name: 'Put back in my list' }).waitFor({ timeout: 10000 });
+  await g.getByRole('button', { name: 'Not for me' }).first().click();
+  await g.waitForURL(/\/inbox$/, { timeout: 10000 });
   await text('Hi it\'s Pat Elmwood again, boiler is making a noise, 3 Elm Road SE12 8AA');
   await setCaller('07700 900922');
   await text('Hello, first time, can you look at a dripping tap? SE12 8AA');

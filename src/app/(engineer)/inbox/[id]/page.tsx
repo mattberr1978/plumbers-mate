@@ -41,6 +41,7 @@ import { surveysOn, worksOrderSite } from '@/server/surveys';
 import { layoutOn } from '@/components/inbox/tabs';
 import { STEPS, docsForJob, isRecord, jobStage, nextAction, stepIndex } from '@/domain/job-stage';
 import { londonDate } from '@/domain/time';
+import { dayLabel } from '@/domain/booking';
 import { directionsLink } from '@/domain/phone-apps';
 import { listDocuments } from '@/server/documents';
 import { pencilledFor } from '@/server/rebook';
@@ -118,7 +119,7 @@ function MoreDetails({ eng, e, simulatedRecording, answers }: { eng: Engineer; e
   );
 }
 
-export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ undo?: string; guest?: string; who?: string; guestError?: string; safe?: string; omw?: string; omwError?: string } & HubSearch> }) {
+export default async function EnquiryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ undo?: string; guest?: string; who?: string; guestError?: string; safe?: string; omw?: string; omwError?: string; booked?: string } & HubSearch> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { undo, guest: guestNotice, who: guestWho, guestError } = sp;
@@ -189,17 +190,20 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
     const secondary: React.ReactNode[] = [];
     if (closed) secondary.push(<form key="reopen" action={reopenAction.bind(null, e.id)}><button className={outline}>Put back in my list</button></form>);
     else {
-      if (!gasLocked && stage === 'new' && showBook) secondary.push(<Link key="book" href={`/inbox/${e.id}/book`} className={outline}>Book it</Link>);
       if (!gasLocked && stage === 'booked' && next.kind === 'onMyWay' && phoneAppsOn && address) secondary.push(<a key="dir" href={directionsLink(address)} target="_blank" rel="noreferrer" className={outline}>Directions</a>);
       if (!gasLocked && stage === 'new') secondary.push(<form key="later" action={snoozeAction.bind(null, e.id)}><button className={outline}>Later</button></form>);
-      if (next.kind !== 'done') secondary.push(<form key="done" action={doneAction.bind(null, e.id)}><button className={outline}>Done</button></form>);
+      // Done is for a job that's been booked (Job complete). A new enquiry is booked, put off, or turned down instead.
+      if (stage === 'new' && bookItOn) secondary.push(<form key="decline" action={declineAction.bind(null, e.id)}><button className={outline}>Not for me</button></form>);
+      else if (next.kind !== 'done') secondary.push(<form key="done" action={doneAction.bind(null, e.id)}><button className={outline} data-testid="job-complete">{stage === 'new' ? 'Done' : 'Job complete'}</button></form>);
     }
     const row = 'flex min-h-[56px] items-center justify-between gap-3 border-b border-steel bg-white px-4 py-3 text-[17px] font-bold last:border-b-0';
 
     return (
       <main className="mx-auto min-h-dvh max-w-lg pb-[220px]">
         <header className="bg-van px-[18px] pt-3 pb-3.5 text-white">
-          <Link href="/inbox" className="inline-flex min-h-8 items-center text-[15px] text-van-mute" aria-label="Back to inbox">‹ Inbox</Link>
+          {booking && !closed
+            ? <Link href={`/inbox/jobs/day/${booking.bookedDate}`} className="inline-flex min-h-8 items-center text-[15px] text-van-mute" aria-label="Back to the diary" data-testid="back-to-day">‹ {booking.bookedDate === londonDate(now) ? 'Today' : dayLabel(booking.bookedDate)}</Link>
+            : <Link href="/inbox" className="inline-flex min-h-8 items-center text-[15px] text-van-mute" aria-label="Back to inbox">‹ Inbox</Link>}
         </header>
         <div aria-hidden className={`h-2.5 ${tone === 'none' ? 'bg-steel' : PIPE_BG[tone]}`} />
 
@@ -229,6 +233,12 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
           {booking && !closed && (
             <div className="mt-4 rounded-[16px] border-2 border-go bg-white p-3.5 motion-safe:animate-[slidein_.35s_ease-out]" data-testid="booking-box">
               <p className="font-cond text-[24px] leading-tight font-bold text-go">Booked: {bookingText(booking)} ✓</p>
+              {sp.booked && (
+                <div className="mt-2.5 space-y-2" data-testid="just-booked">
+                  <Link href={`/inbox/jobs/day/${booking.bookedDate}`} className="flex min-h-14 items-center justify-center rounded-[12px] bg-van px-3 text-[18px] font-bold text-white" data-testid="see-day">See {booking.bookedDate === londonDate(now) ? 'today' : dayLabel(booking.bookedDate)} in the diary</Link>
+                  <Link href="/inbox/jobs" className="flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel font-bold" data-testid="back-to-diary">Back to the diary</Link>
+                </div>
+              )}
               {sp.omw === 'sent' && <p className="mt-1 font-bold text-van" role="status">They’ve had your On my way text ✓</p>}
               {sp.omwError && <p className="mt-1 font-bold text-alarm" role="alert">{sp.omwError}</p>}
               <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -316,7 +326,8 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
               ? <a href={next.href} target="_blank" rel="noreferrer" className={`${big} bg-van text-white`} data-testid="next-step">{next.label}</a>
               : <Link href={next.href} className={`${big} bg-van text-white`} data-testid="next-step">{next.label}</Link>)}
             {next.kind === 'onMyWay' && booking && <form action={jobOnMyWayAction.bind(null, e.id, booking.id)}><button className={`${big} bg-go text-white`} data-testid="next-step">On my way</button></form>}
-            {next.kind === 'done' && <form action={doneAction.bind(null, e.id)}><button className={`${big} bg-van text-white`} data-testid="next-step">Done</button></form>}
+            {!gasLocked && stage === 'new' && showBook && <Link href={`/inbox/${e.id}/book`} className={`${big} bg-go text-white`} data-testid="book-it">Book it</Link>}
+            {next.kind === 'done' && <form action={doneAction.bind(null, e.id)}><button className={`${big} bg-van text-white`} data-testid="next-step">{next.label}</button></form>}
             {secondary.length > 0 && <div className={`grid gap-2 ${secondary.length === 1 ? 'grid-cols-1' : secondary.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`} data-testid="secondary">{secondary}</div>}
           </div>
         </div>
@@ -423,8 +434,8 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
           {closed ? (
             <form action={reopenAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel font-bold">Put back in my list</button></form>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
-              <form action={doneAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel text-base font-bold">Done</button></form>
+            <div className={`grid gap-2 ${showBook ? 'grid-cols-2' : 'grid-cols-3'}`}>
+              {!showBook && <form action={doneAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel text-base font-bold">{booking ? 'Job complete' : 'Done'}</button></form>}
               <form action={snoozeAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel text-base font-bold">Later</button></form>
               <form action={declineAction.bind(null, e.id)}><button className="min-h-12 w-full rounded-[12px] border-2 border-steel text-base font-bold">Not for me</button></form>
             </div>
