@@ -10,8 +10,8 @@ module.exports = async ({ BASE, g, check, setCaller, text }) => {
   await nav().getByRole('link', { name: 'More' }).click();
   const more = await g.getByRole('heading', { level: 1, name: 'More', exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
   const lastButton = (await g.locator('main button').allInnerTexts()).map((t) => t.trim()).filter(Boolean).pop();
-  check('LY1', 'Bottom bar reads Inbox, Jobs, Customers, Paperwork, More; no Log out in the Inbox header; More has Log out last',
-    tabs.join(',') === 'Inbox,Jobs,Customers,Paperwork,More' && headerLogOut === 0 && more && lastButton === 'Log out', `${tabs.join(',')} | header log out: ${headerLogOut} | last: ${lastButton}`);
+  check('LY1', 'Bottom bar reads Inbox, Diary, Customers, Paperwork, More; no Log out in the Inbox header; More has Log out last',
+    tabs.join(',') === 'Inbox,Diary,Customers,Paperwork,More' && headerLogOut === 0 && more && lastButton === 'Log out', `${tabs.join(',')} | header log out: ${headerLogOut} | last: ${lastButton}`);
 
   // LY2 – grouped Inbox: groups in order, a gas smell under Urgent, Show all expands To call back
   await setCaller('07700 900991'); await text('Gus Leak here, I can smell gas in my garage, SE6 2AA');

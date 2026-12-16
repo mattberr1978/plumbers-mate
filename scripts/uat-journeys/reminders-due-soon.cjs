@@ -50,11 +50,14 @@ module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox/jobs`);
   const list = g.getByTestId('due-soon');
   const shown = await wait(list);
-  const txt = shown ? await list.innerText() : '';
+  const txt = shown ? (await list.textContent()) ?? '' : ''; // textContent: folded rows count too
   check('CR1', 'Due soon: a record due next month is on the Jobs tab with its property and due date', /Rita Renter-Owner/.test(txt) && /9 Oak Lane/.test(txt) && /Due (in|next)/.test(txt), txt.slice(0, 120));
 
   // The demo also has the rounds customers in Due soon, so pick Rita's row.
   const rita = () => g.getByTestId('due-soon').locator('li').filter({ hasText: 'Rita Renter-Owner' }).getByRole('button', { name: /Book in|Open/ });
+  // N4: To book shows the first few; the rest fold under "Show all".
+  const unfold = async () => { const more = g.getByTestId('to-book-more'); if (await more.count() && !(await rita().isVisible())) await more.locator('summary').click(); };
+  await unfold();
   await rita().click();
   const opened = await wait(g.getByRole('link', { name: 'Book it' }));
   const page = await g.locator('body').innerText();
@@ -62,6 +65,7 @@ module.exports = async ({ BASE, g, check }) => {
 
   const jobUrl = g.url();
   await g.goto(`${BASE}/inbox/jobs`);
+  await unfold();
   await rita().click();
   await wait(g.getByRole('link', { name: 'Book it' }));
   check('CR3', 'Due soon: tapping Book in again opens the same job, not a second one', g.url() === jobUrl, g.url());

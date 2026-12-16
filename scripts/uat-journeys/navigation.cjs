@@ -10,7 +10,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox?all=1`);
   const nav = g.getByRole('navigation', { name: 'Main' });
   const tabs = (await nav.getByRole('link').allInnerTexts()).map((t) => t.replace(/\d+/g, '').trim());
-  check('NV1', 'Bottom bar: Inbox, Jobs, Customers, Paperwork, More', ['Inbox', 'Jobs', 'Customers', 'Paperwork', 'More'].every((t) => tabs.includes(t)), tabs.join(','));
+  check('NV1', 'Bottom bar: Inbox, Diary, Customers, Paperwork, More', ['Inbox', 'Diary', 'Customers', 'Paperwork', 'More'].every((t) => tabs.includes(t)), tabs.join(','));
 
   await nav.getByRole('link', { name: 'Paperwork' }).click();
   await g.getByRole('heading', { name: 'Paperwork', exact: true }).waitFor({ timeout: 10000 });

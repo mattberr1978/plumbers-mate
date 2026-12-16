@@ -28,7 +28,7 @@ export default async function StopPage({ params, searchParams }: { params: Promi
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={shortAddress(s.address)} sub={`${SLOT_HOURS[s.slot].label}${s.ref ? ` · Job ${s.ref}` : ''} · ${STATUS[s.status]}`} back={{ href: `/inbox/route/${id}`, label: 'Route day' }} />
+      <AppHeader title={shortAddress(s.address)} sub={`${SLOT_HOURS[s.slot].label}${s.ref ? ` · Job ${s.ref}` : ''} · ${STATUS[s.status]}`} back={{ href: `/inbox/route/${id}`, label: 'The list' }} />
       <div className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
         <p className="rounded-[12px] bg-white p-4 text-[18px]">{s.address}</p>

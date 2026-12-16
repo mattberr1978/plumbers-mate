@@ -63,14 +63,14 @@ describe('pencilling in next year’s visit', () => {
     expect(await listJobs(db, eng, at('2026-11-10'))).toEqual([]); // not booked yet: listed apart from booked jobs
     const days = await listJobs(db, eng, at('2026-11-10'), { pencilled: true });
     const job = days.flatMap((x) => x.jobs).find((j) => j.bookingId === b[0].id)!;
-    expect(job).toMatchObject({ pencilled: true, name: 'Lena Landlord', area: '4 Elm Road, SE12 9XX', jobLabel: 'Next service – confirm by text in Oct', href: `/inbox/documents/${d.id}` });
+    expect(job).toMatchObject({ pencilled: true, name: 'Lena Landlord', area: '4 Elm Road, SE12 9XX', jobLabel: 'Gas safety check – pencilled in, confirm by text in Oct', href: `/inbox/visit/${b[0].id}` });
     expect(await pencilledFor(db, eng, d.id)).toMatchObject({ text: 'Tue 2 Nov 2027, 3pm', status: 'pencilled' });
   });
 
   it('says the month the confirm text really goes out (service records: 30 days before the visit)', async () => {
     await sentRecord('9 Oak Road', '2026-11-10', { kind: 'service' });
     const [job] = (await listJobs(db, eng, at('2026-11-10'), { pencilled: true })).flatMap((x) => x.jobs);
-    expect(job.jobLabel).toBe('Next service – confirm by text in Oct'); // visit Tue 2 Nov 2027 → text 3 Oct
+    expect(job.jobLabel).toBe('Boiler service – pencilled in, confirm by text in Oct'); // visit Tue 2 Nov 2027 → text 3 Oct
   });
 
   it('moves a weekend visit to the Friday before', async () => {
@@ -148,7 +148,7 @@ describe('the reminder text and replies', () => {
     expect(await listInbox(db, eng.id, at('2027-10-20'))).toHaveLength(0);
     expect((await lastText('booking_confirm'))!.toNumber).toBe('+447700900321');
     const [job] = (await listJobs(db, eng, at('2027-10-20'))).flatMap((x) => x.jobs);
-    expect(job).toMatchObject({ pencilled: false, jobLabel: 'Next service – confirmed' });
+    expect(job).toMatchObject({ pencilled: false, jobLabel: expect.stringMatching(/ – booked$/) });
   });
 
   it('CHANGE puts it in the inbox for a call back and keeps it pencilled in', async () => {

@@ -15,21 +15,22 @@ export const metadata = { title: 'Route day' };
 const field = 'mt-1 block min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base';
 
 /** RD: Route day – today's (or any day's) list of addresses, and a new list in. */
-export default async function RouteDaysPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function RouteDaysPage({ searchParams }: { searchParams: Promise<{ error?: string; day?: string }> }) {
+  const { error, day: askedDay } = await searchParams;
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'routeDay')) notFound();
   const days = await listRouteDays(await getDb(), eng);
   const today = londonDate(systemClock.now());
+  const forDay = askedDay && /^\d{4}-\d{2}-\d{2}$/.test(askedDay) ? askedDay : today;
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Route day" sub="A day’s list of addresses, in a sensible order" back={{ href: '/inbox/jobs', label: 'Jobs' }} />
+      <AppHeader title="Add a list of addresses" sub="A contractor’s list for one day, put in a sensible order" back={askedDay ? { href: `/inbox/jobs/day/${forDay}`, label: forDay === today ? 'Today' : dayLabel(forDay) } : { href: '/inbox/jobs', label: 'Diary' }} />
       {error && <p role="alert" className="mx-[18px] mt-4 rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
 
       {days.length > 0 && (
         <section aria-labelledby="days" className="pt-4">
-          <h2 id="days" className="px-[18px] pb-2 font-cond text-[22px] font-semibold">Your lists</h2>
+          <h2 id="days" className="px-[18px] pb-2 font-cond text-[22px] font-semibold">Recent lists</h2>
           <ul className="border-y border-steel bg-white" data-testid="route-days">
             {days.map((d) => (
               <li key={d.id} className="border-b border-steel last:border-0">
@@ -45,7 +46,7 @@ export default async function RouteDaysPage({ searchParams }: { searchParams: Pr
       )}
 
       <section aria-labelledby="new" className="px-[18px] pt-6">
-        <h2 id="new" className="font-cond text-[22px] font-semibold">New list</h2>
+        <h2 id="new" className="font-cond text-[22px] font-semibold">New list for {forDay === today ? 'today' : dayLabel(forDay)}</h2>
         <p className="mt-1 text-dim">Paste the addresses, one per line, or pick the CSV or text file you were sent. Put <b>AM</b> or <b>PM</b> (or 9-1 / 1-6) anywhere on a line.</p>
         <form action={createRouteDayAction} className="mt-3 space-y-4 rounded-[12px] bg-white p-4" data-testid="new-route-day">
           <label className="block font-semibold">Addresses
@@ -55,7 +56,7 @@ export default async function RouteDaysPage({ searchParams }: { searchParams: Pr
             <input type="file" name="file" accept=".csv,.txt,text/csv,text/plain" className="mt-1 block w-full text-base" />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="block font-semibold">Day<input type="date" name="day" defaultValue={today} className={field} /></label>
+            <label className="block font-semibold">Day<input type="date" name="day" defaultValue={forDay} className={field} /></label>
             <label className="block font-semibold">Start from<input name="start" defaultValue={eng.basePostcode} autoCapitalize="characters" className={`${field} uppercase`} /></label>
           </div>
           <label className="block font-semibold">Name it <span className="font-normal text-dim">(optional)</span><input name="title" placeholder="e.g. Balham meters" className={field} /></label>

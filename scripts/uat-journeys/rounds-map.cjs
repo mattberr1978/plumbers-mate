@@ -7,7 +7,8 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
 
   // RM1: Jobs → a day heading's "Map & route" → numbered stops with the drive from home, and a map.
   await g.goto(`${BASE}/inbox/jobs`);
-  const link = g.getByTestId('day-map-link').first();
+  // N4: each coming day is a card on the Diary; its heading opens the day page.
+  const link = g.locator('[data-testid=round-row], [data-testid=day-map-link]').first();
   const hasLink = await wait(link);
   if (hasLink) await link.click();
   const listed = hasLink && (await wait(g.getByTestId('round-stop').first()));
@@ -15,14 +16,14 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   const total = listed ? await g.getByTestId('round-total').innerText() : '';
   const canvas = listed && (await wait(g.locator('[data-testid=round-map] canvas'), 15000));
   check('RM1', 'Round map: Jobs → "Map & route" on a day → numbered stops, "min drive" from home, the day\'s total (map drawn where WebGL works)',
-    listed && /\d+ min drive/.test(legs) && /\d+ visits? · .*\d+ min driving/.test(total),
+    listed && /\d+ min drive/.test(legs) && /\d+ (visits?|jobs?) · .*\d+ min driving/.test(total),
     JSON.stringify({ url: g.url().replace(BASE, ''), total, legs: legs.slice(0, 120), canvas }));
 
   // RM2: each stop has its own Directions link (one stop each, never a multi-stop route).
   const dir = listed ? await g.getByTestId('stop-directions').first().getAttribute('href') : null;
   check('RM2', 'Round map: a stop\'s Directions opens Google Maps to that one address', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/.test(dir ?? '') && !/waypoints/.test(dir ?? ''), dir ?? 'no link');
 
-  // RM3: "Your rounds" on Jobs: a row per coming round day ("Tue 14 Jan · Lee & Eltham · 1 of 7 …") opening its day page.
+  // RM3: N4 – a service day is a card on the Diary ("Service day · Lee & Eltham · 1 of 7 booked") opening its day page.
   await g.goto(`${BASE}/inbox/jobs`);
   const rows = g.getByTestId('round-row');
   const hasRows = await wait(rows.first());
@@ -31,8 +32,8 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   if (hasRows) await rows.first().click();
   const opened = hasRows && (await wait(g.getByTestId('round-stops')));
   const heading = opened ? await g.locator('h1').first().innerText() : '';
-  check('RM3', 'Your rounds: Jobs lists the coming round days with "N of 7", and a row opens that day\'s page',
-    /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} · .+ \d+ of \d+/.test(rowText) && /^\/inbox\/jobs\/day\/\d{4}-\d{2}-\d{2}$/.test(href ?? '') && opened && rowText.startsWith(heading),
+  check('RM3', 'Service days: the Diary shows each coming service day with "N of 7 booked", and the card opens that day\'s page',
+    /Service day · .+ \d+ of \d+ booked/.test(rowText) && /^\/inbox\/jobs\/day\/\d{4}-\d{2}-\d{2}$/.test(href ?? '') && opened && /Service day/.test(await g.getByTestId('day-kind').innerText()),
     JSON.stringify({ rowText: rowText.slice(0, 100), href, heading }));
 
   // RM4: Fill this day. A new landlord record (checked 11 months ago, so due next month) in SE12: open the round days

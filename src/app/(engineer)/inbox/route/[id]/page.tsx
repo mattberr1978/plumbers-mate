@@ -60,7 +60,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={{ href: '/inbox/route', label: 'Route day' }}
+      <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={{ href: `/inbox/jobs/day/${day.day}`, label: when }}
         sub={<span data-testid="route-counts">{counts.left} to go · {counts.done} done · {counts.noAccess} no access</span>} />
 
       {day.day < today && (

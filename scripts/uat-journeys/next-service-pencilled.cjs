@@ -1,35 +1,41 @@
-// B4: sending a boiler service or gas safety record pencils in next year's visit on the Jobs tab.
+// B4 + N4: sending a boiler service or gas safety record pencils in next year's visit. It's listed under "Pencilled in"
+// on the Diary; tapping it opens the visit page, where Gary can move or remove it, and start this year's record.
 // (File name sorts after gas-safety-records-homeowner-service.cjs, which sends Sam Customer's service record at 9 Oak Road.)
 module.exports = async ({ BASE, g, check }) => {
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
+  const row = () => g.getByTestId('pencilled-job').filter({ hasText: 'Sam Customer' }).first();
 
   await g.goto(`${BASE}/inbox/jobs`);
-  const job = g.getByTestId('pencilled-job').filter({ hasText: 'Sam Customer' }).first();
-  const shown = await wait(job);
-  const words = shown ? await job.innerText() : '';
-  check('PN1', 'Next service: a sent service record is pencilled in on Jobs (dashed, with the address and when they confirm)',
-    shown && /Pencilled in/i.test(words) && words.includes('9 Oak Road') && /Next service – confirm by text in [A-Z][a-z]{2}/.test(words), words.replace(/\s+/g, ' ').slice(0, 160));
+  await g.getByTestId('pencilled-list').locator('summary').click();
+  const shown = await wait(row());
+  const words = shown ? await row().innerText() : '';
+  check('PN1', 'Next service: a sent service record is pencilled in on the Diary (with the address and when they confirm)',
+    shown && words.includes('9 Oak Road') && /pencilled in, confirm by text in [A-Z][a-z]{2}/.test(words), words.replace(/\s+/g, ' ').slice(0, 160));
 
-  // Tapping it opens the record, which says when.
-  await job.getByRole('link').first().click();
-  const line = g.getByTestId('next-visit');
-  const onRecord = await wait(line);
-  const lineText = onRecord ? await line.innerText() : '';
-  check('PN2', 'Next service: the record says "Next service pencilled in: <day date year, time>"', /Next service pencilled in:\s*\w{3} \d{1,2} \w{3} 20\d\d, \d/.test(lineText), lineText);
+  // Tapping it opens the visit, with its state and last time's record.
+  await row().getByRole('link').first().click();
+  const state = await wait(g.getByTestId('visit-state'));
+  const stateText = state ? await g.getByTestId('visit-state').innerText() : '';
+  const last = await g.getByTestId('last-record').count();
+  check('PN2', 'Next service: the visit page says it\'s pencilled in, links last time\'s record and offers to start this year\'s', /Pencilled in/.test(stateText) && last === 1 && (await g.getByTestId('start-record').count()) === 1, stateText);
 
   // Move it a day earlier, then remove it.
-  await g.goto(`${BASE}/inbox/jobs`);
-  const input = job.locator('input[type=date]');
+  const visitUrl = g.url();
+  await g.getByTestId('visit-move').locator('summary').click();
+  const input = g.getByTestId('visit-move').locator('input[type=date]');
   const was = await input.inputValue();
   const d = new Date(`${was}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);
   const to = d.toISOString().slice(0, 10);
   await input.fill(to);
-  await job.getByRole('button', { name: 'Move', exact: true }).click();
-  const moved = await wait(g.getByText('Moved ✓'));
-  const now = await g.getByTestId('pencilled-job').filter({ hasText: 'Sam Customer' }).first().locator('input[type=date]').inputValue().catch(() => '');
-  check('PN3', 'Next service: Gary can move a pencilled-in visit to another day', moved && now === to, `${was} → ${now}`);
+  await g.getByTestId('visit-move').getByRole('button', { name: 'Move', exact: true }).click();
+  const moved = await wait(g.getByText(/Moved ✓/));
+  await g.getByTestId('visit-move').locator('summary').click();
+  const now = await g.getByTestId('visit-move').locator('input[type=date]').inputValue().catch(() => '');
+  check('PN3', 'Next service: Gary can move a pencilled-in visit to another day from the visit page', moved && now === to && g.url().startsWith(visitUrl.split('?')[0]), `${was} → ${now}`);
 
-  await g.getByTestId('pencilled-job').filter({ hasText: 'Sam Customer' }).first().getByRole('button', { name: 'Remove', exact: true }).click();
-  const gone = await g.getByTestId('pencilled-job').filter({ hasText: 'Sam Customer' }).first().waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false);
-  check('PN4', 'Next service: Gary can remove a pencilled-in visit in one tap', gone);
+  await g.getByRole('button', { name: 'Remove from the diary' }).click();
+  const back = await wait(g.getByText('Removed from the diary ✓'));
+  await g.goto(`${BASE}/inbox/jobs`);
+  const gone = (await g.getByTestId('pencilled-job').filter({ hasText: 'Sam Customer' }).count()) === 0;
+  check('PN4', 'Next service: removing a pencilled-in visit goes back to its day and takes it off the Diary', back && gone);
 };
