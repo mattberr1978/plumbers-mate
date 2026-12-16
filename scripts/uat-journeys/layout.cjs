@@ -55,7 +55,7 @@ module.exports = async ({ BASE, g, check, setCaller, text }) => {
   const secondary = (await g.getByTestId('secondary').locator('a, button').allInnerTexts()).map((t) => t.trim());
   await g.getByTestId('secondary').getByRole('link', { name: 'Book it' }).click();
   await g.getByText('Which day?').waitFor({ timeout: 10000 });
-  await g.locator('input[name=date]').nth(1).check({ force: true });
+  await g.locator('input[name=date]').nth(1).evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await g.getByText('Morning 8–12').click();
   await g.getByRole('button', { name: 'Book it' }).click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });

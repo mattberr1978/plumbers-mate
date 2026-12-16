@@ -16,6 +16,8 @@ import { Highlight } from '@/components/inbox/highlight';
 import { AppHeader } from '@/components/inbox/tabs';
 import { newJobAction } from '../actions';
 import WhenHelper from './when-helper';
+import DayJobs from '../../[id]/book/day-jobs';
+import { jobsByDate } from '@/server/suggest';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'New job' };
@@ -54,6 +56,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   const [today, tomorrow] = bookingDays(now, 2);
   const range = bookingRange(now);
   const booked = bookOn ? await bookedTimes(db, eng, systemClock) : [];
+  const dayJobs = bookOn ? await jobsByDate(db, eng, systemClock) : {};
   const back = from === 'inbox' ? { href: '/inbox', label: 'Inbox' } : { href: '/inbox/jobs', label: 'Jobs' };
   const keep: Record<string, string> = from ? { from } : {};
   const typedName = q?.trim() && !/\d/.test(q) ? q.trim() : '';
@@ -183,6 +186,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
               </div>
             </div>
           )}
+          {bookOn && <DayJobs jobs={dayJobs} labels={{ [today.value]: `today, ${today.label}`, [tomorrow.value]: `tomorrow, ${tomorrow.label}` }} fields="newJob" />}
           <WhenHelper booked={booked} workdays={eng.settings.workdays} />
         </fieldset>
 
