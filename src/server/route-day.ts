@@ -8,10 +8,11 @@ import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { routeDays, routeStops, type Engineer, type RouteDay, type RouteStop } from '@/db/schema';
 import { SLOT_HOURS, chanceIt, parseList, planRest, type PlannedStop, type PlanStop } from '@/domain/route-day';
-import { estimateMinutesAt, isLondon, type Point } from '@/domain/route';
+import { DEFAULT_TRAFFIC_FACTOR, estimateMinutesAt, isLondon, trafficMinutes, type Point } from '@/domain/route';
 import { londonDate, londonParts, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
-import { pointsFor } from './geo';
+import { dayRoute, minutesGrid, pointsFor } from './geo';
+import { roundsOf } from './rounds';
 import { isFeatureOn } from './features';
 import { PHOTO_EXT, validatePhotos, type Photo } from './install';
 import { tidyPostcode } from './customers';
@@ -73,6 +74,10 @@ export interface RunView {
   now: number;
   /** Planned as if starting at 9am (another day, or after 6pm). */
   fromNine: boolean;
+  /** The map line: along the roads, or straight between pins when there's no road data. */
+  line: { coords: [number, number][]; road: boolean } | null;
+  /** Drive times are straight-line estimates (no road data). */
+  estimated: boolean;
 }
 
 /** The day as Gary works it: where he is, the next stop, the rest in order with times, and what's finished. */
@@ -84,7 +89,22 @@ export async function runView(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, 
   const pts = await pointsFor(db, p, [day.startPostcode, ...stops.flatMap((s) => (s.postcode ? [s.postcode] : []))]);
   const pointOf = (pc: string | null) => (pc ? pts.get(tidyPostcode(pc) ?? pc) ?? pts.get(pc) ?? null : null);
   const london = isLondon(day.startPostcode);
-  const minutes = (a: Point, b: Point) => estimateMinutesAt(a, b, london);
+  const traffic = roundsOf(eng).trafficFactor ?? DEFAULT_TRAFFIC_FACTOR;
+  // Road minutes between every pair of open stops (one OpenRouteService call, then cached), with London traffic
+  // added; straight-line estimates when there's no road data. Road times know about the Thames and its bridges.
+  const keyOf = (pt: Point) => `${pt.lat},${pt.lng}`;
+  const nodes = new Map<string, { postcode: string; point: Point }>();
+  const addNode = (pc: string | null) => { const pt = pointOf(pc); if (pc && pt && !nodes.has(keyOf(pt))) nodes.set(keyOf(pt), { postcode: tidyPostcode(pc) ?? pc, point: pt }); };
+  addNode(day.startPostcode);
+  for (const s of stops) addNode(s.postcode);
+  const list = [...nodes.values()];
+  const index = new Map(list.map((n, i) => [keyOf(n.point), i]));
+  const { grid, estimated: roadless } = list.length > 1 ? await minutesGrid(db, p, list) : { grid: [] as (number | null)[][], estimated: true };
+  const minutes = (a: Point, b: Point) => {
+    const i = index.get(keyOf(a)), j = index.get(keyOf(b));
+    const m = i !== undefined && j !== undefined && i !== j ? grid[i]?.[j] : null;
+    return trafficMinutes(typeof m === 'number' ? m : estimateMinutesAt(a, b, london), london, traffic);
+  };
 
   const finished = stops.filter((s) => s.status === 'done' || s.status === 'no_access').sort((a, b) => (a.finishedAt?.getTime() ?? 0) - (b.finishedAt?.getTime() ?? 0));
   const lastWithPoint = [...finished].reverse().find((s) => pointOf(s.postcode));
@@ -109,6 +129,12 @@ export async function runView(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, 
   const nextPoint = nextId ? pointOf(stops.find((s) => s.id === nextId)!.postcode) : null;
   const chanceIds = new Set(now < 13 * 60 ? chanceIt(here, nextPoint, todo.filter((s) => s.slot === 'pm' && s.id !== nextId).map(asPlan), minutes) : []);
 
+  // The map line: the road route from here through the rest in order (one call per new order, then cached).
+  const ordered = [here ? { postcode: tidyPostcode(lastWithPoint?.postcode ?? day.startPostcode) ?? day.startPostcode, point: here } : null,
+    ...order.map((id) => stops.find((s) => s.id === id)!).map((s) => (pointOf(s.postcode) ? { postcode: tidyPostcode(s.postcode) ?? s.postcode!, point: pointOf(s.postcode)! } : null))].filter((x): x is { postcode: string; point: Point } => !!x);
+  const road = ordered.length > 1 ? await dayRoute(db, p, ordered) : null;
+  const line = ordered.length > 1 ? { coords: road ? road.line : ordered.map((o) => [o.point.lng, o.point.lat] as [number, number]), road: !!road } : null;
+
   const run: RunStop[] = stops.map((s) => ({ ...s, point: pointOf(s.postcode), plan: planned.get(s.id) ?? null, n: order.indexOf(s.id) >= 0 ? order.indexOf(s.id) + 1 : null, chance: chanceIds.has(s.id) }));
   const byId = new Map(run.map((s) => [s.id, s]));
   const open = run.filter((s) => s.status === 'todo' || s.status === 'later');
@@ -125,6 +151,8 @@ export async function runView(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, 
     },
     now,
     fromNine: afterHours,
+    line,
+    estimated: roadless,
   };
 }
 

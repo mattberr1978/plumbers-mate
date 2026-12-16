@@ -12,7 +12,7 @@ export const layoutOn = (eng: Pick<Engineer, 'settings'>) => isFeatureOn(eng, 'a
 export const moreHub = (eng: Pick<Engineer, 'settings'>) => ({ href: '/inbox/more', label: layoutOn(eng) ? 'More' : 'Settings' });
 
 /**
- * Bottom tab bar at thumb height. New layout: Inbox · Jobs · Customers · Paperwork · More. Before it: Inbox · Jobs · Paperwork ·
+ * Bottom tab bar at thumb height. New layout: Inbox · Diary (N4, was Jobs) · Customers · Paperwork · More. Before it: Inbox · Jobs · Paperwork ·
  * Settings, with customers inside Paperwork. Jobs only with Book it on; Customers and Paperwork only with paperwork on.
  */
 export function AppTabs({ eng, active, newCount = 0 }: { eng: Engineer; active: AppTab; newCount?: number }) {
@@ -21,7 +21,7 @@ export function AppTabs({ eng, active, newCount = 0 }: { eng: Engineer; active: 
   const lit = !five && active === 'customers' ? 'paperwork' : active;
   const tabs = [
     { key: 'inbox', href: '/inbox', label: 'Inbox', Icon: Inbox, show: true },
-    { key: 'jobs', href: '/inbox/jobs', label: 'Jobs', Icon: CalendarDays, show: isFeatureOn(eng, 'bookIt') || (isFeatureOn(eng, 'certReminders') && isFeatureOn(eng, 'certificates') && paperwork) },
+    { key: 'jobs', href: '/inbox/jobs', label: five ? 'Diary' : 'Jobs', Icon: CalendarDays, show: isFeatureOn(eng, 'bookIt') || (isFeatureOn(eng, 'certReminders') && isFeatureOn(eng, 'certificates') && paperwork) },
     { key: 'customers', href: '/inbox/customers', label: 'Customers', Icon: Users, show: five && paperwork },
     { key: 'paperwork', href: '/inbox/paperwork', label: 'Paperwork', Icon: FileText, show: paperwork },
     { key: 'more', href: '/inbox/more', label: five ? 'More' : 'Settings', Icon: five ? Menu : Cog, show: true },

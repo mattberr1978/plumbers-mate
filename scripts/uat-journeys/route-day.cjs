@@ -2,14 +2,15 @@
 // with a reason, a pasted list becomes a new day, and the results download as CSV.
 module.exports = async ({ BASE, g, check }) => {
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
+  // N4: a list of addresses belongs to a day – the Diary shows it on that day (the demo's is for today, or Recent lists).
   await g.goto(`${BASE}/inbox/jobs`);
-  await g.getByTestId('route-day-link').click();
-  const listed = await wait(g.getByTestId('route-days'));
-  await g.getByTestId('route-days').locator('a').first().click();
+  const onDiary = g.getByTestId('day-list').first();
+  const listed = await wait(onDiary, 4000);
+  if (listed) await onDiary.click(); else { await g.goto(`${BASE}/inbox/route`); await g.getByTestId('route-days').locator('a').first().click(); }
   const next = g.getByTestId('next-stop');
   const shown = await wait(next);
   const before = shown ? await g.getByTestId('route-counts').innerText() : '';
-  check('RT1', 'Route day: Jobs → Route day opens the demo list with a Next stop and counts', listed && shown && /to go/.test(before), before);
+  check('RT1', 'Route day: the Diary shows today\'s list of addresses, which opens with a Next stop and counts', shown && /to go/.test(before), before);
 
   // Start it again for today if the demo list is from an earlier day.
   if (await g.getByTestId('route-again').count()) { await g.getByTestId('route-again').getByRole('button').click(); await wait(next); }

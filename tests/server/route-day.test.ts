@@ -77,6 +77,19 @@ describe('route day', () => {
     expect((await listRouteDays(db, eng)).map((x) => [x.day, x.stops, x.left])).toEqual([['2026-12-15', 28, 28], ['2026-12-14', 28, 28]]);
   });
 
+  it('with road data the order follows the roads (a stop just over the river can be the long way round) and the line follows them too', async () => {
+    const d = await createRouteDay(db, eng, { text: 'Across the river, SW12 0EN, AM\nFurther but same side, SW17 7LF, AM', day: '2026-12-15', startPostcode: 'SW18 3DN' }, at('08:00'));
+    const geo = { ...p.geo,
+      // Road minutes: the first stop is a long way round (no bridge), the second is quick.
+      roadMinutes: async (pts: { lat: number; lng: number }[]) => pts.map((a, i) => pts.map((b, j) => (i === j ? null : (i === 1 || j === 1) ? 40 : 8))),
+      route: async (pts: { lat: number; lng: number }[]) => ({ legSeconds: pts.slice(1).map(() => 600), line: pts.map((x) => [x.lng, x.lat] as [number, number]).concat([[0, 0]]) }),
+    };
+    const v = (await runView(db, { ...p, geo }, eng, d.id, at('09:00')))!;
+    expect(v.next!.address).toMatch(/Further but same side/);
+    expect(v.estimated).toBe(false);
+    expect(v.line?.road).toBe(true);
+  });
+
   it('switched off: nothing shows and nothing can be made', async () => {
     const off = await insertEngineer(db, { settings: { features: { routeDay: false } } });
     expect(await listRouteDays(db, off)).toEqual([]);

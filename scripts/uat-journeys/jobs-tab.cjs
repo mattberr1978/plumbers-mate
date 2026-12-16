@@ -2,8 +2,8 @@
 // Uses Dave Hart (07700 900813), the big-job enquiry from the reader journey; book-it.cjs leaves him unbooked.
 module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox?all=1`);
-  await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Jobs', exact: true }).click();
-  await g.getByText(/^(Everything booked, soonest first|Today first, then the week)$/).waitFor({ timeout: 10000 }); // N3: Today first
+  await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Diary', exact: true }).click();
+  await g.getByText(/^(Everything booked, soonest first|Today first, then the week|Today, then the next two weeks)$/).waitFor({ timeout: 10000 }); // N3: Today first
   // The demo comes with this month's round visits booked (seed-rounds.ts), so the Jobs tab is never empty.
   const hasJobs = await g.getByTestId('jobs-list').count();
   check('JB1', 'Jobs tab: the demo opens with booked round visits listed', hasJobs >= 1);
@@ -43,9 +43,10 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByRole('button', { name: /Book it/ }).click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });
   const booked = await g.getByTestId('booking-box').innerText();
-  await g.goto(`${BASE}/inbox/jobs`);
-  const later = await g.getByTestId('jobs-list').innerText().catch(() => '');
-  check('JB5', 'Book ahead: a job six weeks out can be booked and shows under "After this week"', /Booked: .*morning/.test(booked) && /After this week/.test(later) && /Hart/.test(later), later.slice(0, 80));
+  // N4: the Diary covers two weeks; a job further out is on its own day page (and Find a date).
+  await g.goto(`${BASE}/inbox/jobs/day/${ahead}`);
+  const later = await g.locator('main').innerText().catch(() => '');
+  check('JB5', 'Book ahead: a job six weeks out can be booked and shows on that day\'s page', /Booked: .*morning/.test(booked) && /Hart/.test(later), later.slice(0, 80));
   await g.goto(enquiryUrl);
   await g.getByRole('button', { name: 'Cancel', exact: true }).click();
   await g.getByRole('link', { name: 'Book it' }).waitFor({ timeout: 10000 });

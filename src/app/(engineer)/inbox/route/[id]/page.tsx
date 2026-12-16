@@ -56,11 +56,10 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
     ...v.done.filter((s) => s.point).map((s) => ({ point: s.point!, label: s.status === 'done' ? '✓' : '✕', color: COLOUR[s.status as 'done' | 'no_access'], title: `${s.address} – ${s.status === 'done' ? 'done' : 'no access'}` })),
     ...v.order.filter((s) => s.point).map((s) => ({ point: s.point!, label: String(s.n), color: s.id === next?.id ? '#e0a526' : COLOUR[s.slot], title: `${s.n}. ${s.address} (${SLOT_WORD[s.slot]})`, targetId: `stop-${s.id}` })),
   ];
-  const line = v.here ? { coords: [v.here, ...v.order.filter((s) => s.point).map((s) => s.point!)].map((p) => [p.lng, p.lat] as [number, number]), road: false } : null;
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={{ href: '/inbox/route', label: 'Route day' }}
+      <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={{ href: `/inbox/jobs/day/${day.day}`, label: when }}
         sub={<span data-testid="route-counts">{counts.left} to go · {counts.done} done · {counts.noAccess} no access</span>} />
 
       {day.day < today && (
@@ -123,9 +122,9 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
         </section>
       )}
 
-      {pins.length > 1 && <div className="mt-3"><RoundMapLazy pins={pins} line={line} height="40dvh" testId="route-map" /></div>}
+      {pins.length > 1 && <div className="mt-3"><RoundMapLazy pins={pins} line={v.line} height="40dvh" testId="route-map" /></div>}
       <p className="px-[18px] pt-1 text-[13px] text-dim">
-        <span style={{ color: COLOUR.am }}>●</span> AM 9–1 · <span style={{ color: COLOUR.pm }}>●</span> PM 1–6 · <span style={{ color: '#c8952a' }}>●</span> next · ✓ done · <span style={{ color: COLOUR.no_access }}>✕</span> no access. Drive times are estimates.
+        <span style={{ color: COLOUR.am }}>●</span> AM 9–1 · <span style={{ color: COLOUR.pm }}>●</span> PM 1–6 · <span style={{ color: '#c8952a' }}>●</span> next · ✓ done · <span style={{ color: COLOUR.no_access }}>✕</span> no access. {v.estimated ? 'Drive times are estimates – straight line, no road data.' : 'Road times from OpenRouteService, with London traffic added.'}
       </p>
 
       {v.order.length > 1 && (

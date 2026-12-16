@@ -64,7 +64,7 @@ export default async function ServiceDaysPage({ searchParams }: { searchParams: 
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Your service days" sub="Services and gas checks done in rounds" back={moreHub(eng)} />
+      <AppHeader title="Your service days" sub="Which areas you service on which day" back={moreHub(eng)} />
       {pins.length > 0 && (
         <section aria-label="Where your customers are" data-testid="customer-map-section">
           <RoundMapLazy pins={pins} height="34dvh" testId="customer-map" />

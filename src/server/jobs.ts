@@ -86,10 +86,11 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
             // The confirm text goes with the due reminder: gas safety records 30 days before the 12-month date, services 30 days before the visit.
             const pencilled = b.status === 'pencilled';
             return {
-              bookingId: b.id, enquiryId: null, href: `/inbox/documents/${d!.id}`, pencilled, dueBy,
+              bookingId: b.id, enquiryId: null, href: `/inbox/visit/${b.id}`, pencilled, dueBy,
               when: cap(slotWord(b.slot, b.exactTime)),
               name: d!.customerName,
-              jobLabel: pencilled ? `Next service – confirm by text in ${confirmMonth(b.bookedDate, d!.type === 'gas_safety_record' && r?.checkDate ? nextDue(r.checkDate) : null)}` : 'Next service – confirmed',
+              // N4: a visit, not last year's record. "Pencilled in" until the customer says YES.
+              jobLabel: `${d!.type === 'gas_safety_record' ? 'Gas safety check' : 'Boiler service'} – ${pencilled ? `pencilled in, confirm by text in ${confirmMonth(b.bookedDate, d!.type === 'gas_safety_record' && r?.checkDate ? nextDue(r.checkDate) : null)}` : 'booked'}`,
               area: (r?.propertyAddress || d!.propertyAddress || '').trim() || null,
               travelMinutes: null,
               canOnMyWay: false,

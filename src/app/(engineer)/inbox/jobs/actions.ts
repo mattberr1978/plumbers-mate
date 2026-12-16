@@ -17,21 +17,25 @@ import { createManualJob, type ManualJobInput } from '@/server/new-job';
 export async function movePencilledAction(bookingId: string, form: FormData) {
   const eng = await requireEngineer();
   const date = String(form.get('date') ?? '');
+  // N4: moved from the visit page → back to the visit; otherwise the Diary.
+  const visit = String(form.get('back') ?? '') === 'visit';
+  const back = visit ? `/inbox/visit/${bookingId}` : '/inbox/jobs';
   try {
     await movePencilled(await getDb(), eng, bookingId, date, systemClock);
   } catch (e) {
-    redirect(`/inbox/jobs?error=${encodeURIComponent((e as Error).message)}`);
+    redirect(`${back}?error=${encodeURIComponent((e as Error).message)}`);
   }
   revalidatePath('/inbox/jobs');
-  redirect('/inbox/jobs?moved=1');
+  redirect(`${back}?moved=1`);
 }
 
-/** B4: take a pencilled-in visit out of the diary. */
-export async function removePencilledAction(bookingId: string) {
+/** B4: take a pencilled-in visit out of the diary. From the visit page, back to that day. */
+export async function removePencilledAction(bookingId: string, form?: FormData) {
   const eng = await requireEngineer();
   await removePencilled(await getDb(), eng, bookingId).catch(() => undefined);
   revalidatePath('/inbox/jobs');
-  redirect('/inbox/jobs');
+  const day = String(form?.get('day') ?? '');
+  redirect(/^\d{4}-\d{2}-\d{2}$/.test(day) ? `/inbox/jobs/day/${day}?removed=1` : '/inbox/jobs');
 }
 
 /** C4: text the customer that Gary is on his way. */

@@ -47,10 +47,14 @@ module.exports = async ({ BASE, g, check, setCaller, setTime, text, textsTo }) =
   const first = /1\) ([A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2})/.exec(choices[0] ?? '')?.[1] ?? '?';
   await text('1');
   const booked = (await textsTo(RITA)).filter((x) => /you're booked for/.test(x));
+  // N4: the booked visit shows on its day page (the Diary card only covers two weeks).
+  const y = new Date().getUTCFullYear();
+  const iso = [y, y + 1].map((yy) => new Date(`${first} ${yy} 12:00 UTC`)).find((d) => !Number.isNaN(d.getTime()) && d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '') === first && d.getTime() > Date.now() - 86400000);
+  await g.goto(`${BASE}/inbox/jobs/day/${iso ? iso.toISOString().slice(0, 10) : 'x'}`);
+  const jobs = await g.locator('main').innerText().catch(() => '');
   await g.goto(`${BASE}/inbox/jobs`);
-  const jobs = await g.getByTestId('jobs-list').innerText().catch(() => '');
   const stillPencilled = await g.getByTestId('pencilled-job').filter({ hasText: 'Rita Renter-Owner' }).count();
-  check('SR3', 'Round offer: reply 1 → "you\'re booked" text for that day, and the visit is booked on the Jobs tab',
+  check('SR3', 'Round offer: reply 1 → "you\'re booked" text for that day, and the visit is booked on that day',
     booked.length === 1 && booked[0].includes(first) && /Rita Renter-Owner/.test(jobs) && stillPencilled === 0,
     JSON.stringify({ first, booked: (booked[0] ?? '').replace(/\s+/g, ' ').slice(0, 120), stillPencilled }));
 };

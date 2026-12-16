@@ -116,13 +116,7 @@ export default async function PaperworkPage({ searchParams }: { searchParams: Pr
             </section>
           )}
 
-          {due.length > 0 && (
-            <section aria-label="Due soon">
-              <div className="overflow-hidden rounded-[12px]">
-                <Row href="/inbox/jobs#due-soon" title="Due soon" sub={`${plural(due.length, 'landlord record')} due in the next 2 months – book them in`} />
-              </div>
-            </section>
-          )}
+          {/* N4: what's due to book lives in the Diary (To book) only. */}
 
           <section aria-labelledby="pw-find" data-testid="pw-find">
             <h2 id="pw-find" className={h2}>Find</h2>

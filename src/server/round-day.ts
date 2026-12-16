@@ -101,7 +101,7 @@ async function visitsOn(db: Db, eng: Engineer, date: string): Promise<Raw[]> {
       }
       const address = (gsrFromContent(d!.content)?.propertyAddress || d!.propertyAddress || '').trim();
       return {
-        bookingId: b.id, name: d!.customerName, address, postcode: postcodeIn(address), time, exactTime: b.exactTime, phone: d!.customerPhone, href: `/inbox/documents/${d!.id}`,
+        bookingId: b.id, name: d!.customerName, address, postcode: postcodeIn(address), time, exactTime: b.exactTime, phone: d!.customerPhone, href: `/inbox/visit/${b.id}`,
         movable: b.status === 'pencilled' && b.slot === 'exact' && !!b.exactTime && !offered.includes(d!.id),
       };
     });

@@ -36,8 +36,10 @@ const css = [
  * J2 "Add a job yourself": work that came in outside the app (a call he answered, a WhatsApp, a neighbour at the door).
  * One page, top to bottom: Who? Where? What? When? How did they get in touch? Notes. Save.
  */
-export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ q?: string; customer?: string; error?: string; from?: string }> }) {
-  const { q, customer, error, from } = await searchParams;
+export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ q?: string; customer?: string; error?: string; from?: string; date?: string }> }) {
+  const { q, customer, error, from, date } = await searchParams;
+  // N4: "+ Add a job" on a day page picks that day.
+  const pickedDay = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
   const eng = await requireEngineer();
   const db = await getDb();
   const customersOn = isFeatureOn(eng, 'paperwork');
@@ -154,7 +156,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
               <>
                 <label className="block"><input type="radio" name="day" value={today.value} required className="peer sr-only" /><span className={chip}>Today</span></label>
                 <label className="block"><input type="radio" name="day" value={tomorrow.value} required className="peer sr-only" /><span className={chip}>Tomorrow</span></label>
-                <label className="block"><input type="radio" name="day" value="pick" required className="peer sr-only" /><span className={chip}>Pick a date</span></label>
+                <label className="block"><input type="radio" name="day" value="pick" required defaultChecked={!!pickedDay} className="peer sr-only" /><span className={chip}>Pick a date</span></label>
               </>
             )}
             <label className={bookOn ? 'block' : 'col-span-2 block'}><input type="radio" name="day" value="later" required defaultChecked={!bookOn} className="peer sr-only" /><span className={chip}>Not booked yet</span></label>
@@ -163,7 +165,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
             <div data-when-time>
               <label className="mt-2 flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4">
                 <span className="font-bold">Date</span>
-                <input type="date" name="pickDate" min={range.first} max={range.last} aria-label="Pick a date" className="min-h-11 rounded-[10px] border-2 border-steel bg-white px-2 text-base" />
+                <input type="date" name="pickDate" defaultValue={pickedDay ?? undefined} min={range.first} max={range.last} aria-label="Pick a date" className="min-h-11 rounded-[10px] border-2 border-steel bg-white px-2 text-base" />
               </label>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {BOOKING_SLOTS.filter((s) => s !== 'exact').map((s) => (
