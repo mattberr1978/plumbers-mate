@@ -10,7 +10,8 @@ module.exports = async ({ BASE, g, check, setCaller, text, textsTo, setTime }) =
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Quick' }).first().locator('a').first().click();
   await g.getByRole('link', { name: 'Book it' }).click();
   await g.getByText('Which day?').waitFor({ timeout: 10000 });
-  await g.locator('input[name=date]').nth(0).check({ force: true });
+  // Pick today without a click (Book it's suggestions push the tiles down to where the sticky Book it bar sits).
+  await g.locator('input[name=date]').nth(0).evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await g.getByText('Evening 5–8').click();
   await g.getByRole('button', { name: 'Book it' }).click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });

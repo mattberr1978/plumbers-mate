@@ -7,7 +7,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await g.getByRole('heading', { name: /Book it/ }).waitFor({ timeout: 10000 });
   await g.getByText('Which day?').waitFor();
   // The second day (tomorrow) and the morning slot.
-  await g.locator('input[name=date]').nth(1).check({ force: true });
+  await g.locator('input[name=date]').nth(1).evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await g.getByText('Morning 8–12').click();
   await g.getByRole('button', { name: 'Book it' }).click();
   const box = g.getByTestId('booking-box');

@@ -12,7 +12,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Hart' }).first().locator('a').first().click();
   await g.getByRole('link', { name: 'Book it' }).click();
   // Tomorrow, so the test doesn't fail after 8pm when today's evening slot has gone.
-  await g.locator('input[name=date]').nth(1).check({ force: true });
+  await g.locator('input[name=date]').nth(1).evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await g.getByText('Evening 5–8').click();
   await g.getByRole('button', { name: 'Book it' }).click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });

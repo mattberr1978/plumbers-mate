@@ -15,6 +15,11 @@ import { bookAction } from '../../actions';
 import { render } from '@/server/templates';
 import { AppHeader } from '@/components/inbox/tabs';
 import BookSummary from './book-summary';
+import DayJobs from './day-jobs';
+import { jobsByDate, suggestSlots } from '@/server/suggest';
+import { getProviders } from '@/providers';
+import { bookingWindow as windowOf } from '@/domain/booking';
+import { systemClock } from '@/domain/time';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Book it' };
@@ -22,9 +27,9 @@ export const metadata = { title: 'Book it' };
 const whoRow = 'flex min-h-[52px] items-center rounded-[12px] border-2 border-transparent bg-white px-4 py-2 peer-checked:border-van peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
 const box = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base mt-1';
 
-export default async function BookPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
+export default async function BookPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; pick?: string; at?: string }> }) {
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, pick, at } = await searchParams;
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'bookIt')) notFound();
   const db = await getDb();
@@ -40,6 +45,14 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   const timeLabels = Object.fromEntries(exactTimeOptions().map((t) => [t, formatHour(t)]));
   const preSlot = current?.slot ?? defaultSlot(e.jobType);
   const lengthNote = installLengthNote(e.jobType);
+  // BS: what's already on each day, and the best few slots by driving.
+  const jobs = await jobsByDate(db, eng, systemClock, id);
+  const { start: ws, end: we } = windowOf(days[0].value, 'exact', e.jobType, '09:00');
+  const suggestions = await suggestSlots(db, getProviders(db), eng, { postcode: e.postcode, length: Math.round((we.getTime() - ws.getTime()) / 60000), except: id }, systemClock);
+  const picked = pick && /^\d{4}-\d{2}-\d{2}$/.test(pick) ? pick : null;
+  const pickedTime = at && /^\d{2}:\d{2}$/.test(at) ? at : null;
+  const pickedTile = picked && days.some((d) => d.value === picked);
+  const dayLabels = Object.fromEntries(days.map((d, i) => [d.value, i === 0 ? `today, ${d.label}` : d.label]));
   const template = canText ? render(eng, 'bookingConfirm') : null;
   const { saved, match, prefill } = await bookingWho(db, eng, id);
   const askWho = !saved && !!prefill;
@@ -88,6 +101,26 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           </fieldset>
         )}
 
+        {suggestions.length > 0 && (
+          <section aria-labelledby="best" className="pt-3.5" data-testid="suggestions">
+            <h2 id="best" className="pb-2 font-cond text-[22px] font-semibold">Best fits{e.postcode ? ` for ${e.postcode}` : ''}</h2>
+            <ul className="space-y-2">
+              {suggestions.map((sg) => (
+                <li key={sg.date}>
+                  <a href={`/inbox/${id}/book?pick=${sg.date}&at=${sg.time}`} className={`block rounded-[12px] border-2 bg-white px-4 py-2.5 ${picked === sg.date && pickedTime === sg.time ? 'border-van' : 'border-steel'}`} data-testid="suggestion">
+                    <span className="flex items-baseline justify-between gap-2"><b className="font-cond text-[21px]">{sg.label}, {sg.timeLabel}</b>{sg.service && <span className="rounded-[8px] bg-[#e6f3ec] px-2 py-0.5 text-[13px] font-bold text-go">Service day</span>}</span>
+                    <span className="block text-[15px] text-dim">
+                      {sg.jobsThatDay === 0 ? 'Nothing else booked that day' : sg.after && sg.before ? `Between ${sg.after} and ${sg.before}` : sg.after ? `After ${sg.after}` : `Before ${sg.before}`}
+                      {sg.extra !== null && sg.jobsThatDay > 0 ? (sg.extra <= 2 ? ' · on your way – hardly any extra driving' : ` · about +${sg.extra} min extra driving`) : ''}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="pt-1 text-[14px] text-dim">{e.postcode ? 'Picked by the least extra driving, your service day for the area first. Times are estimates.' : 'No postcode yet, so these just fill the first gaps.'} Or choose any day below.</p>
+          </section>
+        )}
+
         <fieldset>
           <legend className="pt-3.5 pb-2 font-cond text-[22px] font-semibold">Which day?</legend>
           <div className="grid grid-cols-4 gap-2">
@@ -96,7 +129,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
               const weekend = wd === 'Sat' || wd === 'Sun';
               return (
                 <label key={d.value} className="block">
-                  <input type="radio" name="date" value={d.value} defaultChecked={current ? current.bookedDate === d.value : false} className="peer sr-only" />
+                  <input type="radio" name="date" value={d.value} defaultChecked={picked ? picked === d.value : current ? current.bookedDate === d.value : false} className="peer sr-only" />
                   <span className="sr-only">{i === 0 ? `Today, ${d.label}` : d.label}</span>
                   <span aria-hidden className={`flex h-16 flex-col items-center justify-center rounded-[12px] border-2 border-transparent peer-checked:border-van peer-checked:bg-van peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold ${weekend ? 'bg-[#e6eaeb]' : 'bg-white'}`}>
                     <span className="text-sm opacity-75">{i === 0 ? 'Today' : wd}</span>
@@ -108,8 +141,9 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           </div>
           <label className="mt-2 flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4">
             <span className="text-lg font-bold">Later date</span>
-            <input type="date" name="laterDate" min={range.first} max={range.last} defaultValue={currentIsLater ? current!.bookedDate : ''} className="min-h-11 rounded-[10px] border-2 border-steel bg-white px-2 text-base" />
+            <input type="date" name="laterDate" min={range.first} max={range.last} defaultValue={picked && !pickedTile ? picked : currentIsLater ? current!.bookedDate : ''} className="min-h-11 rounded-[10px] border-2 border-steel bg-white px-2 text-base" />
           </label>
+          <DayJobs jobs={jobs} labels={dayLabels} />
         </fieldset>
 
         <fieldset>
@@ -120,7 +154,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
               const [name, hours] = s === 'exact' ? ['Exact time', 'pick below'] : [SLOT_HOURS[s].label.replace(/ \S+$/, ''), SLOT_HOURS[s].label.split(' ').pop()];
               return (
                 <label key={s} className="block">
-                  <input type="radio" name="slot" value={s} required defaultChecked={preSlot === s} className="peer sr-only" />
+                  <input type="radio" name="slot" value={s} required defaultChecked={pickedTime ? s === 'exact' : preSlot === s} className="peer sr-only" />
                   <span className="flex h-[52px] items-center justify-between rounded-[12px] border-2 border-transparent bg-white px-4 peer-checked:border-van peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold">
                     <span className="text-lg font-bold">{name}</span> <span className="font-cond text-[22px] font-semibold text-dim">{hours}</span>
                   </span>
@@ -130,7 +164,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           </div>
           <label className="mt-2 block">
             <span className="text-[15px] text-dim">Start time, if you picked an exact time</span>
-            <select name="time" defaultValue={current?.exactTime ?? '09:00'} className="mt-1 min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-lg">
+            <select name="time" defaultValue={pickedTime ?? current?.exactTime ?? '09:00'} className="mt-1 min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-lg">
               {exactTimeOptions().map((t) => <option key={t} value={t}>{formatHour(t)}</option>)}
             </select>
           </label>
