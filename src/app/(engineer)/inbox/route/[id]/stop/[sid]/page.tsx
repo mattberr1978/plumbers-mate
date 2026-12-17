@@ -4,6 +4,9 @@ import { getDb } from '@/db/client';
 import { directionsLink } from '@/domain/phone-apps';
 import { SLOT_HOURS } from '@/domain/route-day';
 import { NO_ACCESS_REASONS, getStop } from '@/server/route-day';
+import { earlierNoAccess, nth } from '@/server/contracts';
+import { dayLabel } from '@/domain/booking';
+import { money } from '@/domain/contract-pay';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { markStopAction } from '../../../actions';
@@ -22,8 +25,11 @@ export default async function StopPage({ params, searchParams }: { params: Promi
   const { id, sid } = await params;
   const { na, error } = await searchParams;
   const eng = await requireEngineer();
-  const s = await getStop(await getDb(), eng, sid);
+  const db = await getDb();
+  const s = await getStop(db, eng, sid);
   if (!s || s.dayId !== id) notFound();
+  // Earlier no-access visits at this address (any list): which attempt this is, for the landlord's no-access process.
+  const before = (await earlierNoAccess(db, eng, [s])).get(s.id) ?? [];
   const open = s.status === 'todo' || s.status === 'later';
 
   return (
@@ -32,6 +38,12 @@ export default async function StopPage({ params, searchParams }: { params: Promi
       <div className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
         <p className="rounded-[12px] bg-white p-4 text-[18px]">{s.address}</p>
+        {before.length > 0 && (
+          <p className="rounded-[12px] bg-ochre-soft p-3 font-semibold text-ochre-ink" data-testid="stop-attempts">
+            {s.status === 'no_access' ? `No access – ${nth(before.length + 1)} attempt.` : `This would be the ${nth(before.length + 1)} attempt.`} No access before on {before.map((d) => dayLabel(d)).join(', ')}.
+          </p>
+        )}
+        {s.payPence !== null && <p className="text-dim" data-testid="stop-pay">{s.status === 'done' ? 'Earned' : 'Paid for no access'}: <b>{money(s.payPence)}</b></p>}
         <a href={directionsLink(s.address)} className={`${big} bg-van text-white`}>Directions</a>
 
         {open ? (

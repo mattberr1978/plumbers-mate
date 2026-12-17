@@ -374,9 +374,33 @@ export const referralLeads = pgTable('referral_leads', {
 export type ReferralLead = typeof referralLeads.$inferSelect;
 
 /** RD: a route day – one day's list of addresses, with AM/PM windows. */
+export const contracts = pgTable('contracts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  name: text('name').notNull(),
+  cisRate: integer('cis_rate').notNull().default(20),
+  rates: jsonb('rates').$type<import('@/domain/contract-pay').ContractRates>().notNull().default({ lgsr: 0, service: 0, repair: 0, other: 0, noAccess: 0 }),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+export type Contract = typeof contracts.$inferSelect;
+
+export const contractPayments = pgTable('contract_payments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  contractId: uuid('contract_id').notNull().references(() => contracts.id),
+  weekStart: text('week_start').notNull(),
+  amountPence: integer('amount_pence').notNull(),
+  receivedOn: text('received_on').notNull(),
+  note: text('note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+export type ContractPayment = typeof contractPayments.$inferSelect;
+
 export const routeDays = pgTable('route_days', {
   id: uuid('id').primaryKey().defaultRandom(),
   engineerId: uuid('engineer_id').notNull().references(() => engineers.id),
+  contractId: uuid('contract_id').references(() => contracts.id),
   day: text('day').notNull(),
   title: text('title').notNull().default(''),
   startPostcode: text('start_postcode').notNull(),
@@ -398,5 +422,7 @@ export const routeStops = pgTable('route_stops', {
   note: text('note'),
   photoKeys: text('photo_keys').array().notNull().default([]),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
+  jobType: text('job_type').$type<import('@/domain/route-day').JobType>().notNull().default('lgsr'),
+  payPence: integer('pay_pence'),
 });
 export type RouteStop = typeof routeStops.$inferSelect;

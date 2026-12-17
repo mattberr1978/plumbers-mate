@@ -171,6 +171,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  contractWork: {
+    label: 'Contract work',
+    description: 'For engineers who work lists for a contractor or a council/housing association. Set up each contract once (More → Contract work): its rates per visit and CIS (20%, 30% or gross). A route day list can belong to a contract; every finished stop is priced, no access shows which attempt it is at that address, and the day ends with what it earned. The contract page shows each week: visits, gross, CIS and what should arrive, and flags a payment that comes in short. Tenant names and phone numbers are never kept from a contract list.',
+    demo: true,
+    live: false,
+  },
   jobTasks: {
     label: 'Tasks on a job',
     description: 'On a job, Gary lists the tasks (e.g. “Cap gas”, “Make good flue hole”) and gives each to himself or to one of the trades on the job. Each trade sees and ticks only their own tasks on their private link. Needs “Other trades on a job”.',

@@ -9,7 +9,7 @@ JN482212	3 Ramsden Road SW12 8QX	1-6
 22 Nightingale Lane, SW12 8TB 9-1
 
 Flat 2, 40 Bedford Hill, SW12 9RG, any time`);
-    expect(got).toEqual([
+    expect(got.map(({ jobType: _j, ...x }) => x)).toEqual([
       { ref: 'JN482211', address: '14 Midmoor Road, London SW12 0EN', postcode: 'SW12 0EN', slot: 'am' },
       { ref: 'JN482212', address: '3 Ramsden Road SW12 8QX', postcode: 'SW12 8QX', slot: 'pm' },
       { ref: null, address: '22 Nightingale Lane, SW12 8TB', postcode: 'SW12 8TB', slot: 'am' },
@@ -19,7 +19,7 @@ Flat 2, 40 Bedford Hill, SW12 9RG, any time`);
 
   it('reads a CSV with a header row by column', () => {
     const got = parseList('Job No,Address,Postcode,Appointment\n881,"5 Elms Road, Clapham",SW4 9ER,AM 9-1\n882,7 Abbeville Road,SW4 9LA,PM 1-6');
-    expect(got).toEqual([
+    expect(got.map(({ jobType: _j, ...x }) => x)).toEqual([
       { ref: '881', address: '5 Elms Road, Clapham, SW4 9ER', postcode: 'SW4 9ER', slot: 'am' },
       { ref: '882', address: '7 Abbeville Road, SW4 9LA', postcode: 'SW4 9LA', slot: 'pm' },
     ]);

@@ -8,6 +8,10 @@ import type { Db } from './client';
 import type { Engineer } from './schema';
 import { fixedClock, londonDate } from '@/domain/time';
 import { createRouteDay, markStop, runView } from '@/server/route-day';
+import { recordPayment, saveContract } from '@/server/contracts';
+import { addDays } from '@/domain/rebook';
+import { weekStart } from '@/domain/contract-pay';
+import { isFeatureOn } from '@/server/features';
 import { getProviders } from '@/providers';
 
 export const DEMO_ROUTE_LIST = `Job No,Address,Postcode,Appointment
@@ -42,9 +46,38 @@ MR40238,"28 Thurleigh Road, Balham",SW12 8UD,AM 9-1
 `;
 
 /** Load the demo route day, with the first few stops already finished. */
+/** CW: last week's short list for the same (made-up) contractor – all done but one no access at an address that's on today's list too. */
+const LAST_WEEK_LIST = `Job No,Address,Postcode,Appointment
+MR40101,"22 Nightingale Lane, Balham",SW12 8TB,AM 9-1
+MR40102,"7 Rowfant Road, Balham",SW17 7AS,AM 9-1
+MR40103,"18 Ritherdon Road, Tooting",SW17 8QD,PM 1-6
+MR40104,"40 Boundaries Road, Balham",SW12 8EX,PM 1-6`;
+
 export async function seedRoute(db: Db, gary: Engineer, now: Date = new Date()): Promise<string> {
-  const day = await createRouteDay(db, gary, { text: DEMO_ROUTE_LIST, startPostcode: gary.basePostcode, day: londonDate(now), title: 'Balham & Tooting' }, fixedClock(now.toISOString()));
   const p = getProviders(db);
+  const today = londonDate(now);
+  // CW: the lists come from a made-up heating contractor working for a council: £24 an LGSR, £61.50 a repair, CIS 20%.
+  const contract = isFeatureOn(gary, 'contractWork')
+    ? await saveContract(db, gary, { name: 'Meridian Heating (demo)', cisRate: 20, rates: { lgsr: 2400, service: 2400, repair: 6150, other: 0, noAccess: 0 } })
+    : null;
+  if (contract) {
+    // Two weeks ago: paid right. Last week: paid £24 short (one LGSR missed off the remittance).
+    for (const [back, paidBack, short] of [[14, 6, 0], [7, -1, 2400]] as const) {
+      const d = addDays(today, -back);
+      const old = await createRouteDay(db, gary, { text: LAST_WEEK_LIST, startPostcode: gary.basePostcode, day: d, contractId: contract.id, title: 'Balham & Tooting' }, fixedClock(`${d}T08:00:00Z`));
+      const v = (await runView(db, p, gary, old.id, fixedClock(`${d}T09:00:00Z`)))!;
+      let gross = 0;
+      for (const s of v.stops) {
+        const na = back === 7 && s.address.startsWith('22 Nightingale');
+        await markStop(db, p, gary, s.id, { status: na ? 'no_access' : 'done', reason: na ? 'card_left' : null, note: na ? 'Card through the door' : null }, fixedClock(`${d}T11:00:00Z`));
+        gross += na ? 0 : 2400;
+      }
+      const net = Math.round(gross * 0.8) - short;
+      if (paidBack >= 0) await recordPayment(db, gary, contract, { weekStart: weekStart(d), amount: net, receivedOn: addDays(today, -paidBack), note: 'Remittance' });
+      else await recordPayment(db, gary, contract, { weekStart: weekStart(d), amount: net, receivedOn: today, note: 'Remittance' });
+    }
+  }
+  const day = await createRouteDay(db, gary, { text: DEMO_ROUTE_LIST, startPostcode: gary.basePostcode, day: today, title: 'Balham & Tooting', contractId: contract?.id ?? null }, fixedClock(now.toISOString()));
   // Work the first four in the suggested order as if it were the morning: three done, one no answer.
   const morning = (h: number, m: number) => fixedClock(`${londonDate(now)}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
   const steps: ['done' | 'no_access', number, number][] = [['done', 9, 20], ['done', 9, 45], ['no_access', 10, 5], ['done', 10, 30]];

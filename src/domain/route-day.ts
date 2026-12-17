@@ -17,7 +17,22 @@ export const MINUTES_PER_STOP = 15;
 /** A PM this close to where Gary is (or is going next) in the morning is worth a knock on the way. */
 export const CHANCE_IT_MINUTES = 4;
 
-export interface ParsedStop { ref: string | null; address: string; postcode: string | null; slot: Slot }
+export type JobType = 'lgsr' | 'service' | 'repair' | 'other';
+export const JOB_TYPES: [JobType, string][] = [['lgsr', 'Gas safety check'], ['service', 'Service'], ['repair', 'Repair'], ['other', 'Other']];
+export interface ParsedStop { ref: string | null; address: string; postcode: string | null; slot: Slot; jobType: JobType | null }
+
+const JOB_RES: [JobType, RegExp][] = [
+  ['repair', /\b(repairs?|breakdown|fault|no heat(ing)?|leak)\b/i],
+  ['service', /\b(service|servicing|annual service)\b/i],
+  ['lgsr', /\b(lgsr|cp12|gas safety( check| record)?|landlord('?s)? (gas )?(check|cert(ificate)?)|gsr)\b/i],
+];
+/** "Repair", "LGSR", "service" anywhere on the line → its job type, or null if it doesn't say. */
+export function jobTypeOf(text: string): JobType | null {
+  for (const [t, re] of JOB_RES) if (re.test(text)) return t;
+  return null;
+}
+/** UK phone numbers in a pasted line: never kept (contract lists are addresses, not the tenant's details). */
+const PHONE_RE = /(?:\+44\s?|\b0)(?:\d[\s-]?){9,10}\b/g;
 
 const AM_RE = /\b(am|a\.m\.|morning)\b|\b0?9(:00)?\s*(-|–|to)\s*1(2|3)?(:00)?\s*(pm)?\b|\b8\s*(-|–|to)\s*1\b/i;
 const PM_RE = /\b(pm|p\.m\.|afternoon)\b|\b1(3)?(:00)?\s*(-|–|to)\s*(6|18)(:00)?\b|\b12\s*(-|–|to)\s*(5|6)\b/i;
@@ -34,7 +49,7 @@ function slotOf(text: string): Slot {
   return 'any';
 }
 
-const tidy = (s: string) => s.replace(/\s*[,;|\t]\s*/g, ', ').replace(/(,\s*)+/g, ', ').replace(/\s{2,}/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '');
+const tidy = (s: string) => s.replace(PHONE_RE, ' ').replace(/\s*[,;|\t]\s*/g, ', ').replace(/(,\s*)+/g, ', ').replace(/\s{2,}/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '');
 
 /** Split one CSV line, honouring quotes. */
 function cells(line: string): string[] {
@@ -62,14 +77,15 @@ export function parseList(text: string): ParsedStop[] {
   const hasHeader = col('address', 'postcode', 'post code') >= 0 && !extractPostcode(lines[0]);
   const out: ParsedStop[] = [];
   if (hasHeader) {
-    const ia = col('address', 'street', 'property'), ip = col('postcode', 'post code'), is = col('slot', 'window', 'time', 'am/pm', 'appointment'), ir = col('ref', 'job', 'order', 'id');
+    const ia = col('address', 'street', 'property'), ip = col('postcode', 'post code'), is = col('slot', 'window', 'time', 'am/pm', 'appointment'), it = col('type', 'work');
+    const ir = head.findIndex((h, i) => i !== it && ['ref', 'job', 'order', 'id'].some((n) => h.includes(n)));
     for (const l of lines.slice(1)) {
       const c = cells(l);
       const postcode = extractPostcode(ip >= 0 ? c[ip] ?? '' : l);
-      const address = tidy(ia >= 0 ? c[ia] ?? '' : c.filter((_, i) => i !== is && i !== ir).join(', '));
+      const address = tidy(ia >= 0 ? c[ia] ?? '' : c.filter((_, i) => i !== is && i !== ir && i !== it).join(', '));
       if (!address && !postcode) continue;
       const addr = postcode && !address.toUpperCase().includes(postcode) ? `${address}${address ? ', ' : ''}${postcode}` : address;
-      out.push({ ref: ir >= 0 ? c[ir] || null : null, address: tidy(addr), postcode, slot: slotOf(is >= 0 ? c[is] ?? '' : l) });
+      out.push({ ref: ir >= 0 ? c[ir] || null : null, address: tidy(addr), postcode, slot: slotOf(is >= 0 ? c[is] ?? '' : l), jobType: jobTypeOf(it >= 0 ? c[it] ?? '' : l) });
     }
     return out;
   }
@@ -78,10 +94,12 @@ export function parseList(text: string): ParsedStop[] {
     const ref = refMatch && !extractPostcode(refMatch[1]) ? refMatch[1] : null;
     let rest = ref ? l.slice(refMatch![0].length) : l;
     const slot = slotOf(rest);
+    const jobType = jobTypeOf(rest);
     rest = rest.replace(AM_RE, ' ').replace(PM_RE, ' ').replace(/\b(am|pm)\b/gi, ' ');
+    for (const [, re] of JOB_RES) rest = rest.replace(re, ' ');
     const address = tidy(rest);
     if (!/[a-z]/i.test(address)) continue;
-    out.push({ ref, address, postcode: extractPostcode(address), slot });
+    out.push({ ref, address, postcode: extractPostcode(address), slot, jobType });
   }
   return out;
 }
