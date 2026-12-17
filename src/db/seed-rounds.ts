@@ -66,6 +66,8 @@ const HOMES: Home[] = [
   H('Neil', 'Thompson', 29, '40 Rushey Green', 'SE6 1AA', 13),
   H('Grace', 'Mensah', 30, '5 Bellingham Road', 'SE6 1QL', 20),
   H('Peter', 'Quinn', 31, '22 Canadian Avenue', 'SE6 2AA', 34, 'Baxi', '600 Combi'),
+  // Brockley – SE4: on her own (no one else nearby), so her visit stays on its own day and is always a fresh offer.
+  H('Bea', 'Holloway', 32, '14 Harefield Road', 'SE4 1AB', 32),
 ];
 
 /** A letting agent (one phone, one text) with five flats in Lewisham, all due within a few weeks of each other. */
