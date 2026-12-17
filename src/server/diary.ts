@@ -19,7 +19,7 @@ export interface DiaryDay {
   date: string;
   /** "Today", "Tomorrow" or "Tue 22 Dec". */
   label: string;
-  /** Where the day's jobs are ("Lee & Eltham"), or null. */
+  /** Where the day's jobs are ("SE12 · SE9"), or null. */
   areas: string | null;
   /** Visits a day takes (Your days setting). */
   perDay: number;
@@ -30,10 +30,10 @@ export interface DiaryDay {
 const SLOT_ORDER: Record<string, string> = { allday: '08:00', morning: '09:00', afternoon: '13:00', evening: '17:00' };
 const sortKey = (j: JobRow) => j.time ?? SLOT_ORDER[j.slot] ?? '12:00';
 
-/** "Lee & Eltham": the areas of the day's jobs, in time order, at most three. */
-export const areasOf = (jobs: { area: string | null }[]): string | null => {
-  const names = [...new Set(jobs.flatMap((j) => (j.area ? [j.area] : [])))];
-  return names.length ? names.slice(0, 3).join(' & ') : null;
+/** "SE12 · SE9": the postcode districts of the day's jobs, in time order, at most three – short enough for one line. */
+export const areasOf = (jobs: { outcode: string | null }[]): string | null => {
+  const codes = [...new Set(jobs.flatMap((j) => (j.outcode ? [j.outcode] : [])))];
+  return codes.length ? codes.slice(0, 3).join(' · ') + (codes.length > 3 ? ' …' : '') : null;
 };
 
 export async function diaryDays(db: Db, _p: Pick<Providers, 'postcodes'>, eng: Engineer, clock: Clock, count = DIARY_DAYS): Promise<DiaryDay[]> {

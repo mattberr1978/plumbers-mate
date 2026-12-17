@@ -71,14 +71,24 @@ export default async function NewRecordPage({ searchParams }: { searchParams: Pr
           <Link href="/inbox/customers/new?then=record" className={`${bigBtn} border-2 border-van bg-white text-van`}>New customer</Link>
         </div>
         <CustomerSearchBox q={q} keep={{ ...(from ? { from } : {}) }} />
-        <ul data-testid="pick-customer" className="space-y-2">
-          {list.length === 0 && <li className="text-dim">{q?.trim() ? <>No one called <b>{q.trim()}</b>. Add them as a new landlord or customer above.</> : 'No customers yet. Add a new landlord or customer above.'}</li>}
-          {list.map(({ customer: x, properties }) => (
-            <li key={x.id} className="rounded-[12px] bg-white p-4">
-              <Link href={withFrom(`/inbox/certificates/new?customer=${x.id}`, from)} className="block"><b className="text-[17px]"><Highlight text={x.name} q={q} /></b> <span className="text-sm text-dim">{KIND_NAMES[x.kind]}</span></Link>
-              {properties.map((p) => <Link key={p.id} href={withFrom(`/inbox/certificates/new?customer=${x.id}&property=${p.id}`, from)} className="flex min-h-12 items-center font-semibold text-van underline">{propertyAddress(p)}</Link>)}
-            </li>
-          ))}
+        {list.length === 0 && <p className="text-dim">{q?.trim() ? <>No one called <b>{q.trim()}</b>. Add them as a new landlord or customer above.</> : 'No customers yet. Add a new landlord or customer above.'}</p>}
+        {list.length > 0 && <h2 className="font-cond text-[20px] font-bold">{q?.trim() ? 'Found' : 'Recent customers'}</h2>}
+        <ul data-testid="pick-customer" className="-mt-2 overflow-hidden rounded-[14px] bg-white">
+          {list.map(({ customer: x, properties }) => {
+            // One home: straight to it. Several (a landlord): pick which on the next screen.
+            const href = properties.length === 1 ? `/inbox/certificates/new?customer=${x.id}&property=${properties[0].id}` : `/inbox/certificates/new?customer=${x.id}`;
+            return (
+              <li key={x.id}>
+                <Link href={withFrom(href, from)} className="flex min-h-[60px] items-center gap-3 border-b border-steel px-4 py-2 last:border-b-0">
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate text-[17px]"><Highlight text={x.name} q={q} /> <span className="text-[14px] font-normal text-dim">{KIND_NAMES[x.kind]}</span></b>
+                    <span className="block truncate text-[15px] text-van-2">{properties.length === 1 ? propertyAddress(properties[0]) : properties.length ? `${properties.length} properties` : 'No address yet'}</span>
+                  </span>
+                  <span aria-hidden className="text-dim">›</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </div>
       <AppTabs eng={eng} active="paperwork" />

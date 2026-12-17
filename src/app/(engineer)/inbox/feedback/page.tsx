@@ -79,14 +79,24 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
         {open.length > 0 && (
           <section className="space-y-3">
             <h2 className="font-cond text-[22px] font-semibold text-dim">Still to answer ({open.length})</h2>
-            <ul className="space-y-3" data-testid="open-questions">{open.map(card)}</ul>
+            <ul className="space-y-3" data-testid="open-questions">{open.slice(0, 3).map(card)}</ul>
+            {open.length > 3 && (
+              <details className="group rounded-[12px] bg-white" open={Boolean(saved && open.slice(3).some((q) => q.id === saved))}>
+                <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between px-4 font-bold [&::-webkit-details-marker]:hidden">
+                  {open.length - 3} more questions <span aria-hidden className="text-dim transition-transform group-open:rotate-90">›</span>
+                </summary>
+                <ul className="space-y-3 p-3 pt-0">{open.slice(3).map(card)}</ul>
+              </details>
+            )}
           </section>
         )}
         {done.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="font-cond text-[22px] font-semibold text-dim">Answered – tap to change</h2>
-            <ul className="space-y-3" data-testid="answered-questions">{done.map(card)}</ul>
-          </section>
+          <details className="group rounded-[12px] bg-white" open={Boolean(saved && done.some((q) => q.id === saved))}>
+            <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between px-4 font-cond text-[21px] font-semibold [&::-webkit-details-marker]:hidden">
+              Answered ({done.length}) – tap to change <span aria-hidden className="font-app text-dim transition-transform group-open:rotate-90">›</span>
+            </summary>
+            <ul className="space-y-3 p-3 pt-0" data-testid="answered-questions">{done.map(card)}</ul>
+          </details>
         )}
       </div>
       <AppTabs eng={eng} active="more" />

@@ -56,12 +56,13 @@ module.exports = async ({ BASE, g, check }) => {
 
   // 2. The record links to it.
   await g.goto(`${BASE}/inbox/certificates`);
-  await g.getByTestId('records-list').getByRole('link').first().click();
+  await g.getByRole('main').getByRole('link').filter({ hasText: 'Wendy Warning' }).first().click(); // a draft: under "Not finished"
   const linked = await wait(g.getByTestId('warning-notices').getByRole('link', { name: /WN-\d+ · ID/ }));
   check('WN3', 'Warning notice: linked from the gas safety record', linked);
 
   // 3. On its own: can't be sent until finished.
   await g.goto(`${BASE}/inbox/certificates`);
+  await g.getByTestId('notices').locator('summary').click(); // folded on the records page
   await g.getByRole('button', { name: 'Issue a warning notice' }).click();
   await g.getByLabel('Customer name').fill('Sam Standalone');
   await g.getByRole('button', { name: 'Save', exact: true }).click();

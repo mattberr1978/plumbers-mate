@@ -31,10 +31,11 @@ module.exports = async ({ BASE, g, check, setCaller, setTime, text, textsTo }) =
   await g.goto(`${BASE}/inbox/jobs`);
   const list = g.getByTestId('not-answered');
   const shown = await wait(list);
+  if (shown) await list.locator('summary').click(); // folded under "Still to sort"
   const words = shown ? await list.innerText() : '';
   const call = shown ? await list.locator('li', { hasText: 'Rita Renter-Owner' }).getByRole('link', { name: 'Call' }).getAttribute('href').catch(() => null) : null;
   check('SR4', 'Round offer: no reply → one nudge, then "Not answered – give them a ring" on Jobs with a Call button and the day offered',
-    nudges.length === 1 && /Not answered – give them a ring/.test(words) && /Rita Renter-Owner/.test(words) && /Offered [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/.test(words) && /^tel:/.test(call ?? ''),
+    nudges.length === 1 && /Not answered/.test(words) && /give them a ring/.test(words) && /Rita Renter-Owner/.test(words) && /offered [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/i.test(words) && /^tel:/.test(call ?? ''),
     JSON.stringify({ nudges: nudges.length, call, words: words.replace(/\s+/g, ' ').slice(0, 160) }));
 
   await setTime(londonLocal(new Date()));

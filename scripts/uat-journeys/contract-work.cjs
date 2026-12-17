@@ -36,6 +36,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox/contracts`);
   await g.getByTestId('contracts').getByRole('link', { name: /Meridian Heating/ }).click();
   const form = g.getByTestId('pay-form');
+  await g.getByTestId('pay-open').click();
   await form.locator('input[name=amount]').fill('19.20');
   await form.getByRole('button', { name: 'Log it' }).click();
   check('CW3', 'Log a payment → "Payment logged ✓" and it shows against its week', await wait(g.getByText('Payment logged ✓')) && (await g.getByText(/Received £19\.20/).count()) > 0);

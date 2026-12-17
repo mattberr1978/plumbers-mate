@@ -18,7 +18,7 @@ describe('the Diary (N4)', () => {
     const days = await diaryDays(db, p, gary, systemClock);
     expect(days.length).toBeGreaterThan(3);
     expect(days.length).toBeLessThanOrEqual(14);
-    expect(days.map((d) => d.areas)).toEqual(expect.arrayContaining([expect.stringMatching(/Lee|Blackheath|Lewisham|Eltham/)]));
+    expect(days.map((d) => d.areas)).toEqual(expect.arrayContaining([expect.stringMatching(/^SE\d+/)]));
     for (const d of days) {
       const times = d.jobs.map((j) => j.time ?? '');
       expect(times.filter(Boolean)).toEqual([...times.filter(Boolean)].sort());
@@ -32,8 +32,8 @@ describe('the Diary (N4)', () => {
   }, 90_000);
 
   it('a day\'s areas, in time order, at most three; a visit that was removed is gone', async () => {
-    expect(areasOf([{ area: 'SE12 Lee' }, { area: null }, { area: 'SE9 Eltham' }, { area: 'SE12 Lee' }])).toBe('SE12 Lee & SE9 Eltham');
-    expect(areasOf([{ area: 'A' }, { area: 'B' }, { area: 'C' }, { area: 'D' }])).toBe('A & B & C');
+    expect(areasOf([{ outcode: 'SE12' }, { outcode: null }, { outcode: 'SE9' }, { outcode: 'SE12' }])).toBe('SE12 · SE9');
+    expect(areasOf([{ outcode: 'A1' }, { outcode: 'B1' }, { outcode: 'C1' }, { outcode: 'D1' }])).toBe('A1 · B1 · C1 …');
     expect(areasOf([])).toBeNull();
     const db = await createTestDb();
     await seedDemo(db);

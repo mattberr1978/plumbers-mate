@@ -13,6 +13,7 @@ import { rebookOn } from './rebook';
 import { onMyWayOn } from './onmyway';
 import { planDay } from '@/domain/day-plan';
 import { outcodeOf } from '@/domain/postcode';
+import { outcodeOf as outcodeIn } from '@/domain/rounds';
 import type { Providers } from '@/providers';
 
 /** Assumed: "this week" means today and the next 6 days. */
@@ -95,7 +96,7 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
               travelMinutes: null,
               canOnMyWay: false,
               onMyWayAt: null,
-              outcode: null, slot: b.slot, time: b.exactTime,
+              outcode: outcodeIn((r?.propertyAddress || d!.propertyAddress || '')), slot: b.slot, time: b.exactTime,
             };
           }
           const jobLabel = inboxLabel(e.jobType, e.source);

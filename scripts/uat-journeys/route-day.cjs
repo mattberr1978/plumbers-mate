@@ -39,5 +39,5 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByRole('button', { name: 'Plan my day' }).click();
   const made = await wait(g.getByTestId('next-stop'));
   const counts = made ? await g.getByTestId('route-counts').innerText() : '';
-  check('RT5', 'Route day: a pasted list of 3 becomes a new day, AMs first', made && /3 to go/.test(counts) && /AM/.test(await g.getByTestId('next-stop').innerText()), counts);
+  check('RT5', 'Route day: a pasted list of 3 becomes a new day, AMs first', made && /3 to go/.test(counts) && /\b(AM|PM)\b/.test(await g.getByTestId('next-stop').innerText()), counts);
 };

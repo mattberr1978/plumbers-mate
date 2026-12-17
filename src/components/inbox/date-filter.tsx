@@ -41,23 +41,11 @@ export function DateFilter({ path, chips, state, search, statuses, jump, resultC
   }, [current, key, path, router, remember]);
 
   const keep = { q: state.q, status: state.status };
-  const chipCls = (on: boolean) => `inline-flex min-h-11 items-center rounded-full px-4 text-[15px] font-bold ${on ? 'bg-van text-white' : 'bg-white text-van border border-steel'}`;
+  const chipCls = (on: boolean) => `inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-[15px] font-bold ${on ? 'bg-van text-white' : 'bg-white text-van border border-steel'}`;
   const searched = [state.q && `“${state.q}”`, state.range && chips.find((c) => c.key === state.range)?.label, !state.range && (state.from || state.to) && `${state.from ?? ''}${state.to && state.to !== state.from ? ` to ${state.to}` : ''}`, state.status && statuses?.find((s) => s.key === state.status)?.label].filter(Boolean).join(' · ');
 
   return (
-    <div className="space-y-3 px-[18px] pt-4" data-testid="date-filter">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Pick dates">
-        {chips.map((c) => (
-          <Link key={c.key} href={`${path}${qs({ ...keep, range: state.range === c.key ? undefined : c.key, ...(state.range === c.key ? { all: '1' } : {}) })}`} aria-pressed={state.range === c.key} className={chipCls(state.range === c.key)}>{c.label}</Link>
-        ))}
-      </div>
-      {statuses && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Status">
-          {statuses.map((s) => (
-            <Link key={s.key} href={`${path}${qs({ range: state.range, from: state.from, to: state.to, q: state.q, status: state.status === s.key ? undefined : s.key, ...(state.status === s.key && !state.range && !state.from && !state.q ? { all: '1' } : {}) })}`} aria-pressed={state.status === s.key} className={chipCls(state.status === s.key)}>{s.label}</Link>
-          ))}
-        </div>
-      )}
+    <div className="space-y-2.5 px-[18px] pt-3" data-testid="date-filter">
       {search && (
         <form action={path} className="flex gap-2">
           {state.range && <input type="hidden" name="range" value={state.range} />}
@@ -68,6 +56,18 @@ export function DateFilter({ path, chips, state, search, statuses, jump, resultC
           <button className="min-h-12 rounded-[12px] bg-van px-4 font-bold text-white">Search</button>
         </form>
       )}
+      <div className="-mx-[18px] flex gap-2 overflow-x-auto px-[18px] pb-0.5 [scrollbar-width:none]" role="group" aria-label="Pick dates">
+        {chips.map((c) => (
+          <Link key={c.key} href={`${path}${qs({ ...keep, range: state.range === c.key ? undefined : c.key, ...(state.range === c.key ? { all: '1' } : {}) })}`} aria-pressed={state.range === c.key} className={chipCls(state.range === c.key)}>{c.label}</Link>
+        ))}
+      </div>
+      {statuses && (
+        <div className="-mx-[18px] flex gap-2 overflow-x-auto px-[18px] pb-0.5 [scrollbar-width:none]" role="group" aria-label="Status">
+          {statuses.map((s) => (
+            <Link key={s.key} href={`${path}${qs({ range: state.range, from: state.from, to: state.to, q: state.q, status: state.status === s.key ? undefined : s.key, ...(state.status === s.key && !state.range && !state.from && !state.q ? { all: '1' } : {}) })}`} aria-pressed={state.status === s.key} className={chipCls(state.status === s.key)}>{s.label}</Link>
+          ))}
+        </div>
+      )}
       {jump && (
         <form action={path} className="flex items-center gap-2">
           <label htmlFor="jump-date" className="text-[15px] font-bold">Jump to date</label>
@@ -76,7 +76,7 @@ export function DateFilter({ path, chips, state, search, statuses, jump, resultC
         </form>
       )}
       <details className="rounded-[12px] bg-white" open={Boolean((state.from && state.from !== state.to) || (state.to && !state.range && state.from !== state.to))}>
-        <summary className="min-h-12 cursor-pointer px-4 py-3 text-[15px] font-bold">Pick dates</summary>
+        <summary className="min-h-11 cursor-pointer px-4 py-2.5 text-[15px] font-bold">Pick dates</summary>
         <form action={path} className="flex flex-wrap items-end gap-2 px-4 pb-4">
           {state.q && <input type="hidden" name="q" value={state.q} />}
           {state.status && <input type="hidden" name="status" value={state.status} />}

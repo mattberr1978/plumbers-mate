@@ -7,6 +7,7 @@ module.exports = async ({ BASE, b, check }) => {
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'More' }).click();
   await g.getByRole('link', { name: /Ideas and questions/ }).click();
   await g.getByRole('heading', { name: 'Ideas and questions' }).waitFor({ timeout: 10000 });
+  if (!(await g.locator('#q-payment').isVisible())) await g.getByText(/more questions/).click(); // only 3 open questions show at first
   await g.locator('#q-payment').getByRole('button', { name: 'A mix' }).click();
   await g.getByText('Thanks – saved.').waitFor({ timeout: 10000 });
   const answered = await g.getByTestId('answered-questions').innerText();

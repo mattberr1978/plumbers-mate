@@ -77,9 +77,12 @@ export default async function ContractPage({ params, searchParams }: { params: P
         )}
       </section>
 
-      <section id="pay" aria-labelledby="pay-h" className="px-[18px] pt-5">
-        <h2 id="pay-h" className="pb-2 font-cond text-[22px] font-semibold">Log a payment</h2>
-        <form action={recordPaymentAction.bind(null, c.id)} className="space-y-3 rounded-[12px] bg-white p-4" data-testid="pay-form">
+      <details id="pay" className="group mx-[18px] mt-5 rounded-[12px] bg-white" open={Boolean(error)}>
+        <summary className="flex min-h-[60px] cursor-pointer list-none items-center gap-3 px-4 [&::-webkit-details-marker]:hidden" data-testid="pay-open">
+          <span className="flex-1"><b className="block text-[17px]">Log a payment</b><span className="text-[14.5px] text-dim">Money in from {c.name} – checked against what should come</span></span>
+          <span aria-hidden className="text-dim transition-transform group-open:rotate-90">›</span>
+        </summary>
+        <form action={recordPaymentAction.bind(null, c.id)} className="space-y-3 border-t border-steel p-4" data-testid="pay-form">
           <label className="block font-semibold">For the week of
             <select name="week" defaultValue={weeks.find((w) => !w.payments.length && w.weekStart < weekStart(today))?.weekStart ?? lastWeek} className={box}>
               {[...new Set([...weeks.map((w) => w.weekStart), lastWeek, weekStart(today)])].sort().reverse().map((ws) => <option key={ws} value={ws}>{dayLabel(ws)}</option>)}
@@ -92,7 +95,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
           <label className="block font-semibold">Note <span className="font-normal text-dim">(optional)</span><input name="note" placeholder="e.g. remittance 1042" className={box} /></label>
           <button className="min-h-14 w-full rounded-[12px] bg-van font-cond text-[20px] font-bold text-white">Log it</button>
         </form>
-      </section>
+      </details>
 
       {c.cisRate > 0 && months.length > 0 && (
         <section aria-labelledby="cis-h" className="px-[18px] pt-5" data-testid="cis-months">
@@ -105,10 +108,13 @@ export default async function ContractPage({ params, searchParams }: { params: P
         </section>
       )}
 
-      <section className="px-[18px] pt-5">
-        <h2 className="pb-2 font-cond text-[22px] font-semibold">Rates and CIS</h2>
-        <ContractForm c={c} />
-      </section>
+      <details className="group mx-[18px] mt-3 rounded-[12px] bg-white" open={Boolean(saved)}>
+        <summary className="flex min-h-[60px] cursor-pointer list-none items-center gap-3 px-4 [&::-webkit-details-marker]:hidden" data-testid="rates-open">
+          <span className="flex-1"><b className="block text-[17px]">Rates and CIS</b><span className="text-[14.5px] text-dim">{c.cisRate ? `CIS ${c.cisRate}%` : 'Gross'} · gas safety check £{(c.rates.lgsr / 100).toFixed(2)} · repair £{(c.rates.repair / 100).toFixed(2)}</span></span>
+          <span aria-hidden className="text-dim transition-transform group-open:rotate-90">›</span>
+        </summary>
+        <div className="border-t border-steel"><ContractForm c={c} /></div>
+      </details>
       <AppTabs eng={eng} active="more" />
     </main>
   );

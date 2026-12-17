@@ -55,8 +55,8 @@ module.exports = async ({ BASE, g, check }) => {
 
   // The demo also has the rounds customers in Due soon, so pick Rita's row.
   const rita = () => g.getByTestId('due-soon').locator('li').filter({ hasText: 'Rita Renter-Owner' }).getByRole('button', { name: /Book in|Open/ });
-  // N4: To book shows the first few; the rest fold under "Show all".
-  const unfold = async () => { const more = g.getByTestId('to-book-more'); if (await more.count() && !(await rita().isVisible())) await more.locator('summary').click(); };
+  // N5: To book is folded under "Still to sort" on the Diary.
+  const unfold = async () => { const fold = g.getByTestId('due-soon'); if (await fold.count() && !(await rita().isVisible())) await fold.locator('summary').click(); };
   await unfold();
   await rita().click();
   const opened = await wait(g.getByRole('link', { name: 'Book it' }));

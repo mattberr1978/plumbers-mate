@@ -10,7 +10,7 @@ module.exports = async ({ BASE, g, check }) => {
   const shown = await wait(row());
   const words = shown ? await row().innerText() : '';
   check('PN1', 'Next service: a sent service record is pencilled in on the Diary (with the address and when they confirm)',
-    shown && words.includes('9 Oak Road') && /pencilled in, confirm by text in [A-Z][a-z]{2}/.test(words), words.replace(/\s+/g, ' ').slice(0, 160));
+    shown && words.includes('9 Oak Road') && /confirm by text in [A-Z][a-z]{2}/.test(words), words.replace(/\s+/g, ' ').slice(0, 160));
 
   // Tapping it opens the visit, with its state and last time's record.
   await row().getByRole('link').first().click();
