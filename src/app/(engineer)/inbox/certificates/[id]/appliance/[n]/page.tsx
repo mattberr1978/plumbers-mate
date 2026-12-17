@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { APPLIANCE_MAKES, APPLIANCE_TYPES, FLUE_TYPES, SERVICE_LABELS, blankAppliance, blankService, kindOf } from '@/domain/gsr';
 import { PickText } from '@/components/pick-text';
+import { GasRateCalc } from '@/components/gas-rate-calc';
 import { getRecord } from '@/server/certificates';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
@@ -63,11 +64,20 @@ export default async function AppliancePage({ params, searchParams }: { params: 
               <Text name="heatInputKw" label="Heat input (kW)" value={a.heatInputKw} inputMode="decimal" />
             </div>
             <p className="text-sm text-dim">Fill in one of those two.</p>
+            <details className="rounded-[12px] bg-white px-3" data-testid="gas-rate-open">
+              <summary className="flex min-h-12 cursor-pointer items-center justify-between font-bold">⏱ Work out the gas rate <span className="font-normal text-dim">›</span></summary>
+              <GasRateCalc />
+            </details>
           </>
         )}
         {kind === 'service' && (
           <>
             {SERVICE_LABELS.map(([k, label]) => <Choice key={k} name={k} label={`${label}?`} value={sv[k]} options={YN} />)}
+            <Text name="heatInputKw" label="Gas rate – heat input (kW, optional)" value={a.heatInputKw} inputMode="decimal" />
+            <details className="rounded-[12px] bg-white px-3" data-testid="gas-rate-open">
+              <summary className="flex min-h-12 cursor-pointer items-center justify-between font-bold">⏱ Work out the gas rate <span className="font-normal text-dim">›</span></summary>
+              <GasRateCalc />
+            </details>
             <p className="text-sm text-dim">Fill in at least one reading.</p>
           </>
         )}

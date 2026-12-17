@@ -268,7 +268,7 @@ function serviceSections(r: GasSafetyRecord): { heading: string; rows: [string, 
   const reading = [a.co && `CO ${a.co} ppm`, a.co2 && `CO₂ ${a.co2}%`, a.ratio && `ratio ${a.ratio}`].filter(Boolean).join(', ');
   return [
     { heading: 'Boiler', rows: [['Location', a.location], ['Type', a.type], ['Make and model', `${a.make} ${a.model}`.trim()], ...(a.flueType ? [['Flue type', a.flueType] as [string, string]] : [])] },
-    { heading: 'Service checklist', rows: [...SERVICE_LABELS.map(([k, label]) => [label, yn(sv[k])] as [string, string]), ['Readings', reading || '—'], ['SAFE TO USE', a.safeToUse === 'yes' ? 'YES' : a.safeToUse === 'no' ? 'NO – UNSAFE' : '—'], ['Defects and action taken', a.defects.trim() || 'None noted']] },
+    { heading: 'Service checklist', rows: [...SERVICE_LABELS.map(([k, label]) => [label, yn(sv[k])] as [string, string]), ['Readings', reading || '—'], ...(a.heatInputKw.trim() ? [['Gas rate (heat input)', `${a.heatInputKw.trim()} kW`] as [string, string]] : []), ['SAFE TO USE', a.safeToUse === 'yes' ? 'YES' : a.safeToUse === 'no' ? 'NO – UNSAFE' : '—'], ['Defects and action taken', a.defects.trim() || 'None noted']] },
   ];
 }
 
