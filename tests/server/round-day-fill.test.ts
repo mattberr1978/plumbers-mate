@@ -16,7 +16,7 @@ import { insertEngineer } from '../helpers';
 
 let db: Db; let p: Providers; let eng: Engineer; let n = 0;
 const FLAGS = { paperwork: true, certificates: true, certReminders: true, bookIt: true, autoRebook: true, serviceRounds: true };
-const ROUNDS = { areas: [{ outcode: 'SE12', days: [2] }], perDay: 3, start: '09:00' };
+const ROUNDS = { perDay: 3, start: '09:00' };
 const at = (iso: string, time = '10:00') => fixedClock(`${iso}T${time}:00Z`);
 const today = at('2027-11-20');
 // Records checked Thu 14 Jan 2027 are due 14 Jan 2028, so can be done from 14 Nov 2027: Tue 14 Dec 2027 is inside.
@@ -59,27 +59,29 @@ beforeEach(async () => {
 });
 
 describe('fillCandidates', () => {
-  it('due customers in that day\'s round areas, nearest first – not booked, not offered, not in other areas', async () => {
+  it('due customers near the day\'s jobs, nearest first – not booked, not offered, not too far', async () => {
     await setUp();
-    await bookedJob('SE12 8LJ', '09:00');
     const near = await sentRecord('Nina Near', '2 Lee Road, SE12 8LX', '07700 900341');
     const far = await sentRecord('Fred Far', '7 Burnt Ash Hill, SE12 9QR', '07700 900342');
-    await sentRecord('Other Area', '1 Blackheath Village, SE3 9RW', '07700 900343');
+    const other = await sentRecord('Other Area', '1 Blackheath Village, SE3 9RW', '07700 900343'); // next door, another district
+    await sentRecord('Tim Tooting', '1 Mitcham Road, SW17 9NA', '07700 900347'); // across London – too far
     const booked = await sentRecord('Bob Booked', '3 Lee Road, SE12 8NT', '07700 900344');
     await db.update(bookings).set({ status: 'booked' }).where(eq(bookings.documentId, booked.id));
     const offered = await sentRecord('Olive Offered', '4 Lee Road, SE12 8QF', '07700 900345');
     await db.insert(certReminders).values({ engineerId: eng.id, documentId: offered.id, phone: '+447700900345', propertyAddress: 'x', dueDate: '2028-01-14', status: 'offered' });
     const tooEarly = await sentRecord('Tom Early', '5 Lee Road, SE12 8AJ', '07700 900346', '2027-06-01'); // can't be done before Apr 2028
+    await bookedJob('SE12 8LJ', '09:00'); // the day's first job – the day builds round it
     const c = await fillCandidates(db, p, eng, DAY, today);
-    expect(c.map((x) => x.documentId)).toEqual([near.id, far.id]);
+    expect(c.map((x) => x.documentId)).toEqual([near.id, other.id, far.id]);
     expect(c[0]).toMatchObject({ name: 'Nina Near', outcode: 'SE12', dueDate: '2028-01-14' });
-    expect(c[0].minutesFromNearestStop!).toBeLessThan(c[1].minutesFromNearestStop!);
+    expect(c[0].minutesFromNearestStop!).toBeLessThan(c[2].minutesFromNearestStop!);
     expect(c.some((x) => x.documentId === tooEarly.id)).toBe(false);
   });
 
-  it('nothing for a day in the past, a full day, or with service days off', async () => {
+  it('nothing for a day in the past, an empty day, a full day, or with day planning off', async () => {
     await setUp();
     await sentRecord('Nina Near', '2 Lee Road, SE12 8LX', '07700 900341');
+    expect(await fillCandidates(db, p, eng, DAY, today)).toEqual([]); // nothing on the day yet to build round
     expect(await fillCandidates(db, p, eng, DAY, at('2027-12-14'))).toEqual([]);
     await bookedJob('SE12 8LJ', '09:00'); await bookedJob('SE12 8LJ', '10:00'); await bookedJob('SE12 8LJ', '11:00');
     expect(await fillCandidates(db, p, eng, DAY, today)).toEqual([]);
@@ -92,8 +94,8 @@ describe('fillCandidates', () => {
 describe('fillDay', () => {
   it('moves the visit to that day at the next free time and offers it by text now', async () => {
     await setUp();
-    await bookedJob('SE12 8LJ', '09:00');
     const near = await sentRecord('Nina Near', '2 Lee Road, SE12 8LX', '07700 900341');
+    await bookedJob('SE12 8LJ', '09:00');
     expect(await fillDay(db, p, eng, DAY, [near.id], today)).toBe(1);
     const [b] = await db.select().from(bookings).where(eq(bookings.documentId, near.id));
     expect(b).toMatchObject({ bookedDate: DAY, exactTime: '10:00', status: 'pencilled' });
@@ -109,10 +111,10 @@ describe('fillDay', () => {
 
   it('a landlord\'s two properties go in one text; never more than the gaps', async () => {
     await setUp();
-    await bookedJob('SE12 8LJ', '09:00');
     const a = await sentRecord('Lena Landlord', '2 Lee Road, SE12 8LX', '07700 900351');
     const b = await sentRecord('Lena Landlord', '6 Lee Road, SE12 8LX', '07700 900351');
     const c = await sentRecord('Third Person', '8 Lee Road, SE12 8NT', '07700 900352');
+    await bookedJob('SE12 8LJ', '09:00');
     expect(await fillDay(db, p, eng, DAY, [a.id, b.id, c.id], today)).toBe(2);
     const t = await offers();
     expect(t).toHaveLength(1);
@@ -121,7 +123,7 @@ describe('fillDay', () => {
     expect(cb.bookedDate).not.toBe(DAY);
   });
 
-  it('only fills from the candidates, and not with service days off', async () => {
+  it('only fills from the candidates, and not with day planning off', async () => {
     await setUp({ ...FLAGS, serviceRounds: false });
     const near = await sentRecord('Nina Near', '2 Lee Road, SE12 8LX', '07700 900341');
     expect(await fillDay(db, p, eng, DAY, [near.id], today)).toBe(0);

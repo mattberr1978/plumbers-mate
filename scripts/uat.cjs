@@ -175,18 +175,31 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const bridge = sim.getByRole('button', { name: 'Answer as Gary' }).first();
   await bridge.click(); await sim.waitForTimeout(1200);
   check('I5', 'Answer as Gary → connects to customer from business number', (await sim.locator('p.text-slate-600').allInnerTexts()).some(x => x.includes('now connecting to +447700900705')));
-  await g.getByRole('button', { name: 'Done', exact: true }).click();
+  // A new enquiry has no Done: Book it → Confirm booking, then the diary is one tap away; Job complete is on the booked job.
+  check('I6a', 'New enquiry: Book it, no Done', (await g.getByTestId('book-it').count()) === 1 && (await g.getByRole('button', { name: 'Done', exact: true }).count()) === 0);
+  await g.getByTestId('book-it').click();
+  await g.waitForURL(/\/book/);
+  await g.evaluate(() => {
+    const pick = (el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    pick(document.querySelectorAll('input[name=date]')[1]);
+    pick(document.querySelector('input[name=slot][value=morning]'));
+  });
+  check('I6b', 'Book page button says Confirm booking', /Confirm booking/.test(await g.getByTestId('confirm-booking').innerText()));
+  await g.getByTestId('confirm-booking').click();
+  await g.waitForURL(/booked=1/, { timeout: 10000 }).catch(() => {});
+  check('I6c', 'After booking: See the day / Back to the diary', (await g.getByTestId('see-day').count()) === 1 && (await g.getByTestId('back-to-diary').count()) === 1);
+  await g.getByTestId('job-complete').click();
   await g.getByText('Did you get the job?').waitFor({ timeout: 8000 }).catch(() => {});
   await g.getByRole('button', { name: 'Yes', exact: true }).click(); await g.waitForTimeout(800);
-  check('I6', 'Done is one tap; "got the job?" is optional', (await g.getByText('Done – got the job').count()) === 1);
+  check('I6', 'Job complete is one tap; "got the job?" is optional', (await g.getByText('Done – got the job').count()) === 1);
   await g.getByTestId('inbox-list').locator('a', { hasText: 'SE9' }).filter({ hasText: 'Boiler service' }).first().click().catch(() => {});
   // decline the STOP'd customer: must not text them
   await g.goto(`${BASE}/inbox?all=1`);
   const stopRow = g.getByTestId('inbox-list').locator('a', { hasText: 'SE9' }).filter({ hasText: /boiler/i }).filter({ hasNotText: 'Patel' });
-  if (await stopRow.count()) { await stopRow.first().click(); await g.getByRole('button', { name: 'Done', exact: true }).waitFor({ timeout: 10000 }); if (await g.getByTestId('more-options').count()) await g.getByTestId('more-options').locator('summary').click();; await g.getByRole('button', { name: 'Not for me' }).click(); await g.waitForURL(/\/inbox$/); }
+  if (await stopRow.count()) { await stopRow.first().click(); await g.getByRole('button', { name: 'Not for me' }).first().waitFor({ timeout: 10000 }); await g.getByRole('button', { name: 'Not for me' }).first().click(); await g.waitForURL(/\/inbox$/); }
   t = await textsTo('+447700900703');
   check('T3', 'Customer texted STOP → declining sends them nothing', t.length === afterStop, `${t.length} vs ${afterStop}`);
-  // N2: a gas smell only offers Call now and Done, so put off the first one that isn't.
+  // N2: a gas smell only offers Call now and Not for me, so put off the first one that isn't.
   await g.getByTestId('inbox-list').locator('li').filter({ hasNotText: 'Gas smell' }).first().locator('a').click();
   await g.getByRole('button', { name: 'Later' }).click();
   check('I7', 'Later hides it from the inbox', await g.waitForURL(/\/inbox$/, { timeout: 8000 }).then(() => true, () => false));

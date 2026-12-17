@@ -1,6 +1,6 @@
 /**
  * BS: booking help. For a job being booked: what else is on each day (so Gary can see it before he picks), and the
- * best few days and times – the gap that adds least driving, with his service day for that area first.
+ * best few days and times – the gap that adds least driving.
  * Drive times are estimates (London speeds, traffic added); good enough to choose a slot, not to promise one.
  */
 import { and, gte, inArray, isNull, lte, eq, ne, or } from 'drizzle-orm';
@@ -21,7 +21,7 @@ import { pointsFor } from './geo';
 import { roundsOf } from './rounds';
 
 export interface DayJob { when: string; name: string; area: string | null; pencilled: boolean; startMin: number }
-export interface SuggestedSlot { date: string; label: string; time: string; timeLabel: string; extra: number | null; after: string | null; before: string | null; service: boolean; jobsThatDay: number }
+export interface SuggestedSlot { date: string; label: string; time: string; timeLabel: string; extra: number | null; after: string | null; before: string | null; jobsThatDay: number }
 
 const FULL_POSTCODE = /[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}/g;
 const postcodeIn = (text: string | null | undefined) => wholePostcode((text ?? '').toUpperCase().match(FULL_POSTCODE)?.pop() ?? '');
@@ -69,11 +69,16 @@ export async function jobsByDate(db: Db, eng: Engineer, clock: Clock, except: st
 
 /**
  * The best few slots over the next two weeks for a job at `postcode` taking `length` minutes. Working days only,
- * not bank holidays or away days, not times already gone today. The service day for that area comes first if it has
- * room; then the least extra driving. `except` leaves out this job's own booking (when moving it).
+ * not bank holidays or away days, not times already gone today. Least extra driving first, so days build up
+ * area by area on their own. `except` leaves out this job's own booking (when moving it).
  */
 export async function suggestSlots(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, input: { postcode: string | null; length: number; except?: string | null }, clock: Clock, count = 3): Promise<SuggestedSlot[]> {
-  if (!isFeatureOn(eng, 'bookIt') || input.length >= 5 * 60) return []; // all-day installs: Gary picks the day himself
+  return (await slotsByDay(db, p, eng, input, clock)).top.slice(0, count);
+}
+
+/** The best time on each of the next 14 days (days with no room are missing), and those days best first. */
+export async function slotsByDay(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, input: { postcode: string | null; length: number; except?: string | null }, clock: Clock): Promise<{ top: SuggestedSlot[]; byDate: Record<string, SuggestedSlot> }> {
+  if (!isFeatureOn(eng, 'bookIt') || input.length >= 5 * 60) return { top: [], byDate: {} }; // all-day installs: Gary picks the day himself
   const now = clock.now();
   const days = bookingDays(now, 14);
   const today = days[0].value;
@@ -86,8 +91,6 @@ export async function suggestSlots(db: Db, p: Pick<Providers, 'geo'>, eng: Engin
   const london = isLondon(pc ?? base);
   const traffic = roundsOf(eng).trafficFactor ?? DEFAULT_TRAFFIC_FACTOR;
   const minutes = (a: Point, b: Point) => trafficMinutes(estimateMinutesAt(a, b, london), london, traffic);
-  const outcode = pc ? outcodeOf(pc) : null;
-  const serviceOn = isFeatureOn(eng, 'serviceRounds');
   const workdays = eng.settings.workdays ?? [1, 2, 3, 4, 5];
   const away = eng.settings.away?.until ?? null;
 
@@ -99,10 +102,9 @@ export async function suggestSlots(db: Db, p: Pick<Providers, 'geo'>, eng: Engin
     const stops: DayStop[] = dayRows.map((r) => ({ startMin: r.startMin, endMin: r.endMin, point: r.postcode ? pts.get(r.postcode) ?? null : null, name: r.name }));
     const s = bestSlot(home, stops, at, input.length, minutes, { notBefore: d.value === today ? minsOf(now) + 60 : 0 });
     if (!s) continue;
-    const service = !!(serviceOn && outcode && roundsOf(eng).areas.some((a) => a.outcode === outcode && a.days.includes(weekday(d.value))));
-    out.push({ date: d.value, label: d.value === today ? 'Today' : dayLabel(d.value), time: hhmmOf(s.startMin), timeLabel: slotWord('exact', hhmmOf(s.startMin)), extra: s.extra, after: s.after, before: s.before, service, jobsThatDay: dayRows.length });
+    out.push({ date: d.value, label: d.value === today ? 'Today' : dayLabel(d.value), time: hhmmOf(s.startMin), timeLabel: slotWord('exact', hhmmOf(s.startMin)), extra: s.extra, after: s.after, before: s.before, jobsThatDay: dayRows.length });
   }
   // Busy days that it fits into neatly beat empty days (an empty day "adds" the whole drive there and back).
-  const score = (x: SuggestedSlot) => (x.service ? -1000 : 0) + (x.extra ?? 60) + (x.jobsThatDay === 0 ? 10 : 0);
-  return out.sort((a, b) => score(a) - score(b) || a.date.localeCompare(b.date)).slice(0, count);
+  const score = (x: SuggestedSlot) => (x.extra ?? 60) + (x.jobsThatDay === 0 ? 10 : 0);
+  return { top: [...out].sort((a, b) => score(a) - score(b) || a.date.localeCompare(b.date)), byDate: Object.fromEntries(out.map((x) => [x.date, x])) };
 }

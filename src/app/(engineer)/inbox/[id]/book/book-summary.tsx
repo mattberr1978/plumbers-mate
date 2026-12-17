@@ -42,7 +42,7 @@ export default function BookSummary({ template, who, timeLabels, changing }: Pro
   }, [timeLabels]);
 
   const when = pick.day && pick.slot ? `${pick.day}, ${pick.slot}` : null;
-  const verb = changing ? 'Save the change' : 'Book it';
+  const verb = changing ? 'Save the change' : 'Confirm booking';
   return (
     <div ref={ref}>
       <div className="rounded-[12px] bg-[#e8ecee] px-3.5 py-3 text-[15px] leading-[1.45]">
@@ -57,7 +57,7 @@ export default function BookSummary({ template, who, timeLabels, changing }: Pro
       </div>
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-steel bg-white">
         <div className="mx-auto max-w-lg px-4 pt-3 pb-[max(env(safe-area-inset-bottom),18px)]">
-          <button className="flex h-[58px] w-full items-center justify-center rounded-[14px] bg-van px-3 text-[19px] font-bold text-white">
+          <button className="flex h-[58px] w-full items-center justify-center rounded-[14px] bg-van px-3 text-[19px] font-bold text-white" data-testid="confirm-booking">
             {verb}{when ? <span className="font-normal">&nbsp;– {when}</span> : null}
           </button>
         </div>

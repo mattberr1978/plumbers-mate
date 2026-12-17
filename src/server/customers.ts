@@ -202,6 +202,24 @@ export async function pickList(db: Db, engId: string, search?: string): Promise<
   return list.map((customer) => ({ customer, properties: props.filter((p) => p.customerId === customer.id) }));
 }
 
+/**
+ * Everyone, A–Z, one line each – for picking who a job is for when nothing has been typed yet. Capped at `limit`
+ * (Assumed 300: a one-man band rarely has more; the search box finds anyone past that).
+ */
+export async function allCustomersAz(db: Db, engId: string, limit = 300): Promise<{ customers: { customer: Customer; place: string | null }[]; more: boolean }> {
+  const list = await withTenant(db, engId, (tx) => tx.select().from(customers).orderBy(asc(customers.name)).limit(limit + 1));
+  const shown = list.slice(0, limit);
+  if (!shown.length) return { customers: [], more: false };
+  const props = await withTenant(db, engId, (tx) => tx.select().from(properties).where(inArray(properties.customerId, shown.map((c) => c.id))).orderBy(asc(properties.createdAt)));
+  return {
+    customers: shown.map((customer) => {
+      const mine = props.filter((x) => x.customerId === customer.id);
+      return { customer, place: mine[0] ? propertyAddress(mine[0]) + (mine.length > 1 ? ` +${mine.length - 1}` : '') : (customer.billingPostcode || null) };
+    }),
+    more: list.length > limit,
+  };
+}
+
 /** The customer already saved from this enquiry, if there is one. */
 export async function customerForEnquiry(db: Db, engId: string, enquiryId: string): Promise<Customer | null> {
   if (!UUID.test(enquiryId)) return null;

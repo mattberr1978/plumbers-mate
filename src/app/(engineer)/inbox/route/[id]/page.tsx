@@ -4,7 +4,9 @@ import { getDb } from '@/db/client';
 import { getProviders } from '@/providers';
 import { dayLabel } from '@/domain/booking';
 import { directionsLink } from '@/domain/phone-apps';
-import { SLOT_HOURS, clockText } from '@/domain/route-day';
+import { JOB_TYPES, SLOT_HOURS, clockText } from '@/domain/route-day';
+import { money } from '@/domain/contract-pay';
+import { earlierNoAccess, getContract, nth } from '@/server/contracts';
 import { londonDate, systemClock } from '@/domain/time';
 import { NO_ACCESS_REASONS, runView, type RunStop } from '@/server/route-day';
 import { requireEngineer } from '@/server/session';
@@ -45,6 +47,11 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
   const v = await runView(db, getProviders(db), eng, id, systemClock);
   if (!v) notFound();
   const { day, next, counts } = v;
+  // CW: a contract's list – each finished stop is priced, and earlier no-access visits at the address are shown.
+  const contract = await getContract(db, eng, day.contractId);
+  const tried = contract ? await earlierNoAccess(db, eng, v.stops) : new Map<string, string[]>();
+  const earned = v.stops.reduce((sum, s) => sum + (s.payPence ?? 0), 0);
+  const jobWord = (t: string) => JOB_TYPES.find(([k]) => k === t)?.[1] ?? '';
   const today = londonDate(systemClock.now());
   const when = day.day === today ? 'Today' : dayLabel(day.day);
   const lastStop = last ? v.stops.find((s) => s.id === last && (s.status === 'done' || s.status === 'no_access')) : undefined;
@@ -60,7 +67,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={{ href: `/inbox/jobs/day/${day.day}`, label: when }}
-        sub={<span data-testid="route-counts">{counts.left} to go · {counts.done} done · {counts.noAccess} no access</span>} />
+        sub={<span data-testid="route-counts">{counts.left} to go · {counts.done} done · {counts.noAccess} no access{contract ? <> · <b data-testid="route-earned">{money(earned)}</b></> : null}</span>} />
 
       {day.day < today && (
         <form action={copyRouteDayAction.bind(null, day.id)} className="mx-[18px] mt-3 rounded-[12px] bg-white p-3" data-testid="route-again">
@@ -91,7 +98,12 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
             {next.plan && <span className="ml-auto font-app text-[14px] font-normal tracking-normal normal-case text-dim">about {clockText(next.plan.eta)}</span>}
           </p>
           <Link href={`/inbox/route/${day.id}/stop/${next.id}`} className="mt-1 block font-cond text-[28px] leading-tight font-bold text-van">{next.address}</Link>
-          {next.ref && <p className="text-dim">Job {next.ref}</p>}
+          {(next.ref || contract) && <p className="text-dim">{[contract && jobWord(next.jobType), next.ref && `Job ${next.ref}`].filter(Boolean).join(' · ')}</p>}
+          {tried.get(next.id) && (
+            <p className="mt-1 rounded-[10px] bg-ochre-soft px-2.5 py-1.5 text-[15px] font-semibold text-ochre-ink" data-testid="tried-before">
+              {nth(tried.get(next.id)!.length + 1)} attempt – no access before on {tried.get(next.id)!.map((d) => dayLabel(d)).join(', ')}
+            </p>
+          )}
           {next.plan?.early && <p className="mt-1 text-[15px] text-dim">A PM – you’re ahead, so knock and see if they’re in.</p>}
           {next.plan?.late && <p className="mt-1 font-semibold text-alarm">Running late for its {SLOT_WORD[next.slot]} slot.</p>}
           <a href={directionsLink(next.address)} className={`${big} mt-3 w-full bg-van text-white`}>Directions</a>
@@ -104,7 +116,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
       ) : (
         <section className="mx-[18px] mt-3 rounded-[16px] bg-white p-5 text-center" data-testid="route-finished">
           <p className="font-cond text-[28px] font-bold">All done ✓</p>
-          <p className="text-dim">{counts.done} done · {counts.noAccess} no access. Download the results below to send back.</p>
+          <p className="text-dim">{counts.done} done · {counts.noAccess} no access{contract ? ` · ${money(earned)} for ${contract.name}` : ''}. Download the results below to send back.</p>
         </section>
       )}
 

@@ -1,7 +1,8 @@
 /**
- * SR1: service days (rounds). Gary says which areas (postcode districts, e.g. SE12) he services on which
- * weekdays; next year's visit lands on the round day for that area, up to `perDay` a day, back to back.
- * Pure rules – the numbers below are the backlog's defaults (Assumed) and easy to change here.
+ * Next year's visits, built up organically (16 Dec 2026 – no fixed service days by area): a visit goes on a day
+ * that already has a visit in the same postcode district (e.g. SE12), or the same landlord's day, up to `perDay`
+ * a day, back to back. Otherwise the old B4 rule (the anniversary) is used. Pure rules – the numbers below are
+ * the backlog's defaults (Assumed) and easy to change here.
  */
 import type { RoundsSettings } from './types';
 import { addDays, BANK_HOLIDAYS, REBOOK_WEEKS } from './rebook';
@@ -50,25 +51,19 @@ function canWork(iso: string, workdays: number[], away: string | null): boolean 
   return !(away && iso < away);
 }
 
-/** Round days for this outcode inside the window, latest first, skipping away days and non-working days. */
-export function roundDays(r: RoundsSettings, outcode: string, win: { earliest: string; latest: string }, workdays: number[], away: string | null): string[] {
-  const days = new Set(r.areas.filter((a) => a.outcode === outcode.toUpperCase()).flatMap((a) => a.days));
-  if (!days.size) return [];
-  const out: string[] = [];
-  for (let d = win.latest; d >= win.earliest; d = addDays(d, -1)) {
-    if (days.has(weekday(d)) && canWork(d, workdays, away)) out.push(d);
-  }
-  return out;
+/** Days in the window (latest first) that already have a visit in this district – the day is building up there. */
+export function nearbyDays(outcode: string, win: { earliest: string; latest: string }, inDiary: { date: string; outcode: string | null }[], workdays: number[], away: string | null): string[] {
+  const oc = outcode.toUpperCase();
+  return [...new Set(inDiary.filter((x) => x.outcode === oc && x.date >= win.earliest && x.date <= win.latest).map((x) => x.date))]
+    .filter((d) => canWork(d, workdays, away)).sort().reverse();
 }
 
 /** The first free start time on that day ('09:00', '10:00' …) or null when it already has perDay visits. */
 export function nextFreeTime(r: RoundsSettings, date: string, taken: Taken[], minutes = VISIT_MINUTES): string | null {
   const that = taken.filter((t) => t.date === date);
   if (that.length >= r.perDay) return null;
-  const first = toMins(r.start);
-  for (let i = 0; i < r.perDay; i++) {
-    const s = first + i * minutes;
-    if (s > LAST_START) return null;
+  // Every 15 minutes from the start, so a 9:15 or 11:15 visit already there doesn't block the rest of the day.
+  for (let s = toMins(r.start); s <= LAST_START; s += 15) {
     const e = s + minutes;
     if (!that.some((t) => toMins(t.time) < e && toMins(t.time) + t.minutes > s)) return toTime(s);
   }
@@ -78,7 +73,7 @@ export function nextFreeTime(r: RoundsSettings, date: string, taken: Taken[], mi
 /** The day and time to pencil, or null to use B4's old rule. */
 export function planVisit(
   r: RoundsSettings,
-  input: { kind: RecordKind; checkDate: string; dueBy: string | null; outcode: string | null; workdays: number[]; away: string | null; taken: Taken[]; sameLandlord?: { date: string }[]; from?: string },
+  input: { kind: RecordKind; checkDate: string; dueBy: string | null; outcode: string | null; workdays: number[]; away: string | null; taken: Taken[]; inDiary?: { date: string; outcode: string | null }[]; sameLandlord?: { date: string }[]; from?: string },
 ): { date: string; time: string } | null {
   const win = visitWindow(input.kind, input.checkDate, input.dueBy);
   if (input.from && win.earliest < input.from) win.earliest = input.from;
@@ -86,8 +81,8 @@ export function planVisit(
   const landlordDays = [...new Set((input.sameLandlord ?? []).map((x) => x.date))]
     .filter((d) => d >= win.earliest && d <= win.latest && canWork(d, input.workdays, input.away))
     .sort().reverse();
-  const roundOnes = input.outcode ? roundDays(r, input.outcode, win, input.workdays, input.away) : [];
-  for (const date of [...landlordDays, ...roundOnes]) {
+  const near = input.outcode ? nearbyDays(input.outcode, win, input.inDiary ?? [], input.workdays, input.away) : [];
+  for (const date of [...landlordDays, ...near]) {
     const time = nextFreeTime(r, date, input.taken);
     if (time) return { date, time };
   }
@@ -102,16 +97,10 @@ export function outcodeOf(postcodeOrAddress: string): string | null {
   return all.length ? all[all.length - 1][1] : null;
 }
 
-const OUTCODE = /^[A-Z]{1,2}\d[A-Z\d]?$/;
 
-/** Problems with the service-days settings, in plain words; empty when they can be saved. */
+/** Problems with the day settings, in plain words; empty when they can be saved. */
 export function roundsProblems(r: RoundsSettings, workdays: number[]): string[] {
   const out: string[] = [];
-  for (const a of r.areas) {
-    if (!OUTCODE.test(a.outcode)) out.push(`“${a.outcode}” isn’t the first part of a postcode (like SE12)`);
-    if (a.days.some((d) => !Number.isInteger(d) || d < 1 || d > 6 || (d === 6 && !workdays.includes(6)))) out.push(`Pick weekdays for ${a.outcode}`);
-  }
-  if (new Set(r.areas.map((a) => a.outcode)).size !== r.areas.length) out.push('Each area once, please');
   if (!Number.isInteger(r.perDay) || r.perDay < 1 || r.perDay > 12) out.push('Services a day: 1 to 12');
   if (!/^(0[7-9]|1[0-2]):00$/.test(r.start)) out.push('Start between 7am and 12pm, on the hour');
   return out;

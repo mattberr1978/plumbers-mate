@@ -9,7 +9,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   // The second day (tomorrow) and the morning slot.
   await g.locator('input[name=date]').nth(1).evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await g.getByText('Morning 8–12').click();
-  await g.getByRole('button', { name: 'Book it' }).click();
+  await g.getByRole('button', { name: /Confirm booking/ }).click();
   const box = g.getByTestId('booking-box');
   await box.waitFor({ timeout: 10000 });
   const enquiryUrl = g.url();

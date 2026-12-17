@@ -7,7 +7,9 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { routeDays, routeStops, type Engineer, type RouteDay, type RouteStop } from '@/db/schema';
-import { SLOT_HOURS, chanceIt, parseList, planRest, type PlannedStop, type PlanStop } from '@/domain/route-day';
+import { JOB_TYPES, SLOT_HOURS, chanceIt, parseList, planRest, type JobType, type PlannedStop, type PlanStop } from '@/domain/route-day';
+import { stopPay } from '@/domain/contract-pay';
+import { getContract } from './contracts';
 import { DEFAULT_TRAFFIC_FACTOR, estimateMinutesAt, isLondon, trafficMinutes, type Point } from '@/domain/route';
 import { londonDate, londonParts, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
@@ -26,16 +28,19 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const mustBeOn = (eng: Engineer) => { if (!isFeatureOn(eng, 'routeDay')) throw new RouteDayError('Route day is switched off'); };
 
 /** Save a new route day from a pasted list or file. Returns it, or throws with a message for Gary. */
-export async function createRouteDay(db: Db, eng: Engineer, input: { text: string; startPostcode?: string | null; day?: string | null; title?: string | null }, clock: Clock): Promise<RouteDay> {
+export async function createRouteDay(db: Db, eng: Engineer, input: { text: string; startPostcode?: string | null; day?: string | null; title?: string | null; contractId?: string | null; jobType?: JobType | null }, clock: Clock): Promise<RouteDay> {
   mustBeOn(eng);
   const stops = parseList(input.text);
   if (!stops.length) throw new RouteDayError('No addresses found – paste one address per line, or pick a CSV or text file.');
   if (stops.length > MAX_STOPS) throw new RouteDayError(`That’s ${stops.length} addresses – the most for one day is ${MAX_STOPS}.`);
   const day = /^\d{4}-\d{2}-\d{2}$/.test(input.day ?? '') ? input.day! : londonDate(clock.now());
   const start = tidyPostcode(input.startPostcode) ?? tidyPostcode(eng.basePostcode) ?? eng.basePostcode;
+  const contract = input.contractId ? await getContract(db, eng, input.contractId) : null;
+  if (input.contractId && !contract) throw new RouteDayError('That contract isn’t there any more – pick another');
+  const fallback: JobType = JOB_TYPES.some(([t]) => t === input.jobType) ? input.jobType! : 'lgsr';
   return withTenant(db, eng.id, async (tx) => {
-    const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, day, title: input.title?.trim().slice(0, 80) ?? '', startPostcode: start, createdAt: clock.now() }).returning();
-    await tx.insert(routeStops).values(stops.map((s, i) => ({ engineerId: eng.id, dayId: d.id, position: i, ref: s.ref?.slice(0, 40) ?? null, address: s.address.slice(0, 200), postcode: s.postcode, slot: s.slot })));
+    const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, contractId: contract?.id ?? null, day, title: input.title?.trim().slice(0, 80) || contract?.name || '', startPostcode: start, createdAt: clock.now() }).returning();
+    await tx.insert(routeStops).values(stops.map((s, i) => ({ engineerId: eng.id, dayId: d.id, position: i, ref: s.ref?.slice(0, 40) ?? null, address: s.address.slice(0, 200), postcode: s.postcode, slot: s.slot, jobType: s.jobType ?? fallback })));
     return d;
   });
 }
@@ -180,7 +185,12 @@ export async function markStop(db: Db, p: Pick<Providers, 'files'>, eng: Enginee
     }
   }
   const finished = input.status === 'done' || input.status === 'no_access';
+  // CW: a stop on a contract's list is priced as it's finished, at that contract's rates on the day.
+  const [day] = await withTenant(db, eng.id, (tx) => tx.select({ contractId: routeDays.contractId }).from(routeDays).where(eq(routeDays.id, stop.dayId)));
+  const contract = day?.contractId ? await getContract(db, eng, day.contractId) : null;
+  const payPence = contract ? stopPay(contract.rates, stop.jobType, input.status) : null;
   const [row] = await withTenant(db, eng.id, (tx) => tx.update(routeStops).set({
+    payPence,
     status: input.status, reason, note: input.note === undefined ? stop.note : input.note?.trim().slice(0, 500) || null, photoKeys: keys, finishedAt: finished ? clock.now() : null,
   }).where(and(eq(routeStops.id, stopId), eq(routeStops.engineerId, eng.id))).returning());
   return row;
@@ -194,8 +204,8 @@ export async function routeDayCsv(db: Db, eng: Engineer, dayId: string): Promise
   if (!isFeatureOn(eng, 'routeDay')) return null;
   const found = await load(db, eng, dayId);
   if (!found) return null;
-  const head = ['Ref', 'Address', 'Postcode', 'Slot', 'Result', 'Reason', 'Note', 'Time', 'Photos'];
-  const rows = found.stops.map((s) => [s.ref, s.address, s.postcode, s.slot.toUpperCase(), RESULT[s.status], NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] ?? '', s.note, s.finishedAt ? `${londonDate(s.finishedAt)} ${String(Math.floor(londonParts(s.finishedAt).minutes / 60)).padStart(2, '0')}:${String(londonParts(s.finishedAt).minutes % 60).padStart(2, '0')}` : '', s.photoKeys.length]);
+  const head = ['Ref', 'Address', 'Postcode', 'Slot', 'Job', 'Result', 'Reason', 'Note', 'Time', 'Photos'];
+  const rows = found.stops.map((s) => [s.ref, s.address, s.postcode, s.slot.toUpperCase(), JOB_TYPES.find(([t]) => t === s.jobType)?.[1] ?? '', RESULT[s.status], NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] ?? '', s.note, s.finishedAt ? `${londonDate(s.finishedAt)} ${String(Math.floor(londonParts(s.finishedAt).minutes / 60)).padStart(2, '0')}:${String(londonParts(s.finishedAt).minutes % 60).padStart(2, '0')}` : '', s.photoKeys.length]);
   return { name: `route-${found.day.day}.csv`, csv: [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n' };
 }
 
@@ -205,8 +215,8 @@ export async function copyRouteDay(db: Db, eng: Engineer, dayId: string, clock: 
   const found = await load(db, eng, dayId);
   if (!found) throw new RouteDayError('List not found');
   return withTenant(db, eng.id, async (tx) => {
-    const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, day: londonDate(clock.now()), title: found.day.title, startPostcode: found.day.startPostcode, createdAt: clock.now() }).returning();
-    await tx.insert(routeStops).values(found.stops.map((s) => ({ engineerId: eng.id, dayId: d.id, position: s.position, ref: s.ref, address: s.address, postcode: s.postcode, slot: s.slot })));
+    const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, contractId: found.day.contractId, day: londonDate(clock.now()), title: found.day.title, startPostcode: found.day.startPostcode, createdAt: clock.now() }).returning();
+    await tx.insert(routeStops).values(found.stops.map((s) => ({ engineerId: eng.id, dayId: d.id, position: s.position, ref: s.ref, address: s.address, postcode: s.postcode, slot: s.slot, jobType: s.jobType })));
     return d;
   });
 }

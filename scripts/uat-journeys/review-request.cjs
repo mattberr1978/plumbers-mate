@@ -1,4 +1,4 @@
-// Gary adds his Google review link, taps Done on a job, and the customer gets one review text the next morning at 10am.
+// Gary adds his Google review link, books a job and taps Job complete, and the customer gets one review text the next morning at 10am.
 // Tapping Done uses the real clock (the simulator's pretend time only drives the cron), so the pretend times below are relative to now.
 const londonLocal = (d) => {
   const f = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(d).map((x) => [x.type, x.value]));
@@ -16,7 +16,15 @@ module.exports = async ({ BASE, g, check, setCaller, setTime, text, textsTo, sim
   await text('Hi, can Gary service my boiler? Review-journey customer, SE6 1AA');
   await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('a', { hasText: 'Review-journey customer' }).first().click();
-  await g.getByRole('button', { name: 'Done', exact: true }).click();
+  await g.getByTestId('book-it').click();
+  await g.getByText('Which day?').waitFor({ timeout: 10000 });
+  await g.evaluate(() => {
+    const pick = (el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    pick(document.querySelectorAll('input[name=date]')[1]);
+    pick(document.querySelector('input[name=slot][value=allday]'));
+  });
+  await g.getByRole('button', { name: /Confirm booking/ }).click();
+  await g.getByTestId('job-complete').click();
   await g.getByText('Done').first().waitFor({ timeout: 10000 });
 
   await setTime(londonLocal(new Date()));

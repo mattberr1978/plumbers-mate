@@ -76,13 +76,13 @@ export function nextAction(stage: JobStage, c: NextContext): NextAction {
       return { kind: 'call', label: 'Call back' };
     case 'onSite':
       if (c.paperworkOn && (c.certificatesOn || c.invoicesOn)) return { kind: 'link', label: 'Start the paperwork', href: `/inbox/${c.id}/paperwork` };
-      return { kind: 'done', label: 'Done' };
+      return { kind: 'done', label: 'Job complete' };
     case 'paperwork':
       if (c.invoiceId && c.paperworkOn && c.invoicesOn) return { kind: 'link', label: 'See the invoice', href: `/inbox/invoices/${c.invoiceId}` };
       if (c.customerId && c.paperworkOn && c.invoicesOn) return { kind: 'link', label: 'Make the invoice', href: `/inbox/invoices/new?customer=${c.customerId}` };
-      return { kind: 'done', label: 'Done' };
+      return { kind: 'done', label: 'Job complete' };
     case 'paid':
-      return { kind: 'done', label: 'Done' };
+      return { kind: 'done', label: 'Job complete' };
     case 'done':
       return { kind: 'none', label: 'All done ✓' };
   }

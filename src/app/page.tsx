@@ -121,8 +121,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
         </Feature>
 
         <div className="bg-paper">
-          <Feature id="rounds" kicker="Services" title="Your services, on your service days" flip phone={<Phone label="A Tuesday service day in Lee and Eltham with four stops and the drive between them"><RoundScreen /></Phone>}>
-            <Fact>Tell it which days you do which areas – Lee on Tuesdays, Lewisham on Thursdays.</Fact>
+          <Feature id="rounds" kicker="Services" title="Your services, grouped without you trying" flip phone={<Phone label="A Tuesday in Lee and Eltham with four stops and the drive between them"><RoundScreen /></Phone>}>
+            <Fact>Next year’s service goes on a day you’re already round the corner, so your days fill up street by street on their own.</Fact>
             <Fact>When a service is coming due, the customer is offered your day and a time by text. They reply <b>YES</b> and it’s booked.</Fact>
             <Fact>A landlord with five flats gets one text, and they all go on the same day, back to back.</Fact>
             <Fact>Each day shows on a map in driving order, with the drive between each stop.</Fact>

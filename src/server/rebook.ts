@@ -16,6 +16,7 @@ import type { Clock } from '@/domain/time';
 import { londonDate, londonParts } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { isFeatureOn } from './features';
+import { roundsOf } from './rounds';
 import { isOptedOut, recordOutbound } from './enquiries';
 import { render } from './templates';
 
@@ -83,8 +84,8 @@ export async function pencilInNextVisit(db: Db, eng: Engineer, documentId: strin
   });
 }
 
-/** SR1: rounds are used when the feature is on and Gary has set at least one area. */
-const roundsOn = (eng: Engineer) => isFeatureOn(eng, 'serviceRounds') && !!eng.settings.rounds?.areas.length;
+/** Days build up organically when the feature is on: next to visits already in the same district. */
+const roundsOn = (eng: Engineer) => isFeatureOn(eng, 'serviceRounds');
 
 const hhmm = (d: Date) => { const m = londonParts(d).minutes; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const samePhone = (a: string | null, b: string | null) => {
@@ -93,7 +94,7 @@ const samePhone = (a: string | null, b: string | null) => {
 };
 
 /**
- * SR1: the round day and time for next year's visit, or null to use the B4 rule. `others` are the visits from
+ * The day and time for next year's visit – a day that already has a visit in the same district – or null to use the B4 rule. `others` are the visits from
  * other records still in the diary (a landlord's other properties are batched onto the same day).
  */
 async function onTheRound(
@@ -102,13 +103,16 @@ async function onTheRound(
 ): Promise<{ date: string; time: string } | null> {
   const kind = doc.type as RecordKind;
   const win = visitWindow(kind, checkDate, dueBy);
-  const inDiary = await tx.select().from(bookings)
+  const rows = await tx.select({ b: bookings, d: documents.propertyAddress, e: enquiries.postcode, ea: enquiries.address }).from(bookings)
+    .leftJoin(documents, eq(bookings.documentId, documents.id))
+    .leftJoin(enquiries, eq(bookings.enquiryId, enquiries.id))
     .where(and(inArray(bookings.status, ['pencilled', 'booked']), gte(bookings.bookedDate, win.earliest), lte(bookings.bookedDate, win.latest)));
-  const taken = inDiary.map((b) => ({ date: b.bookedDate, time: hhmm(b.startAt), minutes: Math.round((b.endAt.getTime() - b.startAt.getTime()) / 60000) }));
+  const taken = rows.map(({ b }) => ({ date: b.bookedDate, time: hhmm(b.startAt), minutes: Math.round((b.endAt.getTime() - b.startAt.getTime()) / 60000) }));
+  const inDiary = rows.map((x) => ({ date: x.b.bookedDate, outcode: outcodeOf([x.d, x.ea, x.e].filter(Boolean).join(' ')) }));
   const sameLandlord = others.filter((x) => samePhone(x.d.customerPhone, doc.customerPhone)).map((x) => ({ date: x.b.bookedDate }));
   const s = eng.settings;
-  return planVisit(s.rounds!, {
-    kind, checkDate, dueBy, outcode: outcodeOf(address), workdays: s.workdays, away: s.away?.until ?? null, taken, sameLandlord, from: addDays(today, 1),
+  return planVisit(roundsOf(eng), {
+    kind, checkDate, dueBy, outcode: outcodeOf(address), workdays: s.workdays, away: s.away?.until ?? null, taken, inDiary, sameLandlord, from: addDays(today, 1),
   });
 }
 

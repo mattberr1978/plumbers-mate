@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { BOOKING_SLOTS, SLOT_HOURS, bookingDays, bookingRange, exactTimeOptions } from '@/domain/booking';
+import { BOOKING_SLOTS, SLOT_HOURS, bookingDays, bookingRange, dayLabel, exactTimeOptions } from '@/domain/booking';
 import { formatPhone } from '@/domain/customer';
 import { CONTACT_WAYS, JOB_KINDS, kindLength } from '@/domain/new-job';
 import { formatHour, systemClock } from '@/domain/time';
@@ -23,7 +24,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'New job' };
 
 const input = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base mt-1';
-const h2 = 'pt-5 pb-2 font-cond text-[22px] font-semibold';
+const h2 = 'pt-4 pb-1.5 font-cond text-[21px] font-semibold';
 const chip = 'flex min-h-[52px] items-center justify-center rounded-[12px] border-2 border-transparent bg-white px-3 text-center font-bold peer-checked:border-van peer-checked:bg-van peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
 const row = 'flex min-h-[52px] items-center rounded-[12px] border-2 border-transparent bg-white px-4 peer-checked:border-van peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
 
@@ -38,10 +39,12 @@ const css = [
  * J2 "Add a job yourself": work that came in outside the app (a call he answered, a WhatsApp, a neighbour at the door).
  * One page, top to bottom: Who? Where? What? When? How did they get in touch? Notes. Save.
  */
-export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ q?: string; customer?: string; error?: string; from?: string; date?: string }> }) {
-  const { q, customer, error, from, date } = await searchParams;
+export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ q?: string; customer?: string; error?: string; from?: string; date?: string; new?: string }> }) {
+  const { q, customer, error, from, date, new: isNew } = await searchParams;
   // N4: "+ Add a job" on a day page picks that day.
   const pickedDay = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+  // From a day: who it's for is picked first (inbox job, customer or new) on the day's Add a job page.
+  if (pickedDay && !customer && !isNew && !error) redirect(`/inbox/jobs/day/${pickedDay}/add`);
   const eng = await requireEngineer();
   const db = await getDb();
   const customersOn = isFeatureOn(eng, 'paperwork');
@@ -57,19 +60,20 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   const range = bookingRange(now);
   const booked = bookOn ? await bookedTimes(db, eng, systemClock) : [];
   const dayJobs = bookOn ? await jobsByDate(db, eng, systemClock) : {};
-  const back = from === 'inbox' ? { href: '/inbox', label: 'Inbox' } : { href: '/inbox/jobs', label: 'Jobs' };
+  const back = pickedDay ? { href: `/inbox/jobs/day/${pickedDay}/add`, label: 'Add a job' } : from === 'inbox' ? { href: '/inbox', label: 'Inbox' } : { href: '/inbox/jobs', label: 'Jobs' };
   const keep: Record<string, string> = from ? { from } : {};
+  const dayName = pickedDay ? (pickedDay === today.value ? 'Today' : pickedDay === tomorrow.value ? 'Tomorrow' : dayLabel(pickedDay)) : null;
   const typedName = q?.trim() && !/\d/.test(q) ? q.trim() : '';
   const typedPhone = q?.trim() && /^[\d\s+()-]+$/.test(q.trim()) ? q.trim() : '';
   const confirmText = render(eng, 'bookingConfirm', { day: '[day]', slot: '[time]' });
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-32">
-      <AppHeader title="New job" sub="Work that didn’t come through the app" back={back} />
+      <AppHeader title={dayName ? `New job · ${dayName}` : 'New job'} sub={dayName ? undefined : 'Work that didn’t come through the app'} back={back} />
       <style>{css}</style>
       <div className="px-[18px]">
         {error && <p role="alert" className="mt-4 rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
-        {surveysOn(eng) && <Link href="/inbox/surveys" className="mt-3 flex min-h-12 items-center font-bold text-van underline" data-testid="from-survey">From a survey or works order →</Link>}
+        {!pickedDay && surveysOn(eng) && <Link href="/inbox/surveys" className="mt-3 flex min-h-12 items-center font-bold text-van underline" data-testid="from-survey">From a survey or works order →</Link>}
 
         <h2 className={h2} id="who">1. Who?</h2>
         {c ? (
@@ -77,7 +81,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
             <span className="min-w-0"><b className="block truncate text-[18px]">{c.name}</b>{c.phone && <span className="text-dim">{formatPhone(c.phone)}</span>}</span>
             <Link href={`/inbox/jobs/new${from ? `?from=${from}` : ''}`} className="flex min-h-11 items-center font-bold text-van underline">Change</Link>
           </div>
-        ) : customersOn ? (
+        ) : customersOn && !pickedDay ? (
           <>
             <CustomerSearchBox q={q} keep={keep} placeholder="Search your customers" />
             {matches.length > 0 && (
@@ -101,7 +105,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
         {from && <input type="hidden" name="from" value={from} />}
         {c ? <input type="hidden" name="customerId" value={c.id} /> : (
           <div className="mt-3 space-y-3 rounded-[12px] bg-white p-4" data-testid="new-customer">
-            {customersOn && <p className="font-bold">{q?.trim() ? 'Not found? New customer:' : 'Or a new customer:'}</p>}
+            {customersOn && !pickedDay && <p className="font-bold">{q?.trim() ? 'Not found? New customer:' : 'Or a new customer:'}</p>}
             <div className="grid grid-cols-2 gap-3">
               <label className="block"><span className="font-semibold">First name</span><input name="firstName" required defaultValue={typedName.split(/\s+/)[0] ?? ''} autoComplete="off" className={input} /></label>
               <label className="block"><span className="font-semibold">Surname (optional)</span><input name="surname" defaultValue={typedName.split(/\s+/).slice(1).join(' ')} autoComplete="off" className={input} /></label>
@@ -142,11 +146,11 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
 
         <fieldset>
           <legend className={h2}>3. What?</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             {JOB_KINDS.map((k) => (
               <label key={k.value} className="block">
                 <input type="radio" name="kind" value={k.value} required className="peer sr-only" />
-                <span className={`${chip} flex-col leading-tight`}>{k.label}<span className="text-sm font-normal opacity-75">{kindLength(k)}</span></span>
+                <span className={`${chip} min-h-[56px] flex-col px-1.5 text-[15px] leading-tight`}>{k.label}<span className="text-[12.5px] font-normal opacity-75">{kindLength(k)}</span></span>
               </label>
             ))}
           </div>
@@ -154,27 +158,35 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
 
         <fieldset>
           <legend className={h2}>4. When?</legend>
+          {pickedDay && bookOn ? (
+            <div className="flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4" data-testid="when-day">
+              <input type="radio" name="day" value="pick" defaultChecked className="sr-only" tabIndex={-1} aria-hidden />
+              <b className="text-[18px]">{dayName}</b>
+              <Link href={`/inbox/jobs/new?${new URLSearchParams({ ...(customer ? { customer } : {}), ...(from ? { from } : {}) })}`} className="font-bold text-van underline">Another day</Link>
+            </div>
+          ) : (
           <div className="grid grid-cols-2 gap-2">
-            {bookOn && (
-              <>
-                <label className="block"><input type="radio" name="day" value={today.value} required className="peer sr-only" /><span className={chip}>Today</span></label>
-                <label className="block"><input type="radio" name="day" value={tomorrow.value} required className="peer sr-only" /><span className={chip}>Tomorrow</span></label>
-                <label className="block"><input type="radio" name="day" value="pick" required defaultChecked={!!pickedDay} className="peer sr-only" /><span className={chip}>Pick a date</span></label>
-              </>
-            )}
-            <label className={bookOn ? 'block' : 'col-span-2 block'}><input type="radio" name="day" value="later" required defaultChecked={!bookOn} className="peer sr-only" /><span className={chip}>Not booked yet</span></label>
-          </div>
+              {bookOn && (
+                <>
+                  <label className="block"><input type="radio" name="day" value={today.value} required className="peer sr-only" /><span className={chip}>Today</span></label>
+                  <label className="block"><input type="radio" name="day" value={tomorrow.value} required className="peer sr-only" /><span className={chip}>Tomorrow</span></label>
+                  <label className="block"><input type="radio" name="day" value="pick" required defaultChecked={!!pickedDay} className="peer sr-only" /><span className={chip}>Pick a date</span></label>
+                </>
+              )}
+              <label className={bookOn ? 'block' : 'col-span-2 block'}><input type="radio" name="day" value="later" required defaultChecked={!bookOn} className="peer sr-only" /><span className={chip}>Not booked yet</span></label>
+            </div>
+          )}
           {bookOn && (
             <div data-when-time>
-              <label className="mt-2 flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4">
+              <label className={`mt-2 min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4 ${pickedDay ? 'hidden' : 'flex'}`}>
                 <span className="font-bold">Date</span>
                 <input type="date" name="pickDate" defaultValue={pickedDay ?? undefined} min={range.first} max={range.last} aria-label="Pick a date" className="min-h-11 rounded-[10px] border-2 border-steel bg-white px-2 text-base" />
               </label>
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="mt-2 grid grid-cols-4 gap-1.5">
                 {BOOKING_SLOTS.filter((s) => s !== 'exact').map((s) => (
                   <label key={s} className="block">
                     <input type="radio" name="slot" value={s} className="peer sr-only" />
-                    <span className={`${chip} flex-col leading-tight`}>{SLOT_HOURS[s].label.replace(/ \S+$/, '')}<span className="text-sm font-normal opacity-75">{SLOT_HOURS[s].label.split(' ').pop()}</span></span>
+                    <span className={`${chip} flex-col px-1 text-[14px] leading-tight`}>{SLOT_HOURS[s].label.replace(/ \S+$/, '')}{' '}<span className="text-[12.5px] font-normal opacity-75">{SLOT_HOURS[s].label.split(' ').pop()}</span></span>
                   </label>
                 ))}
               </div>
@@ -190,8 +202,11 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
           <WhenHelper booked={booked} workdays={eng.settings.workdays} />
         </fieldset>
 
+        <details className="mt-4 rounded-[12px] bg-white px-4" data-testid="more-details">
+          <summary className="flex min-h-[52px] cursor-pointer items-center justify-between font-bold">How they got in touch, notes <span className="font-normal text-dim">optional ›</span></summary>
+          <div className="pb-4">
         <fieldset>
-          <legend className={h2}>5. How did they get in touch?</legend>
+          <legend className="pb-1.5 font-semibold">How did they get in touch?</legend>
           <div className="grid grid-cols-3 gap-2">
             {CONTACT_WAYS.map((w) => (
               <label key={w.value} className="block"><input type="radio" name="contact" value={w.value} className="peer sr-only" /><span className={`${chip} text-[15px]`}>{w.label}</span></label>
@@ -200,14 +215,15 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
         </fieldset>
 
         <label className="block">
-          <span className={`block ${h2}`}>6. Notes <span className="font-app text-base font-normal text-dim">(optional)</span></span>
+          <span className="block pt-3 pb-1.5 font-semibold">Notes</span>
           <textarea name="notes" rows={3} className="w-full rounded-[12px] border-2 border-steel bg-white px-3 py-2 text-base" />
         </label>
+          </div>
+        </details>
 
         {bookOn && (
-          <div data-when-time className="mt-4 rounded-[12px] bg-white p-4">
-            <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="textThem" value="yes" className="size-6 accent-van" /><span className="font-semibold">Text them a confirmation</span></label>
-            <p className="text-sm text-dim">Your normal booking text: “{confirmText}” Never sent to people who’ve opted out.</p>
+          <div data-when-time className="mt-3 rounded-[12px] bg-white px-4 py-1">
+            <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="textThem" value="yes" className="size-6 accent-van" /><span><span className="block font-semibold">Text them a confirmation</span><span className="block text-sm text-dim" title={confirmText}>Your normal booking text (never to anyone who’s opted out)</span></span></label>
           </div>
         )}
       </form>

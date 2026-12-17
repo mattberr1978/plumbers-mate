@@ -5,6 +5,8 @@ import { dayLabel } from '@/domain/booking';
 import { londonDate, systemClock } from '@/domain/time';
 import { isFeatureOn } from '@/server/features';
 import { listRouteDays } from '@/server/route-day';
+import { listContracts } from '@/server/contracts';
+import { JOB_TYPES } from '@/domain/route-day';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { createRouteDayAction } from './actions';
@@ -19,7 +21,9 @@ export default async function RouteDaysPage({ searchParams }: { searchParams: Pr
   const { error, day: askedDay } = await searchParams;
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'routeDay')) notFound();
-  const days = await listRouteDays(await getDb(), eng);
+  const db = await getDb();
+  const days = await listRouteDays(db, eng);
+  const contracts = await listContracts(db, eng);
   const today = londonDate(systemClock.now());
   const forDay = askedDay && /^\d{4}-\d{2}-\d{2}$/.test(askedDay) ? askedDay : today;
 
@@ -59,6 +63,22 @@ export default async function RouteDaysPage({ searchParams }: { searchParams: Pr
             <label className="block font-semibold">Day<input type="date" name="day" defaultValue={forDay} className={field} /></label>
             <label className="block font-semibold">Start from<input name="start" defaultValue={eng.basePostcode} autoCapitalize="characters" className={`${field} uppercase`} /></label>
           </div>
+          {contracts.length > 0 && (
+            <div className="grid grid-cols-2 gap-3" data-testid="list-contract">
+              <label className="block font-semibold">Contract
+                <select name="contract" defaultValue={contracts[0].id} className={field}>
+                  {contracts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  <option value="">None – my own list</option>
+                </select>
+              </label>
+              <label className="block font-semibold">Mostly
+                <select name="jobType" defaultValue="lgsr" className={field}>
+                  {JOB_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </label>
+              <p className="col-span-2 -mt-1 text-[14px] text-dim">A line that says <b>repair</b> or <b>service</b> is priced as that. Phone numbers on the list are never kept – addresses and job numbers only.</p>
+            </div>
+          )}
           <label className="block font-semibold">Name it <span className="font-normal text-dim">(optional)</span><input name="title" placeholder="e.g. Balham meters" className={field} /></label>
           <button className="min-h-14 w-full rounded-[12px] bg-van font-cond text-[22px] font-bold text-white">Plan my day</button>
         </form>

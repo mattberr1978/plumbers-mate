@@ -54,7 +54,7 @@ export default function WhenHelper({ booked, workdays }: { booked: DayTimes[]; w
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-steel bg-white">
         <div className="mx-auto max-w-lg px-4 pt-3 pb-[max(env(safe-area-inset-bottom),18px)]">
           <button className="flex h-[58px] w-full items-center justify-center rounded-[14px] bg-van px-3 text-[19px] font-bold text-white">
-            Save{state.later ? <span className="font-normal">&nbsp;– to sort later</span> : state.when ? <span className="font-normal">&nbsp;– {state.when}</span> : null}
+            {state.later ? <>Save<span className="font-normal">&nbsp;– to sort later</span></> : state.when ? <>Confirm booking<span className="font-normal">&nbsp;– {state.when}</span></> : 'Save'}
           </button>
         </div>
       </div>

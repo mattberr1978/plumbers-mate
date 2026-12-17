@@ -6,6 +6,7 @@ import { getDb } from '@/db/client';
 import { getProviders } from '@/providers';
 import { systemClock } from '@/domain/time';
 import { photosFromForm } from '@/server/form-files';
+import type { JobType } from '@/domain/route-day';
 import { RouteDayError, copyRouteDay, createRouteDay, getStop, markStop } from '@/server/route-day';
 import { requireEngineer } from '@/server/session';
 
@@ -22,7 +23,7 @@ export async function createRouteDayAction(form: FormData) {
   }
   let id: string;
   try {
-    id = (await createRouteDay(await getDb(), eng, { text, startPostcode: String(form.get('start') ?? ''), day: String(form.get('day') ?? ''), title: String(form.get('title') ?? '') }, systemClock)).id;
+    id = (await createRouteDay(await getDb(), eng, { text, startPostcode: String(form.get('start') ?? ''), day: String(form.get('day') ?? ''), title: String(form.get('title') ?? ''), contractId: String(form.get('contract') ?? '') || null, jobType: (String(form.get('jobType') ?? '') || null) as JobType | null }, systemClock)).id;
   } catch (e) {
     if (e instanceof RouteDayError) redirect(`/inbox/route?error=${encodeURIComponent(e.message)}`);
     throw e;

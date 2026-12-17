@@ -13,7 +13,7 @@ module.exports = async ({ BASE, g, check, setCaller, text, textsTo, setTime }) =
   // Pick today without a click (Book it's suggestions push the tiles down to where the sticky Book it bar sits).
   await g.locator('input[name=date]').nth(0).evaluate((el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await g.getByText('Evening 5–8').click();
-  await g.getByRole('button', { name: 'Book it' }).click();
+  await g.getByRole('button', { name: /Confirm booking/ }).click();
   await g.getByTestId('booking-box').waitFor({ timeout: 10000 });
 
   await g.goto(`${BASE}/inbox/jobs`);

@@ -8,7 +8,7 @@ import { systemClock } from '@/domain/time';
 import { jobsByDate, suggestSlots } from '@/server/suggest';
 
 describe('booking help (BS)', () => {
-  it('what is on each day, and the best few slots – a Lewisham job puts the Lewisham service day first', async () => {
+  it('what is on each day, and the best few slots – least extra driving first', async () => {
     const db = await createTestDb();
     await db.execute(sql`TRUNCATE geo_points, drive_minutes, day_routes`);
     await seedDemo(db);
@@ -21,8 +21,8 @@ describe('booking help (BS)', () => {
     expect(s.length).toBeGreaterThan(0);
     expect(s.length).toBeLessThanOrEqual(3);
     expect(s[0].time).toMatch(/^\d{2}:\d{2}$/);
-    // Thursday is Lewisham's service day in the demo; when one fits in the next fortnight it's top.
-    if (s.some((x) => x.service)) expect(s[0].service).toBe(true);
+    const cost = (x: (typeof s)[number]) => (x.extra ?? 60) + (x.jobsThatDay === 0 ? 10 : 0);
+    expect(s.map(cost)).toEqual([...s.map(cost)].sort((a, b) => a - b));
     expect(await suggestSlots(db, createFakeProviders(db), gary, { postcode: 'SE13 5AA', length: 300 }, systemClock)).toEqual([]);
   }, 90_000);
 });

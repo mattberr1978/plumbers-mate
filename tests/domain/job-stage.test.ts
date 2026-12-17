@@ -50,16 +50,16 @@ describe('nextAction (one big button)', () => {
   });
   it('on site → Start the paperwork, or Done with paperwork switched off', () => {
     expect(nextAction('onSite', ctx())).toEqual({ kind: 'link', label: 'Start the paperwork', href: '/inbox/e1/paperwork' });
-    expect(nextAction('onSite', ctx({ paperworkOn: false }))).toEqual({ kind: 'done', label: 'Done' });
-    expect(nextAction('onSite', ctx({ certificatesOn: false, invoicesOn: false }))).toEqual({ kind: 'done', label: 'Done' });
+    expect(nextAction('onSite', ctx({ paperworkOn: false }))).toEqual({ kind: 'done', label: 'Job complete' });
+    expect(nextAction('onSite', ctx({ certificatesOn: false, invoicesOn: false }))).toEqual({ kind: 'done', label: 'Job complete' });
   });
   it('paperwork → Make the invoice pre-filled for the customer, or See the invoice once made', () => {
     expect(nextAction('paperwork', ctx())).toEqual({ kind: 'link', label: 'Make the invoice', href: '/inbox/invoices/new?customer=c1' });
     expect(nextAction('paperwork', ctx({ invoiceId: 'i1' }))).toEqual({ kind: 'link', label: 'See the invoice', href: '/inbox/invoices/i1' });
-    expect(nextAction('paperwork', ctx({ invoicesOn: false }))).toEqual({ kind: 'done', label: 'Done' });
+    expect(nextAction('paperwork', ctx({ invoicesOn: false }))).toEqual({ kind: 'done', label: 'Job complete' });
   });
   it('paid → Done; done → nothing more to do', () => {
-    expect(nextAction('paid', ctx())).toEqual({ kind: 'done', label: 'Done' });
+    expect(nextAction('paid', ctx())).toEqual({ kind: 'done', label: 'Job complete' });
     expect(nextAction('done', ctx())).toEqual({ kind: 'none', label: 'All done ✓' });
   });
 });

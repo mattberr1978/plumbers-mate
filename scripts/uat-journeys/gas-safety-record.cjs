@@ -26,6 +26,20 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByLabel('Make', { exact: true }).fill('Demo Boilers');
   await g.getByLabel('Model', { exact: true }).fill('Z1');
   await g.getByLabel('Flue type', { exact: true }).fill('Room sealed');
+  // GR1: gas rate – reading before, time it, reading after → kW gross and net, and Use puts it in Heat input.
+  await g.getByTestId('gas-rate-open').locator('summary').click();
+  await g.getByTestId('gr-before').fill('1234.500');
+  await g.getByRole('button', { name: 'Until I stop' }).click();
+  await g.getByTestId('gr-start').click();
+  await g.waitForTimeout(12000);
+  await g.getByTestId('gr-stop').click();
+  await g.getByTestId('gr-after').fill('1234.508');
+  const grText = await g.getByTestId('gr-result').innerText().catch(() => '');
+  await g.getByTestId('gr-use-gross').click();
+  const grKw = await g.locator('input[name=heatInputKw]').inputValue();
+  check('GR1', 'Gas rate: before reading, timer, after reading → m³/h and kW gross/net; Use puts the gross kW in Heat input',
+    /m³\/h/.test(grText) && /kW gross · [\d.]+ kW net/.test(grText) && grKw !== '' && grText.includes(`${grKw} kW gross`), JSON.stringify({ grText: grText.slice(0, 120), grKw }));
+  await g.locator('input[name=heatInputKw]').fill('');
   await g.getByLabel('Pressure (mbar)').fill('20');
   for (const [q, a] of [['Is it the landlord’s appliance?', 'Yes'], ['Inspected?', 'Yes'], ['Safety device operating correctly?', 'Yes'], ['Ventilation satisfactory?', 'Yes'], ['Flue visual check', 'Pass'], ['Spillage / flue flow test', 'Pass'], ['Appliance serviced?', 'No'], ['Safe to use?', 'Yes']]) {
     await g.getByRole('group', { name: q }).getByText(a, { exact: true }).click();

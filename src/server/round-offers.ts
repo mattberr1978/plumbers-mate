@@ -1,11 +1,11 @@
 /**
- * SR2: offer the round slot by text. Runs from the daily reminder job (runCertReminders) and the text-reply
+ * SR2: offer the pencilled slot by text. Runs from the daily reminder job (runCertReminders) and the text-reply
  * handler (sms.ts). Words and timings live in src/domain/round-offer.ts.
  *
- * - About 5 weeks before a visit pencilled on a round day, the customer gets one offer text (a landlord gets one
+ * - About 5 weeks before a pencilled visit, the customer gets one offer text (a landlord gets one
  *   text for all their properties that day). Each reminder row is claimed before the text goes, so it only goes once.
  * - No reply after 4 days → one nudge. 4 more days → "Not answered" on the Jobs tab.
- * - YES books it. OTHER offers the next two round days in that area with room. 1 or 2 books that day. CALL, or
+ * - YES books it. OTHER offers two more days with room (days already near them first). 1 or 2 books that day. CALL, or
  *   anything else while choosing, lands in the inbox for Gary to ring them.
  */
 import { and, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
@@ -14,12 +14,12 @@ import { withTenant } from '@/db/client';
 import { bookings, certReminders, documents, enquiries, messages, type Booking, type Engineer } from '@/db/schema';
 import { bookingWindow, dayLabel } from '@/domain/booking';
 import { dueDate as dueDateOf, gsrFromContent } from '@/domain/gsr';
-import { addDays } from '@/domain/rebook';
+import { addDays, BANK_HOLIDAYS } from '@/domain/rebook';
 import { REPLY_WINDOW_DAYS, isYes } from '@/domain/reminders';
 import {
   NUDGE_AFTER_DAYS, OFFER_DAYS, UNANSWERED_AFTER_DAYS, addressList, choiceNumber, choicesText, firstLine, isCall, isOther, nudgeText, offerText, windowWords,
 } from '@/domain/round-offer';
-import { VISIT_MINUTES, nextFreeTime, outcodeOf, roundDays, visitWindow, type RecordKind, type Taken } from '@/domain/rounds';
+import { VISIT_MINUTES, nearbyDays, nextFreeTime, outcodeOf, visitWindow, type RecordKind, type Taken } from '@/domain/rounds';
 import { normalisePhone, phoneKind, storedPhone } from '@/domain/phone';
 import type { Clock } from '@/domain/time';
 import { formatHour, londonDate, londonParts } from '@/domain/time';
@@ -28,16 +28,16 @@ import { createOrAttachEnquiry, isOptedOut, recordOutbound } from './enquiries';
 import { isFeatureOn } from './features';
 import { applyReading } from './reading';
 import { rebookOn } from './rebook';
+import { roundsOf } from './rounds';
 import { render } from './templates';
 
 const DAY_MS = 86_400_000;
 const RECORD_TYPES: RecordKind[] = ['gas_safety_record', 'service_record'];
 const OPEN = ['offered', 'choosing', 'unanswered'] as const;
 
-/** Offers go out when service days are on and Gary has set at least one area. */
-export const roundOffersOn = (eng: Engineer) => isFeatureOn(eng, 'serviceRounds') && !!eng.settings.rounds?.areas.length && rebookOn(eng);
-/** Replies to offers already sent are still answered if Gary later clears his areas. */
-const answeringOn = (eng: Engineer) => isFeatureOn(eng, 'serviceRounds') && rebookOn(eng);
+/** Offers go out for every pencilled visit when day planning is on (no service-day areas needed since 16 Dec 2026). */
+export const roundOffersOn = (eng: Engineer) => isFeatureOn(eng, 'serviceRounds') && rebookOn(eng);
+const answeringOn = roundOffersOn;
 
 type Reminder = typeof certReminders.$inferSelect;
 type Doc = typeof documents.$inferSelect;
@@ -81,18 +81,12 @@ export async function sendRoundOffers(db: Db, p: Providers, eng: Engineer, clock
       .orderBy(asc(bookings.startAt)),
     done: (await tx.select({ id: certReminders.documentId }).from(certReminders)).map((r) => r.id),
   }));
-  const areas = eng.settings.rounds!.areas;
-  const onRoundDay = (v: Visit) => {
-    const oc = outcodeOf(v.address);
-    return !!oc && areas.some((a) => a.outcode === oc && a.days.includes(weekday(v.b.bookedDate)));
-  };
   const visits: Visit[] = rows.visits.filter((x) => !rows.done.includes(x.d.id)).map((x) => ({ ...x, address: addressOf(x.d), phone: x.d.customerPhone }));
-  // A visit is a round visit if it sits on its area's round day, or shares the day with the same landlord's round visit.
-  const roundKeys = new Set(visits.filter(onRoundDay).map(groupKeyOf));
+  // A landlord's visits on the same day share one text.
   const groups = new Map<string, Visit[]>();
   for (const v of visits) {
     const key = groupKeyOf(v);
-    if (roundKeys.has(key)) groups.set(key, [...(groups.get(key) ?? []), v]);
+    groups.set(key, [...(groups.get(key) ?? []), v]);
   }
 
   let sent = 0;
@@ -196,17 +190,18 @@ async function pencilledFor(db: Db, eng: Engineer, rems: Reminder[]): Promise<Bo
 function place(eng: Engineer, date: string, count: number, taken: Taken[]): string[] | null {
   const times: string[] = [];
   for (let i = 0; i < count; i++) {
-    const t = nextFreeTime(eng.settings.rounds!, date, [...taken, ...times.map((time) => ({ date, time, minutes: VISIT_MINUTES }))]);
+    const t = nextFreeTime(roundsOf(eng), date, [...taken, ...times.map((time) => ({ date, time, minutes: VISIT_MINUTES }))]);
     if (!t) return null;
     times.push(t);
   }
   return times;
 }
 
-/** The next two round days in that area, inside every visit's window, with room for all of them (not the day already offered). */
+/**
+ * Two other days for the visits, inside every visit's window, with room for all of them (not the day already
+ * offered): days already with a visit in the same district first, then the nearest working days to the one offered.
+ */
 async function otherDays(db: Db, eng: Engineer, visits: Booking[], today: string): Promise<{ date: string; time: string }[]> {
-  const rounds = eng.settings.rounds;
-  if (!rounds?.areas.length) return [];
   const docs = await withTenant(db, eng.id, (tx) => tx.select().from(documents).where(inArray(documents.id, visits.map((b) => b.documentId!))));
   const win = { earliest: addDays(today, 1), latest: '9999-12-31' };
   for (const d of docs) {
@@ -218,12 +213,23 @@ async function otherDays(db: Db, eng: Engineer, visits: Booking[], today: string
   }
   if (win.earliest > win.latest) return [];
   const s = eng.settings;
-  const days = docs.map((d) => outcodeOf(addressOf(d))).filter((oc): oc is string => !!oc)
-    .map((oc) => roundDays(rounds, oc, win, s.workdays, s.away?.until ?? null)).find((x) => x.length) ?? [];
-  const mine = visits.map((b) => b.id);
-  const inDiary = await withTenant(db, eng.id, (tx) =>
-    tx.select().from(bookings).where(and(inArray(bookings.status, ['pencilled', 'booked']), gte(bookings.bookedDate, win.earliest), lte(bookings.bookedDate, win.latest))),
+  const away = s.away?.until ?? null;
+  const diaryRows = await withTenant(db, eng.id, (tx) =>
+    tx.select({ b: bookings, d: documents.propertyAddress, e: enquiries.postcode }).from(bookings)
+      .leftJoin(documents, eq(bookings.documentId, documents.id)).leftJoin(enquiries, eq(bookings.enquiryId, enquiries.id))
+      .where(and(inArray(bookings.status, ['pencilled', 'booked']), gte(bookings.bookedDate, win.earliest), lte(bookings.bookedDate, win.latest))),
   );
+  const inDiary = diaryRows.map((x) => x.b);
+  const oc = docs.map((d) => outcodeOf(addressOf(d))).find(Boolean) ?? null;
+  const near = oc ? nearbyDays(oc, win, diaryRows.map((x) => ({ date: x.b.bookedDate, outcode: outcodeOf(`${x.d ?? ''} ${x.e ?? ''}`) })), s.workdays, away).reverse() : [];
+  const offered = visits[0].bookedDate;
+  const span = (Date.parse(win.latest) - Date.parse(win.earliest)) / DAY_MS;
+  const rest: string[] = [];
+  for (let i = 0; i <= Math.min(span, 400); i++) rest.push(addDays(win.earliest, i));
+  rest.sort((a, b) => Math.abs(Date.parse(a) - Date.parse(offered)) - Math.abs(Date.parse(b) - Date.parse(offered)) || a.localeCompare(b));
+  const canWork = (d: string) => { const w = weekday(d); return w !== 0 && s.workdays.includes(w) && !BANK_HOLIDAYS.includes(d) && !(away && d < away); };
+  const days = [...new Set([...near, ...rest.filter(canWork)])];
+  const mine = visits.map((b) => b.id);
   const taken = inDiary.filter((b) => !mine.includes(b.id)).map((b) => ({ date: b.bookedDate, time: hhmm(b.startAt), minutes: Math.round((b.endAt.getTime() - b.startAt.getTime()) / 60000) }));
   const out: { date: string; time: string }[] = [];
   for (const date of days) {

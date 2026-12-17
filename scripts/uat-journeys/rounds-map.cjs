@@ -23,20 +23,21 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   const dir = listed ? await g.getByTestId('stop-directions').first().getAttribute('href') : null;
   check('RM2', 'Round map: a stop\'s Directions opens Google Maps to that one address', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/.test(dir ?? '') && !/waypoints/.test(dir ?? ''), dir ?? 'no link');
 
-  // RM3: N4 – a service day is a card on the Diary ("Service day · Lee & Eltham · 1 of 7 booked") opening its day page.
+  // RM3: N4 – each coming day is a card on the Diary saying where its jobs are ("Lee & Eltham · 3 jobs"), opening its day page.
   await g.goto(`${BASE}/inbox/jobs`);
-  const rows = g.getByTestId('round-row');
+  const rows = g.getByTestId('day-map-link');
   const hasRows = await wait(rows.first());
   const rowText = hasRows ? (await rows.first().innerText()).replace(/\s+/g, ' ') : '';
   const href = hasRows ? await rows.first().getAttribute('href') : null;
   if (hasRows) await rows.first().click();
   const opened = hasRows && (await wait(g.getByTestId('round-stops')));
   const heading = opened ? await g.locator('h1').first().innerText() : '';
-  check('RM3', 'Service days: the Diary shows each coming service day with "N of 7 booked", and the card opens that day\'s page',
-    /Service day · .+ \d+ of \d+ booked/.test(rowText) && /^\/inbox\/jobs\/day\/\d{4}-\d{2}-\d{2}$/.test(href ?? '') && opened && /Service day/.test(await g.getByTestId('day-kind').innerText()),
+  const where = opened ? await g.getByTestId('day-kind').innerText().catch(() => '') : '';
+  check('RM3', 'Days build themselves: each Diary day says where its jobs are and how many, and opens that day\'s page (no service days)',
+    /\d+ jobs?/.test(rowText) && !/Service day/.test(rowText) && /^\/inbox\/jobs\/day\/\d{4}-\d{2}-\d{2}$/.test(href ?? '') && opened && where.trim().length > 0,
     JSON.stringify({ rowText: rowText.slice(0, 100), href, heading }));
 
-  // RM4: Fill this day. A new landlord record (checked 11 months ago, so due next month) in SE12: open the round days
+  // RM4: Fill this day. A new landlord record (checked 11 months ago, so due next month) in SE12: open the coming days
   // until one offers her in "Fill this day", tick only her, send → she gets the offer text.
   await newRecord(g, wait);
   const FIONA = '+447700900371';
@@ -59,7 +60,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   const done = found ? await wait(g.getByTestId('fill-done')) : false;
   const doneText = done ? await g.getByTestId('fill-done').innerText() : '';
   const offers = (await textsTo(FIONA)).filter((x) => /Reply YES to book, or OTHER for a different day/.test(x));
-  check('RM4', 'Fill this day: "N gaps – customers nearby are due" → tick Fiona → she\'s texted the round day now',
+  check('RM4', 'Fill this day: "N gaps – customers near this day are due" → tick Fiona → she\'s texted that day now',
     Boolean(found) && /Offered ✓ – 1 visit/.test(doneText) && offers.length === 1,
     JSON.stringify({ found, doneText: doneText.slice(0, 80), offer: (offers[0] ?? '').replace(/\s+/g, ' ').slice(0, 160) }));
 };

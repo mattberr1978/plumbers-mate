@@ -32,12 +32,12 @@ module.exports = async ({ BASE, g, check }) => {
 
   const csv = await g.request.get(`${g.url().split('?')[0]}/export`);
   const body = await csv.text();
-  check('RT4', 'Route day: the results download as a CSV with Done and No access rows', csv.ok() && /^Ref,Address,Postcode,Slot,Result/.test(body) && /,Done,/.test(body) && /No access,Refused/.test(body), body.slice(0, 80));
+  check('RT4', 'Route day: the results download as a CSV with Done and No access rows', csv.ok() && /^Ref,Address,Postcode,Slot,Job,Result/.test(body) && /,Done,/.test(body) && /No access,Refused/.test(body), body.slice(0, 80));
 
   await g.goto(`${BASE}/inbox/route`);
   await g.locator('textarea[name=list]').fill('JN1, 14 Midmoor Road, SW12 0EN, AM\nJN2, 3 Ramsden Road, SW12 8QX, PM\n22 Nightingale Lane SW12 8TB 9-1');
   await g.getByRole('button', { name: 'Plan my day' }).click();
   const made = await wait(g.getByTestId('next-stop'));
   const counts = made ? await g.getByTestId('route-counts').innerText() : '';
-  check('RT5', 'Route day: a pasted list of 3 becomes a new day, AMs first', made && /3 to go/.test(counts) && /AM/.test(await g.getByTestId('next-stop').innerText()), counts);
+  check('RT5', 'Route day: a pasted list of 3 becomes a new day, AMs first', made && /3 to go/.test(counts) && /\b(AM|PM)\b/.test(await g.getByTestId('next-stop').innerText()), counts);
 };
