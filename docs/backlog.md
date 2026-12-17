@@ -54,6 +54,84 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 ## Ready
 
+> **Run 8 – overnight, 18 Dec 2026: sharpen the user experience.** Six jobs, each on its own screens so they don't clash: UX1, UX2, UX3, UX4, UX5, UX6. Each builder also follows the **UX bar** below. Started from `docs/overnight-jobs.txt`.
+
+### The UX bar (every UX job)
+Written for a plumber who doesn't love tech, on a phone, often with dirty hands.
+- **One screen's job is obvious in 3 seconds.** The title says what it is, the one main action is the biggest thing, and everything else is smaller or folded.
+- **Height budget.** Measured at 390×844 in the demo, the page is within the budget the job gives. It's checked by a journey: `document.body.scrollHeight / 844`.
+- **Fold, don't delete.** Rarely used things go in a row that opens in place (the `Fold` pattern on the Diary's "Still to sort": title, one-line sub, count, ›) or a nested page with a back link named after where you came from.
+- **Lists are rows, not cards.** One white card with dividers; each row is about 60px with a bold first line, a dim second line and a ›. Show 10–12, then "Show all N".
+- **Tap targets at least 44px**, words not icons, no jargon (say "gas safety check", not "LGSR", on screens Gary sees).
+- **Nothing changes behaviour** apart from layout and wording unless the job says so. All existing journeys must still pass; update a journey's selector only when a thing moved, never to weaken a check.
+- Screenshots at 375px before and after go in the PR.
+
+### UX1 · Add a job: find anyone fast
+**Flag:** none · **Model:** sonnet
+**Why:** Day → + Add a job lists every customer A–Z, which is right but 4–5 screens long.
+**Done when:**
+- Recent customers (the 8 most recently used) come first, then "Everyone A–Z".
+- A slim A–Z letter bar jumps to that letter. Letters with nobody are greyed out. It sticks to the side or the top as you scroll.
+- The search box stays at the top. Typing still filters (unchanged).
+- "Waiting in your inbox" keeps its first 5 plus "Show all".
+- Height budget: the page up to the A–Z list fits in 1.5 screens.
+**Touches:** `src/app/(engineer)/inbox/jobs/day/[date]/add/page.tsx`, `scripts/uat-journeys/add-to-day.cjs`.
+
+### UX2 · New job: one screen for a regular, two for someone new
+**Flag:** none · **Model:** sonnet
+**Why:** the New job form is about 3 screens: address boxes, What, When, contact and notes.
+**Done when:**
+- For a new customer, the address starts as the postcode finder only. "Enter it myself" opens the boxes (same `AddressBoxes` behaviour, just folded).
+- When a saved customer is picked and they have one property, it's chosen and shown as one line with "Change".
+- "When" shows Today · Tomorrow · Pick a date · Not booked yet as one row of chips. The slots appear once a day is picked.
+- The text-confirmation tick sits next to the Confirm booking button, not in its own card.
+- Height budget: a regular customer is at most 1.3 screens; a new customer at most 2.
+**Touches:** `src/app/(engineer)/inbox/jobs/new/page.tsx`, `when-helper.tsx`, `scripts/uat-journeys/new-job.cjs` (selectors only).
+
+### UX3 · Business details as a short checklist
+**Flag:** none · **Model:** opus
+**Why:** Business details is one long form (21 boxes, about 3 screens). It's filled once, then hunted through to change one thing.
+**Done when:**
+- `/inbox/settings/business` becomes a hub with four rows, each with a tick when complete: **Your business** (name, address, phone, email), **Gas Safe** (number and categories), **Getting paid** (bank details, payment terms, VAT), **Logo**.
+- Each row opens its own short page that saves only its own fields and goes back to the hub with "Saved ✓".
+- The same server rules as now, split per section.
+- Anything that says "fill in your business details" links to the first incomplete section.
+- Height budget: the hub fits on 1 screen; each section on at most 1.5.
+**Touches:** `src/app/(engineer)/inbox/settings/business/*` (new section pages), `src/server/business.ts` (per-section save, same validation), journeys that fill business details (selectors only).
+
+### UX4 · Inbox cards: same information, less scrolling
+**Flag:** none · **Model:** sonnet
+**Why:** each enquiry card is about 100px, so 20 enquiries is about 3 screens. Gary scans this list more than any other.
+**Done when:**
+- Cards are about 25% shorter: the name and travel minutes on one line, the message on one line (truncated), then flags, area and time on one line.
+- The section headings (Urgent · Big jobs · To call back) become sticky as you scroll.
+- "Show all" for To call back is unchanged.
+- No change to order, flags or what's shown – layout only.
+- Height budget: the demo inbox at most 2.6 screens (from 3.9 after journeys, 2.8 fresh).
+**Touches:** `src/app/(engineer)/inbox/page.tsx`, `src/components/inbox/bits.tsx`.
+
+### UX5 · A customer at a glance
+**Flag:** none · **Model:** opus
+**Why:** a customer's page (e.g. a landlord with several properties) runs to 2 screens or more, with properties, jobs, records and invoices one after another.
+**Done when:**
+- The top shows the name, type and Call / Text / Directions, then one line: "3 properties · next check due 21 Dec · £120 owed".
+- Below that, four folded rows with counts (Properties · Jobs · Gas safety records · Invoices), each opening in place with its own rows. The section with something due or owed is open by default.
+- The main action is "+ New job" (unchanged destination).
+- Height budget: at most 1.3 screens folded.
+**Touches:** `src/app/(engineer)/inbox/customers/[id]/page.tsx` and its hub component, customer journeys (selectors only).
+
+### UX6 · Route day: the next stop and nothing in the way
+**Flag:** none · **Model:** sonnet
+**Why:** the run screen is about 3 screens: the AM clock, the next stop, "PMs on your way", the map, then a list of 24.
+**Done when:**
+- The next stop card stays first.
+- "PMs on your way" shows 2, then "+ N more".
+- The map is folded behind "Map ›" (closed by default on phones, open from 768px up).
+- "Then" rows are 52px, with the slot badge and ETA on one line.
+- The download and "Finished" rows go into one folded "Results" row at the bottom.
+- Height budget: everything above "Then" fits on 1 screen.
+**Touches:** `src/app/(engineer)/inbox/route/[id]/page.tsx`, `scripts/uat-journeys/route-day.cjs` and `contract-work.cjs` (selectors only).
+
 > **Run plan (11 Dec 2026)** – **Run 6 (simplify + rounds):** U3 quick wins and SR1 service days together (they don't overlap), then SR2 once SR1 is merged. **Run 7:** SR3 (Tasks 1–5 can start now; Task 6 after SR2).
 >
 > **Run plan (6 Dec 2026)** – Matt starts runs by job ID; builders take only what they're given.
