@@ -6,6 +6,7 @@
 import type { Db } from '@/db/client';
 import type { Engineer } from '@/db/schema';
 import { bookingDays } from '@/domain/booking';
+import { BANK_HOLIDAYS } from '@/domain/rebook';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { listJobs, type JobRow } from './jobs';
@@ -25,6 +26,8 @@ export interface DiaryDay {
   perDay: number;
   jobs: JobRow[];
   lists: { id: string; title: string; total: number; left: number }[];
+  /** A working day with nothing on it yet (shown as a slim "free" row to book into), or why it's off. */
+  free?: 'free' | 'bank_holiday' | 'away';
 }
 
 const SLOT_ORDER: Record<string, string> = { allday: '08:00', morning: '09:00', afternoon: '13:00', evening: '17:00' };
@@ -50,8 +53,16 @@ export async function diaryDays(db: Db, _p: Pick<Providers, 'postcodes'>, eng: E
     const jobs = [...(booked.find((x) => x.date === d.value)?.jobs ?? []), ...(pencilled.find((x) => x.date === d.value)?.jobs ?? [])]
       .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
     const dayLists = lists.filter((l) => l.day === d.value).map((l) => ({ id: l.id, title: l.title, total: l.stops, left: l.left }));
-    if (!jobs.length && !dayLists.length) continue;
-    out.push({ date: d.value, label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.label, areas: areasOf(jobs), perDay, jobs, lists: dayLists });
+    const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.label;
+    if (!jobs.length && !dayLists.length) {
+      // An empty working day is still shown – slim, so Gary can book straight into it. Days off aren't shown.
+      const wd = new Date(`${d.value}T12:00:00Z`).getUTCDay();
+      if (!(eng.settings.workdays ?? [1, 2, 3, 4, 5]).includes(wd)) continue;
+      const why = BANK_HOLIDAYS.includes(d.value) ? 'bank_holiday' : eng.settings.away?.until && d.value < eng.settings.away.until ? 'away' : 'free';
+      out.push({ date: d.value, label, areas: null, perDay, jobs: [], lists: [], free: why });
+      continue;
+    }
+    out.push({ date: d.value, label, areas: areasOf(jobs), perDay, jobs, lists: dayLists });
   }
   return out;
 }

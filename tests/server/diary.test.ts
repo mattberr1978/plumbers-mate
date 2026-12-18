@@ -43,3 +43,19 @@ describe('the Diary (N4)', () => {
     expect(await getVisit(db, gary, b.id)).toBeNull();
   }, 90_000);
 });
+
+describe('free days in the Diary', () => {
+  it('every working day in the two weeks is listed – empty ones as free, bank holidays and away days said so, weekends left out', async () => {
+    const { insertEngineer } = await import('../helpers');
+    const { fixedClock } = await import('@/domain/time');
+    const db = await createTestDb();
+    const eng = await insertEngineer(db, { settings: { features: { bookIt: true }, away: { until: '2026-12-23' } } });
+    const days = await diaryDays(db, createFakeProviders(db), eng, fixedClock('2026-12-17T10:00:00Z'));
+    const byDate = Object.fromEntries(days.map((d) => [d.date, d.free]));
+    expect(byDate['2026-12-17']).toBe('away'); // today, before he's back
+    expect(byDate['2026-12-23']).toBe('free'); // back on the 23rd
+    expect(byDate['2026-12-25']).toBe('bank_holiday');
+    expect('2026-12-19' in byDate).toBe(false); // Saturday – not one of his working days
+    expect(days.every((d) => d.jobs.length === 0)).toBe(true);
+  });
+});
