@@ -1,6 +1,9 @@
 # Backlog job IDs to build overnight (one per line). Read by .github/workflows/overnight.yml at 05:07 UTC (just after Matt's usage resets).
 # Jobs that already have a pull request are skipped. Lines starting with # are ignored.
-D2
-W3
-G5
-J2
+# Run 8 (18 Dec 2026): sharpen the user experience – each job is on its own screens, so they don't clash.
+UX1
+UX2
+UX3
+UX4
+UX5
+UX6
