@@ -16,7 +16,7 @@ import { AppHeader, AppTabs, layoutOn } from '@/components/inbox/tabs';
 import { TravelMinutes } from '@/components/inbox/bits';
 import { travelBand } from '@/domain/travel';
 import { londonDate } from '@/domain/time';
-import { onMyWayAction } from './actions';
+import { bookAnotherDayAction, onMyWayAction } from './actions';
 import { JOB_CHIPS, parseRange } from '@/domain/date-range';
 import { DateFilter } from '@/components/inbox/date-filter';
 import { callLink, directionsLink } from '@/domain/phone-apps';
@@ -113,6 +113,21 @@ function ListLine({ l }: { l: DiaryDay['lists'][number] }) {
 
 /** Assumed: a day card shows its first 4 jobs; the rest are on the day page. */
 const CARD_JOBS = 3;
+
+const FREE_WORDS = { free: 'Nothing booked yet', bank_holiday: 'Bank holiday', away: 'You’re away' } as const;
+
+/** An empty working day: one slim row – tap the day for its page, or + Add to book straight into it. */
+function FreeDay({ d }: { d: DiaryDay }) {
+  return (
+    <li className="flex min-h-[52px] items-center gap-3 rounded-[14px] border-2 border-dashed border-steel bg-white/60 pr-2 pl-4" data-testid="diary-free-day">
+      <Link href={`/inbox/jobs/day/${d.date}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
+        <b className="font-cond text-[19px]">{d.label}</b>
+        <span className={`truncate text-[15px] ${d.free === 'free' ? 'text-dim' : 'font-semibold text-ochre-ink'}`}>{FREE_WORDS[d.free ?? 'free']}</span>
+      </Link>
+      <Link href={`/inbox/jobs/day/${d.date}/add`} className="flex min-h-11 shrink-0 items-center rounded-[10px] bg-van px-3 font-bold text-white" aria-label={`Add a job on ${d.label}`} data-testid="free-day-add">+ Add</Link>
+    </li>
+  );
+}
 
 /** N4: one coming day – where it is, how full, the first few jobs; tap for the day page. */
 function DayCard({ d }: { d: DiaryDay }) {
@@ -395,13 +410,18 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                       {split.today.jobs.map((j) => <JobItem key={j.bookingId} j={j} eng={eng} phoneAppsOn={phoneAppsOn} />)}
                     </ul>
                   ) : !todayDay?.lists.length && (
-                    <p className="mx-[18px] rounded-[12px] bg-white px-4 py-5 text-center text-lg text-dim" data-testid={days.length === 0 && diary.length === 0 ? 'jobs-empty' : 'today-empty'}><NothingToday waiting={waiting} /></p>
+                    <p className="mx-[18px] rounded-[12px] bg-white px-4 py-5 text-center text-lg text-dim" data-testid={days.length === 0 && diary.every((d) => d.free) ? 'jobs-empty' : 'today-empty'}><NothingToday waiting={waiting} /></p>
                   )}
                 </section>
                 {coming.length > 0 && (
                   <section aria-labelledby="jobs-week-title" data-testid="jobs-week">
                     <h2 id="jobs-week-title" className="px-[18px] pt-6 pb-1.5 font-cond text-[24px] font-bold">Next two weeks</h2>
-                    <ul className="space-y-2 px-[10px]">{coming.map((d) => <DayCard key={d.date} d={d} />)}</ul>
+                    <ul className="space-y-2 px-[10px]">{coming.map((d) => (d.free ? <FreeDay key={d.date} d={d} /> : <DayCard key={d.date} d={d} />))}</ul>
+                    <form action={bookAnotherDayAction} className="mx-[10px] mt-2 flex items-center gap-2 rounded-[14px] bg-white px-4 py-2" data-testid="another-day">
+                      <label htmlFor="another-day" className="shrink-0 font-bold">Another day</label>
+                      <input id="another-day" type="date" name="date" required min={today} className="min-h-11 min-w-0 flex-1 rounded-[10px] border-2 border-steel bg-white px-2 text-base" />
+                      <button className="min-h-11 shrink-0 rounded-[10px] bg-van px-3 font-bold text-white">+ Add</button>
+                    </form>
                   </section>
                 )}
               </div>
