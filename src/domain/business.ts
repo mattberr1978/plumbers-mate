@@ -29,6 +29,8 @@ export const BusinessDetailsSchema = z.object({
   vatNumber: z.string().trim().max(20).default(''),
   /** Logo for the top right of documents: PNG or JPG (max 1 MB) kept as base64 text. Empty = no logo. */
   logo: z.string().max(1_400_000).default(''),
+  /** X1: where "Send to my accountant" emails go. Blank = Gary picks when the email opens. */
+  accountantEmail: z.string().trim().max(120).refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'That email doesn’t look right').default(''),
 });
 export type BusinessDetails = z.infer<typeof BusinessDetailsSchema>;
 
@@ -56,12 +58,13 @@ export function demoBusinessDetails(): BusinessDetails {
     vatRegistered: false,
     vatNumber: '',
     logo: '',
+    accountantEmail: '',
   };
 }
 
 export const DEFAULT_BUSINESS: BusinessDetails = {
   tradingName: '', companyName: '', companyNumber: '', address: '', addressLine1: '', addressLine2: '', addressTown: '', addressPostcode: '', gasSafeNumber: '', engineerName: '', licenceNumber: '', phone: '', email: '',
-  bankName: '', accountName: '', sortCode: '', accountNumber: '', paymentTermsDays: 14, vatRegistered: false, vatNumber: '', logo: '',
+  bankName: '', accountName: '', sortCode: '', accountNumber: '', paymentTermsDays: 14, vatRegistered: false, vatNumber: '', logo: '', accountantEmail: '',
 };
 
 /** When the form sent the address boxes, the printed address is made from them (house number and street first). */

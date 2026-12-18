@@ -662,5 +662,22 @@
       "5 weeks",
       "6 weeks"
     ]
+  },
+  {
+    "id": "accountant-export",
+    "relatesTo": [
+      "X1",
+      "accountantExport"
+    ],
+    "question": "What does your accountant want from you, and how often?",
+    "why": "We've assumed a spreadsheet of invoices (number, date, customer, job address, total, paid date, status) plus a one-page summary, by month or tax year, sent from your own email. Tell us if they use something like Xero or QuickBooks, or want expenses too.",
+    "type": "choice",
+    "options": [
+      "Every month",
+      "Every quarter",
+      "Once a year (tax year)",
+      "They use Xero / QuickBooks",
+      "Not sure – I'll ask them"
+    ]
   }
 ]
