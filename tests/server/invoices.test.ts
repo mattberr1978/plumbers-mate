@@ -7,8 +7,8 @@ import { demoBusinessDetails } from '@/domain/business';
 import { FEATURES } from '@/domain/features';
 import { saveBusinessDetails } from '@/server/business';
 import { addProperty, createCustomer } from '@/server/customers';
-import { getDocument, sendDocument, documentPdf } from '@/server/documents';
-import { InvoiceError, createInvoice, invoiceContent, listInvoices, markPaid, markUnpaid, quickItems, reissueInvoice, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
+import { getDocument, sendDocument, documentPdf, voidDocument } from '@/server/documents';
+import { InvoiceError, createInvoice, invoiceContent, lastPricesFor, listInvoices, markPaid, markUnpaid, quickItems, reissueInvoice, saveInvoiceSettings, updateInvoiceDraft } from '@/server/invoices';
 import { insertEngineer } from '../helpers';
 import { findEngineerById } from '@/server/enquiries';
 import { withTenant } from '@/db/client';
@@ -144,6 +144,33 @@ describe('quick items', () => {
     await saveInvoiceSettings(db, eng.id, { quickItems: [{ description: 'Boiler service', pricePence: 9000 }] });
     const fresh = (await findEngineerById(db, eng.id))!;
     expect(await quickItems(fresh)).toEqual([{ description: 'Boiler service', pricePence: 9000 }]);
+  });
+});
+
+describe('prices that depend on travel (I4, flag travelPrices)', () => {
+  it('is a feature, on in the demo and off for real engineers', () => { expect(FEATURES.travelPrices).toMatchObject({ demo: true, live: false }); });
+  it('flag on: the starting list has no fixed prices', async () => {
+    const on = await make({ paperwork: true, invoices: true, travelPrices: true });
+    expect((await quickItems(on)).every((q) => q.pricePence === 0)).toBe(true);
+  });
+  it('flag on: a usual price Gary sets himself is kept', async () => {
+    const on = await make({ paperwork: true, invoices: true, travelPrices: true });
+    await saveInvoiceSettings(db, on.id, { quickItems: [{ description: 'Boiler service', pricePence: 9000 }] });
+    expect(await quickItems((await findEngineerById(db, on.id))!)).toEqual([{ description: 'Boiler service', pricePence: 9000 }]);
+  });
+  it('flag off: the starting list keeps its prices', async () => {
+    const off = await make({ paperwork: true, invoices: true, travelPrices: false });
+    expect((await quickItems(off)).find((q) => q.description === 'Boiler service')?.pricePence).toBe(7500);
+  });
+  it('last prices come from his own invoices, this customer first', async () => {
+    const other = (await createCustomer(db, eng, { name: 'Tom Tenant' })).id;
+    await inv(eng, [{ description: 'Boiler service', quantity: 1, unitPence: 8000 }]);
+    await createInvoice(db, eng, { customerId: other, lines: [{ description: 'Boiler service', quantity: 1, unitPence: 9500 }] }, fixedClock('2026-12-02T10:00:00Z'));
+    const cancelled = await createInvoice(db, eng, { customerId, lines: [{ description: 'Boiler service', quantity: 1, unitPence: 100 }] }, fixedClock('2026-12-03T10:00:00Z'));
+    await voidDocument(db, eng, cancelled.id, clock);
+    expect((await lastPricesFor(db, eng, customerId)).get('boiler service')).toEqual({ customerPence: 8000, anyonePence: 9500 });
+    const outsider = await make({ paperwork: true, invoices: true });
+    expect((await lastPricesFor(db, outsider, customerId)).size).toBe(0);
   });
 });
 

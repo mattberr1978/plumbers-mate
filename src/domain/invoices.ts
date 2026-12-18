@@ -13,6 +13,38 @@ export const DEFAULT_QUICK_ITEMS: QuickItem[] = [
   { description: 'Parts', pricePence: 0 },
 ];
 
+/** I4: the newest price Gary charged for an item – for this customer, and for anyone. A hint only. */
+export interface LastPrice { customerPence?: number; anyonePence?: number }
+
+export const itemKey = (description: string) => description.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** Newest first; cancelled invoices and blank (£0) prices are skipped. Keyed by itemKey(description). */
+export function lastPrices(invoices: { createdAt: Date; status: string; content: unknown }[], customerId: string | null | undefined): Map<string, LastPrice> {
+  const out = new Map<string, LastPrice>();
+  const newest = invoices.filter((d) => d.status !== 'void').sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  for (const d of newest) {
+    const c = (d.content ?? {}) as Partial<InvoiceContent>;
+    if (!Array.isArray(c.lines)) continue;
+    const mine = !!customerId && c.customerId === customerId;
+    for (const l of c.lines) {
+      if (!l?.description || !(l.unitPence > 0)) continue;
+      const k = itemKey(l.description);
+      const seen = out.get(k) ?? {};
+      if (seen.anyonePence === undefined) seen.anyonePence = l.unitPence;
+      if (mine && seen.customerPence === undefined) seen.customerPence = l.unitPence;
+      out.set(k, seen);
+    }
+  }
+  return out;
+}
+
+/** "Last time for Lena: £85.00", or "Last time: £95.00" when only someone else has been charged for it. */
+export function lastPriceHint(p: LastPrice | undefined, customerName: string): string | null {
+  if (p?.customerPence) return `Last time for ${customerName.trim().split(/\s+/)[0]}: ${formatMoney(p.customerPence)}`;
+  if (p?.anyonePence) return `Last time: ${formatMoney(p.anyonePence)}`;
+  return null;
+}
+
 /** Assumed: VAT, when switched on, is a flat 20%. */
 export const VAT_RATE = 0.2;
 
