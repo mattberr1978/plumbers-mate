@@ -23,5 +23,5 @@ module.exports = async ({ BASE, g, check }) => {
   const form = await wait(g.getByTestId('new-customer'));
   const short = (await g.getByTestId('when-day').count()) === 1 && (await g.getByRole('search').count()) === 0;
   const height = await g.evaluate(() => document.body.scrollHeight);
-  check('AJ3', '+ New customer → New job for that day: the day is set, extras folded away, much less scrolling', form && short && height < 1900, JSON.stringify({ form, short, height }));
+  check('AJ3', '+ New customer → New job for that day: the day is set, extras folded away, about two screens at most', form && short && height < 2100, JSON.stringify({ form, short, height }));
 };

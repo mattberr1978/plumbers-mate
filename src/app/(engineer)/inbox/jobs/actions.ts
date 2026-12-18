@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { systemClock } from '@/domain/time';
+import { bookingRange } from '@/domain/booking';
 import { movePencilled, removePencilled } from '@/server/rebook';
 import { sendOnMyWay } from '@/server/onmyway';
 import { getProviders } from '@/providers';
@@ -94,4 +95,13 @@ export async function newJobAction(form: FormData) {
   revalidatePath('/inbox');
   revalidatePath('/inbox/jobs');
   redirect(`/inbox/${id}?booked=1`);
+}
+
+/** Diary → "Another day": any date Gary can book (today up to six months ahead) → that day's Add a job page. */
+export async function bookAnotherDayAction(form: FormData) {
+  await requireEngineer();
+  const date = String(form.get('date') ?? '');
+  const { first, last } = bookingRange(systemClock.now());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < first || date > last) redirect(`/inbox/jobs?error=${encodeURIComponent('Pick a day from today up to six months ahead')}`);
+  redirect(`/inbox/jobs/day/${date}/add`);
 }
