@@ -67,3 +67,11 @@ L4 opus
 E2 sonnet
 N2 opus
 N3 opus
+
+# Run 8 – UX (18 Dec 2026)
+UX1 sonnet
+UX2 sonnet
+UX3 opus
+UX4 sonnet
+UX5 opus
+UX6 sonnet
