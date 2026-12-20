@@ -4,6 +4,8 @@
 // JH3 an estate agent's page: progress, no £, no invoice number, no customer name or number.
 // JH4 the landlord who is paying (the customer) sees the invoice total.
 module.exports = async ({ BASE, g, check, textsTo }) => {
+  // UX5: on a customer's page, properties and invoices are folded rows; open one (if it isn't already) before using it.
+  const openFold = (id) => g.getByTestId(id).locator('summary').waitFor({ timeout: 10000 }).then(async () => { if (!(await g.getByTestId(id).evaluate((d) => d.open))) await g.getByTestId(id).locator('summary').click(); }, () => {});
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
   const site = await g.context().newPage();
   await site.goto(`${BASE}/site/gary-gas`);
@@ -85,6 +87,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await g.getByRole('link', { name: 'Save as customer' }).click();
   await g.getByRole('link', { name: /^Landlord/ }).click();
   await g.getByRole('button', { name: 'Save customer' }).click();
+  await openFold('fold-invoices');
   await g.getByRole('link', { name: 'New invoice' }).click();
   const lines = g.getByTestId('invoice-lines');
   await lines.getByLabel('How many').nth(1).fill('1');

@@ -1,5 +1,7 @@
 // I3: invoice that looks like a proper invoice – own number prefix, account name, a job address that differs from who pays.
 module.exports = async ({ BASE, g, check }) => {
+  // UX5: on a customer's page, properties and invoices are folded rows; open one (if it isn't already) before using it.
+  const openFold = (id) => g.getByTestId(id).locator('summary').waitFor({ timeout: 10000 }).then(async () => { if (!(await g.getByTestId(id).evaluate((d) => d.open))) await g.getByTestId(id).locator('summary').click(); }, () => {});
   await g.goto(`${BASE}/inbox/settings/business/getting-paid`);
   await g.getByLabel('Account name').fill('Gary Gas Heating Ltd');
   await g.getByRole('button', { name: 'Save', exact: true }).click();
@@ -18,6 +20,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByLabel('First name').fill('Acme Lettings (demo)');
   await g.getByLabel('Mobile', { exact: true }).fill('07700 900941');
   await g.getByRole('button', { name: 'Save customer' }).click();
+  await openFold('fold-invoices');
   await g.getByRole('link', { name: 'New invoice' }).first().click();
   const box = g.getByTestId('job-address');
   const ticked = await box.getByLabel('Job address is the same as the customer’s address').isChecked();

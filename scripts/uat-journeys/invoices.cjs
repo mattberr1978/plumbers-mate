@@ -1,5 +1,7 @@
 // Invoices: set the first number, make an invoice for a customer, send it, mark it paid, see it on Money.
 module.exports = async ({ BASE, g, check }) => {
+  // UX5: on a customer's page, properties and invoices are folded rows; open one (if it isn't already) before using it.
+  const openFold = (id) => g.getByTestId(id).locator('summary').waitFor({ timeout: 10000 }).then(async () => { if (!(await g.getByTestId(id).evaluate((d) => d.open))) await g.getByTestId(id).locator('summary').click(); }, () => {});
   await g.goto(`${BASE}/inbox/settings/business/your-business`);
   await g.getByRole('button', { name: 'Save', exact: true }).click();
   await g.getByText('Saved ✓').waitFor({ timeout: 10000 });
@@ -14,6 +16,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByLabel('Surname (optional)').fill('Invoice');
   await g.getByLabel('Mobile', { exact: true }).fill('07700 900931');
   await g.getByRole('button', { name: 'Save customer' }).click();
+  await openFold('fold-invoices');
   await g.getByRole('link', { name: 'New invoice' }).click();
   const lines = g.getByTestId('invoice-lines');
   await lines.getByLabel('How many').nth(1).fill('1'); // Boiler service
