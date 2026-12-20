@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { dayLabel } from '@/domain/booking';
 import { londonDate, systemClock } from '@/domain/time';
-import { allCustomersAz, pickList, propertyAddress } from '@/server/customers';
+import { allCustomersAz, pickList, propertyAddress, recentCustomerIds } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
 import { listInbox } from '@/server/inbox';
 import { requireEngineer } from '@/server/session';
@@ -17,6 +17,11 @@ export const metadata = { title: 'Add a job' };
 
 /** Assumed: the first 5 inbox jobs show; the rest fold away so the customers aren't pushed off the screen. */
 const INBOX_SHOWN = 5;
+/** Assumed: the 8 most recently used customers come first, above everyone A–Z. */
+const RECENT_SHOWN = 8;
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+/** The letter a customer sits under in the A–Z list ('#' for anything that doesn't start with a letter). */
+const letterOf = (name: string) => { const l = name.trim().charAt(0).toUpperCase(); return LETTERS.includes(l) ? l : '#'; };
 const rowCls = 'flex min-h-[52px] items-center gap-3 border-b border-steel bg-white px-4 py-1.5 last:border-b-0';
 
 /**
@@ -36,6 +41,10 @@ export default async function AddToDayPage({ params, searchParams }: { params: P
   const customersOn = isFeatureOn(eng, 'paperwork');
   const found = customersOn && searching ? await pickList(db, eng.id, q) : [];
   const all = customersOn && !searching ? await allCustomersAz(db, eng.id) : { customers: [], more: false };
+  const recentIds = customersOn && !searching ? await recentCustomerIds(db, eng.id, RECENT_SHOWN) : [];
+  const recent = recentIds.map((id) => all.customers.find((c) => c.customer.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
+  const present = new Set(all.customers.map((c) => letterOf(c.customer.name)));
+  const firstOfLetter = new Set<string>();
   const newJob = (extra: string) => `/inbox/jobs/new?date=${date}${extra}`;
 
   return (
@@ -85,9 +94,32 @@ export default async function AddToDayPage({ params, searchParams }: { params: P
         </section>
       )}
 
+      {customersOn && recent.length > 0 && (
+        <section className="pt-3" aria-labelledby="recent">
+          <h2 id="recent" className="px-[18px] pb-1 font-cond text-[20px] font-bold">Recent customers</h2>
+          <ul className="border-y border-steel" data-testid="add-recent-customers">
+            {recent.map(({ customer: x, place }) => (
+              <li key={x.id}>
+                <Link href={newJob(`&customer=${x.id}`)} className={rowCls}>
+                  <span className="min-w-0 flex-1"><b className="block truncate">{x.name}</b>{place && <span className="block truncate text-[14.5px] text-dim">{place}</span>}</span>
+                  <span aria-hidden className="text-dim">›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {customersOn && (
         <section className="pt-3" aria-labelledby="customers">
-          <h2 id="customers" className="px-[18px] pb-1 font-cond text-[20px] font-bold">{searching ? `Customers matching “${q!.trim()}”` : 'Your customers'}</h2>
+          <h2 id="customers" className="px-[18px] pb-1 font-cond text-[20px] font-bold">{searching ? `Customers matching “${q!.trim()}”` : 'Everyone A–Z'}</h2>
+          {!searching && all.customers.length > 0 && (
+            <nav aria-label="Jump to a letter" data-testid="add-letter-bar" className="sticky top-0 z-10 flex overflow-x-auto border-y border-steel bg-white">
+              {[...LETTERS, '#'].filter((l) => l !== '#' || present.has('#')).map((l) => present.has(l)
+                ? <a key={l} href={`#az-${l === '#' ? 'other' : l}`} className="flex min-h-11 min-w-11 flex-1 items-center justify-center font-bold text-van">{l}</a>
+                : <span key={l} aria-hidden data-empty className="flex min-h-11 min-w-11 flex-1 items-center justify-center text-steel">{l}</span>)}
+            </nav>
+          )}
           <ul className="border-y border-steel" data-testid="add-pick-customer">
             {searching
               ? found.map(({ customer: x, properties }) => (
@@ -98,14 +130,19 @@ export default async function AddToDayPage({ params, searchParams }: { params: P
                   </Link>
                 </li>
               ))
-              : all.customers.map(({ customer: x, place }) => (
-                <li key={x.id}>
+              : all.customers.map(({ customer: x, place }) => {
+                const l = letterOf(x.name);
+                const first = !firstOfLetter.has(l);
+                firstOfLetter.add(l);
+                return (
+                <li key={x.id} id={first ? `az-${l === '#' ? 'other' : l}` : undefined} className="scroll-mt-14">
                   <Link href={newJob(`&customer=${x.id}`)} className={rowCls}>
                     <span className="min-w-0 flex-1 truncate"><b>{x.name}</b>{place && <span className="text-[14.5px] text-dim"> · {place}</span>}</span>
                     <span aria-hidden className="text-dim">›</span>
                   </Link>
                 </li>
-              ))}
+                );
+              })}
           </ul>
           {searching && found.length === 0 && <p className="px-[18px] pt-2 text-dim">No one matches – tap <b>+ New customer</b>.</p>}
           {!searching && all.customers.length === 0 && <p className="px-[18px] pt-2 text-dim">No customers yet – tap <b>+ New customer</b>.</p>}
