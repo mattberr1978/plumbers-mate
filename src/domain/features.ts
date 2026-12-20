@@ -207,6 +207,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  accountantExport: {
+    label: 'Send to my accountant',
+    description: 'Invoices → Send to my accountant: pick a month or a tax year (6 Apr–5 Apr) and get a spreadsheet (CSV) of the invoices plus a one-page PDF summary (invoiced, paid, unpaid) to download or share by email. Month-by-month totals on the Invoices page, and a box for the accountant’s email in Business details.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

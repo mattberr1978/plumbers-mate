@@ -7,7 +7,7 @@ import { saveBusinessAction, type BusinessState } from './actions';
 
 const input = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base';
 
-export function BusinessForm({ initial, finder = false }: { initial: BusinessDetails; finder?: boolean }) {
+export function BusinessForm({ initial, finder = false, accountant = false }: { initial: BusinessDetails; finder?: boolean; accountant?: boolean }) {
   const [state, action, pending] = useActionState<BusinessState, FormData>(saveBusinessAction, { ok: true, errors: {} });
   const field = (name: keyof BusinessDetails, label: string, opts: { hint?: string; type?: string; inputMode?: 'numeric' | 'tel' | 'email' } = {}) => (
     <label className="block">
@@ -83,6 +83,7 @@ export function BusinessForm({ initial, finder = false }: { initial: BusinessDet
           I’m VAT registered
         </label>
         {field('vatNumber', 'VAT number', { hint: 'Only shown if you’re VAT registered' })}
+        {accountant && field('accountantEmail', 'Your accountant’s email (optional)', { hint: 'Used by Invoices → Send to my accountant', inputMode: 'email', type: 'email' })}
       </fieldset>
       {!state.ok && <p role="alert" className="font-semibold text-alarm">Please check the boxes marked above.</p>}
       {state.saved && <p role="status" className="font-semibold text-van">Saved ✓</p>}

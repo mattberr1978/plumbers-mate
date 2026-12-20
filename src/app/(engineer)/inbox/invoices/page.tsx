@@ -12,6 +12,7 @@ import { PLACES } from '../back';
 import type { Document } from '@/db/schema';
 import { CHIPS, inRange, matchesSearch, parseRange } from '@/domain/date-range';
 import { DateFilter } from '@/components/inbox/date-filter';
+import { canExport, recentMonths } from '@/server/accountant';
 
 const STATUSES = [{ key: 'unpaid', label: 'Not paid' }, { key: 'overdue', label: 'Overdue' }, { key: 'paid', label: 'Paid' }];
 
@@ -54,6 +55,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const active = Boolean(range || sp.q?.trim() || status);
   const count = m.drafts.length + m.unpaid.length + m.overdue.length + m.paid.length;
   const empty = count === 0 && !active;
+  // X1: month-by-month totals and the way to the accountant export – only with the switch on.
+  const months = canExport(eng) ? await recentMonths(await getDb(), eng, systemClock) : null;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title="Invoices" sub="What you’re owed" back={PLACES.paperwork} />
@@ -66,6 +69,29 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <Group title="Waiting to be paid" docs={m.unpaid} testId="unpaid-list" />
         <Group title="Not sent yet" docs={m.drafts} testId="drafts-list" />
         <Group title="Paid" docs={m.paid} testId="paid-list" />
+        {months && (
+          <section aria-labelledby="inv-months" className="space-y-2" data-testid="monthly-totals">
+            <h2 id="inv-months" className="font-cond text-[22px] font-semibold">Month by month</h2>
+            <details className="rounded-[12px] bg-white">
+              <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 px-4 font-bold">
+                <span>{months[0].label}</span><span>{formatMoney(months[0].invoicedPence)}</span>
+              </summary>
+              <table className="w-full text-left text-[15px]">
+                <thead className="text-sm text-dim"><tr><th className="px-4 py-1 font-semibold">Month</th><th className="py-1 text-right font-semibold">Invoiced</th><th className="px-4 py-1 text-right font-semibold">Unpaid</th></tr></thead>
+                <tbody>
+                  {months.map((mo) => (
+                    <tr key={mo.key} className="border-t border-steel">
+                      <td className="px-4 py-2">{mo.label}</td>
+                      <td className="py-2 text-right font-bold">{formatMoney(mo.invoicedPence)}</td>
+                      <td className={`px-4 py-2 text-right ${mo.unpaidPence ? 'font-bold text-alarm' : 'text-dim'}`}>{formatMoney(mo.unpaidPence)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+            <Link href="/inbox/invoices/accountant" data-testid="to-accountant" className="flex min-h-14 w-full items-center justify-center rounded-[12px] border-2 border-van bg-white text-[17px] font-bold text-van">Send to my accountant</Link>
+          </section>
+        )}
       </div>
       <AppTabs eng={eng} active="paperwork" />
     </main>
