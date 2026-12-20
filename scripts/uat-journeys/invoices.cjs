@@ -1,7 +1,7 @@
 // Invoices: set the first number, make an invoice for a customer, send it, mark it paid, see it on Money.
 module.exports = async ({ BASE, g, check }) => {
-  await g.goto(`${BASE}/inbox/settings/business`);
-  await g.getByRole('button', { name: 'Save my details' }).click();
+  await g.goto(`${BASE}/inbox/settings/business/your-business`);
+  await g.getByRole('button', { name: 'Save', exact: true }).click();
   await g.getByText('Saved ✓').waitFor({ timeout: 10000 });
 
   await g.goto(`${BASE}/inbox/invoices/settings`);

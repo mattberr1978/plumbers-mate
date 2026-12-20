@@ -75,8 +75,8 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
     estText.includes('Job received') && !/£|INV-|Hubjob|900972|Cap gas|flue hole/.test(estHtml), estText.slice(0, 200));
 
   // JH4: the customer is the landlord and pays: save as customer, make and send an invoice.
-  await g.goto(`${BASE}/inbox/settings/business`);
-  await g.getByRole('button', { name: 'Save my details' }).click();
+  await g.goto(`${BASE}/inbox/settings/business/your-business`);
+  await g.getByRole('button', { name: 'Save', exact: true }).click();
   await wait(g.getByText('Saved ✓'));
   await openJob();
   await g.goto(jobUrl.replace(/\/people$/, ''));

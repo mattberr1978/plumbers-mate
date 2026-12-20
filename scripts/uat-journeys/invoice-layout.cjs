@@ -1,8 +1,8 @@
 // I3: invoice that looks like a proper invoice – own number prefix, account name, a job address that differs from who pays.
 module.exports = async ({ BASE, g, check }) => {
-  await g.goto(`${BASE}/inbox/settings/business`);
+  await g.goto(`${BASE}/inbox/settings/business/getting-paid`);
   await g.getByLabel('Account name').fill('Gary Gas Heating Ltd');
-  await g.getByRole('button', { name: 'Save my details' }).click();
+  await g.getByRole('button', { name: 'Save', exact: true }).click();
   const saved = await g.getByText('Saved ✓').waitFor({ timeout: 10000 }).then(() => true, () => false);
   check('IL1', 'Invoice layout: account name saves in Business details', saved);
 

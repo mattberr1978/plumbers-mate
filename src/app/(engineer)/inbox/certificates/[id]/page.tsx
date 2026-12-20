@@ -35,7 +35,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
       <AppHeader title={doc.number} sub={KIND_LABEL[kind]} back={PLACES.records} />
       <div className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
-        {!biz && <p className="rounded-[12px] bg-white p-4">Before you can send it, <Link href="/inbox/settings/business" className="font-bold underline">fill in your business details</Link>. They go at the top of the record.</p>}
+        {!biz && <p className="rounded-[12px] bg-white p-4">Before you can send it, <Link href="/inbox/settings/business/start" className="font-bold underline">fill in your business details</Link>. They go at the top of the record.</p>}
         <Link href={`${base}/details`} className={card}>
           <b className="text-[17px]">1 · {kind === 'landlord' ? 'Landlord, property and date' : 'Customer, property and date'}</b>
           <span className="block text-dim">{r.landlordName || (kind === 'landlord' ? 'Landlord to add' : 'Customer to add')} · {r.propertyAddress || 'Property to add'} · {longDate(r.checkDate)}</span>
