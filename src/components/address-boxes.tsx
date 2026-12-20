@@ -9,10 +9,10 @@ const input = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-
  * (read them back with addressParts(form, prefix)). With `finder` (the addressFinder flag, checked by the page) the
  * same boxes come with a postcode search above them (A2).
  */
-export function AddressBoxes({ prefix = '', value = {}, legend, required = false, finder = false }: { prefix?: string; value?: AddressParts; legend?: string; required?: boolean; finder?: boolean }) {
+export function AddressBoxes({ prefix = '', value = {}, legend, required = false, finder = false, fold = false }: { prefix?: string; value?: AddressParts; legend?: string; required?: boolean; finder?: boolean; fold?: boolean }) {
   if (finder) {
     const names = { line1: `${prefix}line1`, line2: `${prefix}line2`, town: `${prefix}town`, postcode: `${prefix}postcode` };
-    return <AddressField names={names} value={value} legend={legend} required={required} />;
+    return <AddressField names={names} value={value} legend={legend} required={required} fold={fold} />;
   }
   const box = (k: keyof AddressParts, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className="block"><span className="font-semibold">{label}</span><input name={`${prefix}${k}`} defaultValue={value[k] ?? ''} className={input} {...extra} /></label>

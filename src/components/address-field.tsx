@@ -14,13 +14,15 @@ export type AddressNames = Record<Part, string>;
  * and can still be changed. "Enter it myself" for anything not listed. The boxes are the same named inputs as
  * AddressBoxes, so the forms and server code reading them don't change.
  */
-export function AddressField({ names, value = {}, legend, required = false, error }: { names: AddressNames; value?: AddressParts; legend?: string; required?: boolean; error?: React.ReactNode }) {
+export function AddressField({ names, value = {}, legend, required = false, error, fold = false }: { names: AddressNames; value?: AddressParts; legend?: string; required?: boolean; error?: React.ReactNode; fold?: boolean }) {
   const [parts, setParts] = useState<Record<Part, string>>({ line1: value.line1 ?? '', line2: value.line2 ?? '', town: value.town ?? '', postcode: value.postcode ?? '' });
   const [search, setSearch] = useState(value.postcode ?? '');
   const [found, setFound] = useState<FoundAddress[] | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const line1 = useRef<HTMLInputElement>(null);
+  // UX2: with `fold` the four boxes stay out of the way (still in the form) until a house is picked or "Enter it myself".
+  const [open, setOpen] = useState(!fold);
 
   const find = async () => {
     setBusy(true); setMessage(''); setFound(null);
@@ -35,8 +37,8 @@ export function AddressField({ names, value = {}, legend, required = false, erro
       setBusy(false);
     }
   };
-  const pick = (a: FoundAddress) => { setParts({ line1: a.line1, line2: a.line2, town: a.town, postcode: a.postcode }); setFound(null); setMessage(`Filled in: ${formatAddress(a)}. You can still change it.`); };
-  const myself = () => { setFound(null); setMessage(''); line1.current?.focus(); };
+  const pick = (a: FoundAddress) => { setParts({ line1: a.line1, line2: a.line2, town: a.town, postcode: a.postcode }); setFound(null); setOpen(true); setMessage(`Filled in: ${formatAddress(a)}. You can still change it.`); };
+  const myself = () => { setFound(null); setMessage(''); setOpen(true); setTimeout(() => line1.current?.focus(), 0); };
 
   const box = (k: Part, label: string, extra: React.ComponentProps<'input'> = {}) => (
     <label className="block"><span className="font-semibold">{label}</span>
@@ -64,11 +66,13 @@ export function AddressField({ names, value = {}, legend, required = false, erro
         {message && <p role="status" className="text-sm font-semibold">{message}</p>}
         <button type="button" onClick={myself} className="min-h-12 font-semibold text-van underline underline-offset-2">Enter it myself</button>
       </div>
-      {box('line1', 'House number and street', { required, ref: line1 })}
-      {error}
-      {box('line2', 'Address line 2 (optional)')}
-      {box('town', 'Town or city')}
-      {box('postcode', 'Postcode', { autoCapitalize: 'characters', className: `${input} block max-w-[12rem] uppercase` })}
+      <div hidden={!open} className="space-y-3" data-testid="address-boxes">
+        {box('line1', 'House number and street', { required, ref: line1 })}
+        {error}
+        {box('line2', 'Address line 2 (optional)')}
+        {box('town', 'Town or city')}
+        {box('postcode', 'Postcode', { autoCapitalize: 'characters', className: `${input} block max-w-[12rem] uppercase` })}
+      </div>
     </fieldset>
   );
 }

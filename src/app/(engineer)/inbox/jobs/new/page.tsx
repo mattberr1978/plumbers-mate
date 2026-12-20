@@ -17,6 +17,7 @@ import { Highlight } from '@/components/inbox/highlight';
 import { AppHeader } from '@/components/inbox/tabs';
 import { newJobAction } from '../actions';
 import WhenHelper from './when-helper';
+import WhereList from './where-list';
 import DayJobs from '../../[id]/book/day-jobs';
 import { jobsByDate } from '@/server/suggest';
 
@@ -26,6 +27,7 @@ export const metadata = { title: 'New job' };
 const input = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base mt-1';
 const h2 = 'pt-4 pb-1.5 font-cond text-[21px] font-semibold';
 const chip = 'flex min-h-[52px] items-center justify-center rounded-[12px] border-2 border-transparent bg-white px-3 text-center font-bold peer-checked:border-van peer-checked:bg-van peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
+const chipSm = 'px-1 text-[14px] leading-tight';
 const row = 'flex min-h-[52px] items-center rounded-[12px] border-2 border-transparent bg-white px-4 peer-checked:border-van peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
 
 /** Hide the job's own address until it's needed, and the times when "Not booked yet" is picked. */
@@ -33,6 +35,9 @@ const css = [
   'form:has(input[name="same"]:checked) [data-job-address]{display:none}',
   'form:has(input[name="where"]):not(:has(input[name="where"][value="new"]:checked)) [data-job-address]{display:none}',
   'form:has(input[name="day"][value="later"]:checked) [data-when-time]{display:none}',
+  // UX2: the times (and the text tick) appear once a day is picked; the date box only for "Pick a date".
+  'form:not(:has(input[name="day"]:checked)) [data-when-time]{display:none}',
+  'form:not(:has(input[name="day"][value="pick"]:checked)) [data-pick-date]{display:none}',
 ].join('');
 
 /**
@@ -54,7 +59,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   const props = c ? await listProperties(db, eng.id, c.id) : [];
   const sameIsAProperty = c && props.some((x) => x.address.trim().toLowerCase() === c.billingAddress?.trim().toLowerCase() && tidyPostcode(x.postcode) === tidyPostcode(c.billingPostcode));
   const offerSame = !!c?.billingAddress?.trim() && !sameIsAProperty;
-  const matches = customersOn && !c ? (await pickList(db, eng.id, q)).slice(0, q?.trim() ? 8 : 5) : [];
+  const matches = customersOn && !c ? (await pickList(db, eng.id, q)).slice(0, q?.trim() ? 8 : 3) : [];
   const now = systemClock.now();
   const [today, tomorrow] = bookingDays(now, 2);
   const range = bookingRange(now);
@@ -116,7 +121,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
 
         <h2 className={h2}>2. Where?</h2>
         {c ? (
-          <div className="grid gap-2" data-testid="pick-where">
+          <WhereList one={props.length === 1 && !offerSame ? propertyAddress(props[0]) : null}>
             {props.map((x, i) => (
               <label key={x.id} className="block">
                 <input type="radio" name="where" value={x.id} defaultChecked={i === 0} className="peer sr-only" />
@@ -133,15 +138,15 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
               <input type="radio" name="where" value="new" defaultChecked={props.length === 0 && !offerSame} className="peer sr-only" />
               <span className={row}><span className="font-bold">Somewhere else</span></span>
             </label>
-          </div>
+          </WhereList>
         ) : (
           <div className="space-y-3 rounded-[12px] bg-white p-4">
-            <AddressBoxes prefix="bill_" legend="Their address (optional)" finder={finder} />
+            <AddressBoxes prefix="bill_" legend="Their address (optional)" finder={finder} fold />
             <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="same" value="yes" defaultChecked className="size-6 accent-van" /><span className="font-semibold">The job is at this address</span></label>
           </div>
         )}
         <div data-job-address className="mt-2 rounded-[12px] bg-white p-4">
-          <AddressBoxes prefix="job_" legend="Where’s the job?" finder={finder} />
+          <AddressBoxes prefix="job_" legend="Where’s the job?" finder={finder} fold />
         </div>
 
         <fieldset>
@@ -165,20 +170,20 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
               <Link href={`/inbox/jobs/new?${new URLSearchParams({ ...(customer ? { customer } : {}), ...(from ? { from } : {}) })}`} className="font-bold text-van underline">Another day</Link>
             </div>
           ) : (
-          <div className="grid grid-cols-2 gap-2">
+          <div className={bookOn ? 'grid grid-cols-4 gap-1.5' : 'grid grid-cols-1 gap-2'}>
               {bookOn && (
                 <>
-                  <label className="block"><input type="radio" name="day" value={today.value} required className="peer sr-only" /><span className={chip}>Today</span></label>
-                  <label className="block"><input type="radio" name="day" value={tomorrow.value} required className="peer sr-only" /><span className={chip}>Tomorrow</span></label>
-                  <label className="block"><input type="radio" name="day" value="pick" required defaultChecked={!!pickedDay} className="peer sr-only" /><span className={chip}>Pick a date</span></label>
+                  <label className="block"><input type="radio" name="day" value={today.value} required className="peer sr-only" /><span className={`${chip} ${chipSm}`}>Today</span></label>
+                  <label className="block"><input type="radio" name="day" value={tomorrow.value} required className="peer sr-only" /><span className={`${chip} ${chipSm}`}>Tomorrow</span></label>
+                  <label className="block"><input type="radio" name="day" value="pick" required defaultChecked={!!pickedDay} className="peer sr-only" /><span className={`${chip} ${chipSm}`}>Pick a date</span></label>
                 </>
               )}
-              <label className={bookOn ? 'block' : 'col-span-2 block'}><input type="radio" name="day" value="later" required defaultChecked={!bookOn} className="peer sr-only" /><span className={chip}>Not booked yet</span></label>
+              <label className="block"><input type="radio" name="day" value="later" required defaultChecked={!bookOn} className="peer sr-only" /><span className={`${chip} ${bookOn ? chipSm : ''}`}>Not booked yet</span></label>
             </div>
           )}
           {bookOn && (
             <div data-when-time>
-              <label className={`mt-2 min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4 ${pickedDay ? 'hidden' : 'flex'}`}>
+              <label data-pick-date className={`mt-2 min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4 ${pickedDay ? 'hidden' : 'flex'}`}>
                 <span className="font-bold">Date</span>
                 <input type="date" name="pickDate" defaultValue={pickedDay ?? undefined} min={range.first} max={range.last} aria-label="Pick a date" className="min-h-11 rounded-[10px] border-2 border-steel bg-white px-2 text-base" />
               </label>
@@ -199,7 +204,11 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
             </div>
           )}
           {bookOn && <DayJobs jobs={dayJobs} labels={{ [today.value]: `today, ${today.label}`, [tomorrow.value]: `tomorrow, ${tomorrow.label}` }} fields="newJob" />}
-          <WhenHelper booked={booked} workdays={eng.settings.workdays} />
+          <WhenHelper booked={booked} workdays={eng.settings.workdays}>
+            {bookOn && (
+              <label data-when-time className="flex min-h-11 items-center gap-3 pb-2"><input type="checkbox" name="textThem" value="yes" className="size-6 accent-van" /><span className="font-semibold" title={confirmText}>Text them a confirmation</span></label>
+            )}
+          </WhenHelper>
         </fieldset>
 
         <details className="mt-4 rounded-[12px] bg-white px-4" data-testid="more-details">
@@ -221,11 +230,6 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
           </div>
         </details>
 
-        {bookOn && (
-          <div data-when-time className="mt-3 rounded-[12px] bg-white px-4 py-1">
-            <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="textThem" value="yes" className="size-6 accent-van" /><span><span className="block font-semibold">Text them a confirmation</span><span className="block text-sm text-dim" title={confirmText}>Your normal booking text (never to anyone who’s opted out)</span></span></label>
-          </div>
-        )}
       </form>
     </main>
   );
