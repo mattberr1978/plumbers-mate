@@ -13,6 +13,7 @@ import { requireEngineer } from '@/server/session';
 import { RoundMapLazy } from '@/components/inbox/round-map-lazy';
 import type { MapPin } from '@/components/inbox/round-map';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { MapFold } from '@/components/inbox/map-fold';
 import { copyRouteDayAction, markStopAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -57,6 +58,13 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
   const lastStop = last ? v.stops.find((s) => s.id === last && (s.status === 'done' || s.status === 'no_access')) : undefined;
   const lateAms = v.order.filter((s) => s.slot === 'am' && s.plan?.late).length;
   const toOne = SLOT_HOURS.am.to - v.now;
+
+  const chanceRow = (s: RunStop) => (
+    <li key={s.id} className="flex items-center gap-2 rounded-[10px] bg-white p-2">
+      <Link href={`/inbox/route/${day.id}/stop/${s.id}`} className="min-w-0 flex-1"><b className="block truncate">{s.address.split(',').slice(0, 2).join(',')}</b><span className="text-[14px] text-dim">{s.postcode}</span></Link>
+      <Mark s={s} status="done" label="Done" className="min-h-11 rounded-[10px] bg-go px-3 font-bold text-white" />
+    </li>
+  );
 
   const pins: MapPin[] = [
     ...(v.here ? [{ point: v.here, label: '●', color: COLOUR.here, title: 'You are here' }] : []),
@@ -123,21 +131,24 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
       {v.chance.length > 0 && (
         <section aria-labelledby="chance" className="mx-[18px] mt-3 rounded-[12px] bg-[#e6f3ec] p-3" data-testid="chance-it">
           <h2 id="chance" className="font-cond text-[19px] font-bold text-go">PMs on your way – knock if you’re passing</h2>
-          <ul className="mt-1 space-y-2">
-            {v.chance.map((s) => (
-              <li key={s.id} className="flex items-center gap-2 rounded-[10px] bg-white p-2">
-                <Link href={`/inbox/route/${day.id}/stop/${s.id}`} className="min-w-0 flex-1"><b className="block truncate">{s.address.split(',').slice(0, 2).join(',')}</b><span className="text-[14px] text-dim">{s.postcode}</span></Link>
-                <Mark s={s} status="done" label="Done" className="min-h-11 rounded-[10px] bg-go px-3 font-bold text-white" />
-              </li>
-            ))}
-          </ul>
+          <ul className="mt-1 space-y-2">{v.chance.slice(0, 2).map(chanceRow)}</ul>
+          {v.chance.length > 2 && (
+            <details className="mt-2">
+              <summary className="flex min-h-11 cursor-pointer items-center font-bold text-go">+ {v.chance.length - 2} more</summary>
+              <ul className="space-y-2">{v.chance.slice(2).map(chanceRow)}</ul>
+            </details>
+          )}
         </section>
       )}
 
-      {pins.length > 1 && <div className="mt-3"><RoundMapLazy pins={pins} line={v.line} height="40dvh" testId="route-map" /></div>}
-      <p className="px-[18px] pt-1 text-[13px] text-dim">
-        <span style={{ color: COLOUR.am }}>●</span> AM 9–1 · <span style={{ color: COLOUR.pm }}>●</span> PM 1–6 · <span style={{ color: '#c8952a' }}>●</span> next · ✓ done · <span style={{ color: COLOUR.no_access }}>✕</span> no access. {v.estimated ? 'Drive times are estimates – straight line, no road data.' : 'Road times from OpenRouteService, with London traffic added.'}
-      </p>
+      {pins.length > 1 && (
+        <MapFold>
+          <RoundMapLazy pins={pins} line={v.line} height="40dvh" testId="route-map" />
+          <p className="px-[18px] py-2 text-[13px] text-dim">
+            <span style={{ color: COLOUR.am }}>●</span> AM 9–1 · <span style={{ color: COLOUR.pm }}>●</span> PM 1–6 · <span style={{ color: '#c8952a' }}>●</span> next · ✓ done · <span style={{ color: COLOUR.no_access }}>✕</span> no access. {v.estimated ? 'Drive times are estimates – straight line, no road data.' : 'Road times from OpenRouteService, with London traffic added.'}
+          </p>
+        </MapFold>
+      )}
 
       {v.order.length > 1 && (
         <section aria-labelledby="then" className="pt-4">
@@ -145,7 +156,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
           <ol className="border-y border-steel bg-white" data-testid="route-order">
             {v.order.slice(1).map((s) => (
               <li key={s.id} id={`stop-${s.id}`} className="border-b border-steel last:border-0">
-                <Link href={`/inbox/route/${day.id}/stop/${s.id}`} className="flex min-h-[60px] items-center gap-3 px-[18px] py-2">
+                <Link href={`/inbox/route/${day.id}/stop/${s.id}`} className="flex min-h-[52px] items-center gap-3 px-[18px] py-1.5">
                   <span className="grid size-8 shrink-0 place-items-center rounded-full font-bold text-white" style={{ background: COLOUR[s.slot] }}>{s.n}</span>
                   <span className="min-w-0 flex-1">
                     <b className="block truncate">{s.address.split(',').slice(0, 2).join(',')}</b>
@@ -159,26 +170,30 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
         </section>
       )}
 
-      {v.done.length > 0 && (
-        <details className="mt-4 border-y border-steel bg-white" data-testid="route-done">
-          <summary className="flex min-h-[52px] cursor-pointer items-center px-[18px] font-cond text-[20px] font-semibold">Finished ({v.done.length})</summary>
-          <ul>
-            {v.done.map((s) => (
-              <li key={s.id} className="border-t border-steel">
-                <Link href={`/inbox/route/${day.id}/stop/${s.id}`} className="flex min-h-[52px] items-center gap-3 px-[18px] py-2">
-                  <span aria-hidden className={s.status === 'done' ? 'text-go' : 'text-alarm'}>{s.status === 'done' ? '✓' : '✕'}</span>
-                  <span className="min-w-0 flex-1 truncate">{s.address.split(',')[0]}</span>
-                  <span className="text-[14px] text-dim">{s.status === 'no_access' ? NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] : 'Done'}{s.photoKeys.length ? ` · ${s.photoKeys.length} 📷` : ''}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <div className="px-[18px] pt-5">
-        <a href={`/inbox/route/${day.id}/export`} className="flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel bg-white font-bold" data-testid="route-export">Download results (CSV)</a>
-      </div>
+      <details className="group mt-4 border-y border-steel bg-white" data-testid="route-results">
+        <summary className="flex min-h-[60px] cursor-pointer list-none items-center gap-3 px-[18px] py-2 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1"><b className="block text-[17px]">Results</b><span className="block truncate text-[14.5px] text-dim">{v.done.length} finished · download to send back</span></span>
+          <span aria-hidden className="text-dim transition-transform group-open:rotate-90">›</span>
+        </summary>
+        <div className="border-t border-steel">
+          {v.done.length > 0 && (
+            <ul data-testid="route-done">
+              {v.done.map((s) => (
+                <li key={s.id} className="border-b border-steel">
+                  <Link href={`/inbox/route/${day.id}/stop/${s.id}`} className="flex min-h-[52px] items-center gap-3 px-[18px] py-2">
+                    <span aria-hidden className={s.status === 'done' ? 'text-go' : 'text-alarm'}>{s.status === 'done' ? '✓' : '✕'}</span>
+                    <span className="min-w-0 flex-1 truncate">{s.address.split(',')[0]}</span>
+                    <span className="text-[14px] text-dim">{s.status === 'no_access' ? NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] : 'Done'}{s.photoKeys.length ? ` · ${s.photoKeys.length} 📷` : ''}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="p-[18px]">
+            <a href={`/inbox/route/${day.id}/export`} className="flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel bg-white font-bold" data-testid="route-export">Download results (CSV)</a>
+          </div>
+        </div>
+      </details>
       <AppTabs eng={eng} active="jobs" />
     </main>
   );
