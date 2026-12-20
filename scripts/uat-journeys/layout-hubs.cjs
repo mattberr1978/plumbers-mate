@@ -1,6 +1,8 @@
 // N3: app layout part 2 – Jobs today first, the Customers hub, Paperwork start / finish / find, and the size checks.
 // Adds its own landlord, Lyle Layout (07700 900993), with one property at 7 Pipe Lane.
 module.exports = async ({ BASE, g, check }) => {
+  // UX5: on a customer's page, properties and invoices are folded rows; open one (if it isn't already) before using it.
+  const openFold = (id) => g.getByTestId(id).locator('summary').waitFor({ timeout: 10000 }).then(async () => { if (!(await g.getByTestId(id).evaluate((d) => d.open))) await g.getByTestId(id).locator('summary').click(); }, () => {});
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
 
   // LY4 – Jobs: Today comes first; the date chips are behind Find a date; pencilled-in visits are listed apart.
@@ -34,6 +36,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.locator('[name=prop_line1]').fill('7 Pipe Lane');
   await g.locator('[name=prop_postcode]').fill('SE13 5AA');
   await g.getByRole('button', { name: 'Save property' }).click();
+  await openFold('fold-properties');
   await wait(g.getByText('7 Pipe Lane'));
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Customers' }).click();
   const tab = await wait(g.getByRole('heading', { level: 1, name: 'Customers', exact: true }));
@@ -42,6 +45,7 @@ module.exports = async ({ BASE, g, check }) => {
   const landlordFirst = await g.getByTestId('customers-list').locator('section').first().getAttribute('data-testid');
   if (!inLandlords) await g.goto(`${BASE}/inbox/customers?q=Lyle`);
   await g.getByTestId('customers-list').getByText('Lyle Layout').click();
+  await openFold('fold-properties');
   await wait(g.getByTestId('property-card'));
   const actions = (await g.getByTestId('customer-actions').locator('a').allInnerTexts().catch(() => [])).map((t) => t.trim());
   await g.getByTestId('property-card').filter({ hasText: '7 Pipe Lane' }).getByTestId('start-gas-record').click();
