@@ -39,6 +39,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await g.getByLabel('First name').fill('Nora');
   await g.getByLabel('Surname (optional)').fill('Newman');
   await g.getByLabel('Mobile').fill('07700 900971');
+  await g.getByTestId('address-finder').first().getByRole('button', { name: 'Enter it myself' }).click(); // the address boxes are folded until asked for
   await g.locator('[name=bill_line1]').fill('7 Southbrook Road');
   await g.locator('[name=bill_postcode]').fill('SE12 8LH');
   await chip('Breakdown');
