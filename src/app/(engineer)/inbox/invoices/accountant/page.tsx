@@ -60,7 +60,7 @@ export default async function AccountantPage({ searchParams }: { searchParams: P
           <AccountantShare period={period.key} csvName={exportFileName(trading, period, 'csv')} pdfName={exportFileName(trading, period, 'pdf')} title={msg.title} text={msg.text} to={to} />
           <p className="text-sm text-dim" data-testid="acc-to">
             {to ? <>Goes to <b>{to}</b>. </> : <>No accountant’s email saved yet. </>}
-            <Link href="/inbox/settings/business" className="font-semibold text-van underline">{to ? 'Change it' : 'Add it'} in Business details</Link>
+            <Link href="/inbox/settings/business/getting-paid" className="font-semibold text-van underline">{to ? 'Change it' : 'Add it'} in Business details</Link>
           </p>
           <div className="grid grid-cols-2 gap-2">
             <a href={`/inbox/invoices/accountant/csv?${q}`} download data-testid="acc-csv" className="flex min-h-14 items-center justify-center rounded-[12px] border-2 border-van bg-white text-center font-bold text-van">Spreadsheet (CSV)</a>

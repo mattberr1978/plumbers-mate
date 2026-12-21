@@ -70,7 +70,7 @@ export default async function PaperworkPage({ searchParams }: { searchParams: Pr
         <AppHeader title="Paperwork" sub="Start it, finish it, find it" />
         <div className="space-y-5 px-[18px] pt-4">
           {!biz && (
-            <Link href="/inbox/settings/business" className="block rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]" data-testid="business-nag">
+            <Link href="/inbox/settings/business/start" className="block rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]" data-testid="business-nag">
               <b className="block text-[17px]">Add your business details first</b>
               Your company name, Gas Safe number and bank details go on every record and invoice.
             </Link>
@@ -153,7 +153,7 @@ export default async function PaperworkPage({ searchParams }: { searchParams: Pr
         )}
 
         {!biz && (
-          <Link href="/inbox/settings/business" className="block rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]">
+          <Link href="/inbox/settings/business/start" className="block rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]">
             <b className="block text-[17px]">Add your business details first</b>
             Your company name, Gas Safe number and bank details go on every record and invoice.
           </Link>

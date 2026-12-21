@@ -1,9 +1,9 @@
 // X1: Send to my accountant – save the accountant's email, see month-by-month totals, pick this month, get the CSV and PDF.
 // Runs after invoices.cjs, so this month has at least Ivy Invoice's paid invoice.
 module.exports = async ({ BASE, g, check }) => {
-  await g.goto(`${BASE}/inbox/settings/business`);
+  await g.goto(`${BASE}/inbox/settings/business/getting-paid`);
   await g.getByLabel('Your accountant’s email (optional)').fill('books@example.com');
-  await g.getByRole('button', { name: 'Save my details' }).click();
+  await g.getByRole('button', { name: 'Save', exact: true }).click();
   await g.getByText('Saved ✓').waitFor({ timeout: 10000 });
 
   await g.goto(`${BASE}/inbox/invoices`);

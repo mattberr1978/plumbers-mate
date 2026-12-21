@@ -131,11 +131,12 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
       {v.chance.length > 0 && (
         <section aria-labelledby="chance" className="mx-[18px] mt-3 rounded-[12px] bg-[#e6f3ec] p-3" data-testid="chance-it">
           <h2 id="chance" className="font-cond text-[19px] font-bold text-go">PMs on your way – knock if you’re passing</h2>
-          <ul className="mt-1 space-y-2">{v.chance.slice(0, 2).map(chanceRow)}</ul>
-          {v.chance.length > 2 && (
+          {/* The nearest one only, so the next stop and Then stay on one screen; the rest are a tap away. */}
+          <ul className="mt-1 space-y-2">{v.chance.slice(0, 1).map(chanceRow)}</ul>
+          {v.chance.length > 1 && (
             <details className="mt-2">
-              <summary className="flex min-h-11 cursor-pointer items-center font-bold text-go">+ {v.chance.length - 2} more</summary>
-              <ul className="space-y-2">{v.chance.slice(2).map(chanceRow)}</ul>
+              <summary className="flex min-h-11 cursor-pointer items-center font-bold text-go">+ {v.chance.length - 1} more</summary>
+              <ul className="space-y-2">{v.chance.slice(1).map(chanceRow)}</ul>
             </details>
           )}
         </section>

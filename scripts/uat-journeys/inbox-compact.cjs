@@ -10,6 +10,12 @@ module.exports = async ({ BASE, g, check }) => {
     return { n: rows.length, maxRow: Math.round(maxRow), sticky, screens: document.body.scrollHeight / 844 };
   });
   check('UX4a', 'Inbox rows are compact and group headings are sticky', m.n > 0 && m.maxRow <= 125 && m.sticky, JSON.stringify(m));
-  // 2.6 screens on a fresh demo; by this point in the run earlier journeys have added enquiries (was 3.9 before UX4).
+  // To call back shows 4 then Show all; Waiting on them is folded. Earlier journeys add enquiries, so allow some slack.
   check('UX4b', 'Inbox at most 3 screens tall at 390 wide, even after the journeys have added enquiries', m.screens <= 3.0, JSON.stringify(m));
+  const waiting = await g.evaluate(() => { const d = document.querySelector('[data-testid=waiting-fold]'); return d ? { open: d.open, rows: d.querySelectorAll('li').length } : null; });
+  if (waiting) {
+    await g.getByTestId('waiting-fold').locator('summary').click();
+    const opened = await g.evaluate(() => document.querySelector('[data-testid=waiting-fold]').open);
+    check('UX4c', 'Waiting on them is folded and opens with a tap', !waiting.open && waiting.rows > 0 && opened, JSON.stringify({ waiting, opened }));
+  }
 };

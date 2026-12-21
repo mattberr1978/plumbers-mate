@@ -28,9 +28,11 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
     listed && propertyPicked && /Booked: \w{3} \d+ \w{3}, 9am/.test(bookedText) && seconds < 30 && !lenaTexts.some((t) => /you're booked for/.test(t)),
     `${bookedText.slice(0, 60)} in ${seconds.toFixed(1)}s`);
 
-  await g.goto(`${BASE}/inbox/jobs`);
-  const onJobs = await wait(g.getByTestId('jobs-list').getByText('Lena Landlord').first());
-  check('NJ2', 'New job: it is on the Jobs tab', onJobs);
+  // The diary card shows only the first 3 jobs of a busy day, so look on tomorrow's day page.
+  const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+  await g.goto(`${BASE}/inbox/jobs/day/${tomorrow}`);
+  const onJobs = await wait(g.getByText('Lena Landlord').first());
+  check('NJ2', 'New job: it is in the diary on tomorrow', onJobs);
 
   // 2. New customer, "Not booked yet", from the inbox. A clash warns but never blocks.
   await g.goto(`${BASE}/inbox?all=1`);

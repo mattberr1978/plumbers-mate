@@ -2,9 +2,9 @@
 module.exports = async ({ BASE, g, check }) => {
   // UX5: on a customer's page, properties and invoices are folded rows; open one (if it isn't already) before using it.
   const openFold = (id) => g.getByTestId(id).locator('summary').waitFor({ timeout: 10000 }).then(async () => { if (!(await g.getByTestId(id).evaluate((d) => d.open))) await g.getByTestId(id).locator('summary').click(); }, () => {});
-  await g.goto(`${BASE}/inbox/settings/business`);
+  await g.goto(`${BASE}/inbox/settings/business/getting-paid`);
   await g.getByLabel('Account name').fill('Gary Gas Heating Ltd');
-  await g.getByRole('button', { name: 'Save my details' }).click();
+  await g.getByRole('button', { name: 'Save', exact: true }).click();
   const saved = await g.getByText('Saved ✓').waitFor({ timeout: 10000 }).then(() => true, () => false);
   check('IL1', 'Invoice layout: account name saves in Business details', saved);
 

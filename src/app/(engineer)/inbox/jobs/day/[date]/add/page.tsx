@@ -15,8 +15,8 @@ import { PIPE_BG, pipeTone } from '@/components/inbox/bits';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Add a job' };
 
-/** Assumed: the first 5 inbox jobs show; the rest fold away so the customers aren't pushed off the screen. */
-const INBOX_SHOWN = 5;
+/** Assumed: the first 3 inbox jobs show; the rest fold away so the customers aren't pushed off the screen. */
+const INBOX_SHOWN = 3;
 /** Assumed: the 8 most recently used customers come first, above everyone A–Z. */
 const RECENT_SHOWN = 8;
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -28,9 +28,9 @@ const rowCls = 'flex min-h-[52px] items-center gap-3 border-b border-steel bg-wh
  * "+ Add a job" on a day: who is it for? Jobs waiting in the inbox first (tap one to book it on this day), then a
  * new customer, then every customer A–Z (or the search). Short rows, so the whole choice fits on a phone or two.
  */
-export default async function AddToDayPage({ params, searchParams }: { params: Promise<{ date: string }>; searchParams: Promise<{ q?: string }> }) {
+export default async function AddToDayPage({ params, searchParams }: { params: Promise<{ date: string }>; searchParams: Promise<{ q?: string; letter?: string }> }) {
   const { date } = await params;
-  const { q } = await searchParams;
+  const { q, letter: letterParam } = await searchParams;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) notFound();
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'bookIt')) notFound();
@@ -44,7 +44,10 @@ export default async function AddToDayPage({ params, searchParams }: { params: P
   const recentIds = customersOn && !searching ? await recentCustomerIds(db, eng.id, RECENT_SHOWN) : [];
   const recent = recentIds.map((id) => all.customers.find((c) => c.customer.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
   const present = new Set(all.customers.map((c) => letterOf(c.customer.name)));
-  const firstOfLetter = new Set<string>();
+  /** The A–Z list opens one letter at a time, so the page never grows with the customer count. */
+  const letter = letterParam === 'other' ? '#' : LETTERS.includes(letterParam ?? '') ? letterParam! : null;
+  const ofLetter = letter ? all.customers.filter((c) => letterOf(c.customer.name) === letter) : [];
+  const letterHref = (l: string) => `/inbox/jobs/day/${date}/add?letter=${l === '#' ? 'other' : l}#az`;
   const newJob = (extra: string) => `/inbox/jobs/new?date=${date}${extra}`;
 
   return (
@@ -112,15 +115,15 @@ export default async function AddToDayPage({ params, searchParams }: { params: P
 
       {customersOn && (
         <section className="pt-3" aria-labelledby="customers">
-          <h2 id="customers" className="px-[18px] pb-1 font-cond text-[20px] font-bold">{searching ? `Customers matching “${q!.trim()}”` : 'Everyone A–Z'}</h2>
+          <h2 id="customers" className="px-[18px] pb-1 font-cond text-[20px] font-bold">{searching ? `Customers matching “${q!.trim()}”` : letter ? `Customers – ${letter}` : 'Everyone else – tap a letter'}</h2>
           {!searching && all.customers.length > 0 && (
-            <nav aria-label="Jump to a letter" data-testid="add-letter-bar" className="sticky top-0 z-10 flex overflow-x-auto border-y border-steel bg-white">
+            <nav id="az" aria-label="Show customers by letter" data-testid="add-letter-bar" className="grid scroll-mt-2 grid-cols-9 border-y border-steel bg-white">
               {[...LETTERS, '#'].filter((l) => l !== '#' || present.has('#')).map((l) => present.has(l)
-                ? <a key={l} href={`#az-${l === '#' ? 'other' : l}`} className="flex min-h-11 min-w-11 flex-1 items-center justify-center font-bold text-van">{l}</a>
-                : <span key={l} aria-hidden data-empty className="flex min-h-11 min-w-11 flex-1 items-center justify-center text-steel">{l}</span>)}
+                ? <Link key={l} href={letterHref(l)} aria-current={l === letter ? 'true' : undefined} className={`flex min-h-11 items-center justify-center font-bold ${l === letter ? 'bg-van text-white' : 'text-van'}`}>{l}</Link>
+                : <span key={l} aria-hidden data-empty className="flex min-h-11 items-center justify-center text-steel">{l}</span>)}
             </nav>
           )}
-          <ul className="border-y border-steel" data-testid="add-pick-customer">
+          {(searching || letter) && <ul className="border-y border-steel" data-testid="add-pick-customer">
             {searching
               ? found.map(({ customer: x, properties }) => (
                 <li key={x.id}>
@@ -130,23 +133,18 @@ export default async function AddToDayPage({ params, searchParams }: { params: P
                   </Link>
                 </li>
               ))
-              : all.customers.map(({ customer: x, place }) => {
-                const l = letterOf(x.name);
-                const first = !firstOfLetter.has(l);
-                firstOfLetter.add(l);
-                return (
-                <li key={x.id} id={first ? `az-${l === '#' ? 'other' : l}` : undefined} className="scroll-mt-14">
+              : ofLetter.map(({ customer: x, place }) => (
+                <li key={x.id}>
                   <Link href={newJob(`&customer=${x.id}`)} className={rowCls}>
                     <span className="min-w-0 flex-1 truncate"><b>{x.name}</b>{place && <span className="text-[14.5px] text-dim"> · {place}</span>}</span>
                     <span aria-hidden className="text-dim">›</span>
                   </Link>
                 </li>
-                );
-              })}
-          </ul>
+              ))}
+          </ul>}
           {searching && found.length === 0 && <p className="px-[18px] pt-2 text-dim">No one matches – tap <b>+ New customer</b>.</p>}
           {!searching && all.customers.length === 0 && <p className="px-[18px] pt-2 text-dim">No customers yet – tap <b>+ New customer</b>.</p>}
-          {all.more && <p className="px-[18px] pt-2 text-sm text-dim">Showing the first 300 – search to find anyone else.</p>}
+          {all.more && letter && <p className="px-[18px] pt-2 text-sm text-dim">Showing the first 300 – search to find anyone else.</p>}
         </section>
       )}
       <AppTabs eng={eng} active="jobs" />
