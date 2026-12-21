@@ -2,6 +2,8 @@
 // text the tenant a copy, Turn into invoice, edit details, phone numbers as 07700 900341 and tap-to-call.
 // Runs after gas-safety-record.cjs (file-name order), which saves the business details a record needs.
 module.exports = async ({ BASE, g, check, textsTo }) => {
+  // UX5: on a customer's page, properties and invoices are folded rows; open one (if it isn't already) before using it.
+  const openFold = (id) => g.getByTestId(id).locator('summary').waitFor({ timeout: 10000 }).then(async () => { if (!(await g.getByTestId(id).evaluate((d) => d.open))) await g.getByTestId(id).locator('summary').click(); }, () => {});
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
   const answer = async (list) => { for (const [q, a] of list) await g.getByRole('group', { name: q }).getByText(a, { exact: true }).click(); };
 
@@ -74,6 +76,8 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   // The customer page: big buttons, tenant and next record due, phone as 07700 900341 that rings when tapped.
   await g.goto(`${BASE}/inbox/customers?q=Tara`);
   await g.getByTestId('customers-list').getByText('Tara Trade').click();
+  await openFold('fold-properties');
+  await openFold('fold-invoices');
   const tel = await g.getByTestId('customer-details').locator('a[href="tel:+447700900341"]').innerText().catch(() => '');
   const due = await g.getByTestId('next-due').first().innerText().catch(() => '');
   // N3: with the new layout the record starts from the property (Start gas record) and New invoice sits under Paperwork.
@@ -83,7 +87,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
     : await wait(g.getByRole('link', { name: 'New gas safety record' })) && await wait(g.getByRole('link', { name: 'New invoice' }));
   check('CF5', 'Customer page: phone 07700 900341 tap-to-call, New record / New invoice buttons, tenant and next record due', tel === '07700 900341' && /Next record due/.test(due) && buttons, `${tel} | ${due}`);
 
-  await g.getByRole('link', { name: 'Edit details' }).first().click();
+  await g.getByTestId('customer-details').getByRole('link', { name: 'Edit details' }).click();
   await g.getByLabel('Surname (optional)').fill('Tradesperson');
   await g.getByRole('button', { name: 'Save changes' }).click();
   check('CF6', 'Customer page: Edit details changes the name', await wait(g.getByRole('heading', { name: 'Tara Tradesperson' })));

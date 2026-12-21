@@ -1,10 +1,13 @@
 // Y1: Mark paid shows a win and an Undo bar; Undo puts the invoice back; empty lists offer one helpful action.
 module.exports = async ({ BASE, g, check }) => {
+  // UX5: on a customer's page, properties and invoices are folded rows; open one (if it isn't already) before using it.
+  const openFold = (id) => g.getByTestId(id).locator('summary').waitFor({ timeout: 10000 }).then(async () => { if (!(await g.getByTestId(id).evaluate((d) => d.open))) await g.getByTestId(id).locator('summary').click(); }, () => {});
   await g.goto(`${BASE}/inbox/customers/new?kind=homeowner`);
   await g.getByLabel('First name').fill('Ned');
   await g.getByLabel('Surname (optional)').fill('Pleasure');
   await g.getByLabel('Mobile', { exact: true }).fill('07700 900941');
   await g.getByRole('button', { name: 'Save customer' }).click();
+  await openFold('fold-invoices');
   await g.getByRole('link', { name: 'New invoice' }).click();
   await g.getByTestId('invoice-lines').getByLabel('How many').nth(1).fill('1');
   await g.getByRole('button', { name: 'Make the invoice' }).click();
