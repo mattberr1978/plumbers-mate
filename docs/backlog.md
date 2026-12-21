@@ -54,7 +54,107 @@ Decision (1 Dec): the bigger opportunity is **calls engineers don't answer** –
 
 ## Ready
 
-> **Run 8 – overnight, 18 Dec 2026: sharpen the user experience.** Six jobs, each on its own screens so they don't clash: UX1, UX2, UX3, UX4, UX5, UX6. Each builder also follows the **UX bar** below. Started from `docs/overnight-jobs.txt`.
+> **Run 9 – overnight, 21 Dec 2026: calm and clear.** Make the app beautiful and easy for a plumber – the feel of Apple's own iPhone apps, not a copy of them. Eight jobs, each on its own screens so they don't clash: AP1 to AP8. Every builder reads **`docs/design/app-style.md`** first and builds with **`src/components/ui/grouped.tsx`** (`Group`, `Row`, `StaticRow`, `FoldRow`, `primaryBtn`, `secondaryBtn`, `plainBtn`). Started from `docs/overnight-jobs.txt`.
+
+### The Run 9 bar (every AP job)
+- **If in doubt, simpler.** Remove before you add. Each job should end with fewer boxes, buttons and words on its screens than it started with.
+- **Use the shared pieces.** Lists are `Group` + `Row`; rare things are `FoldRow` or a nested page. Don't restyle `src/components/inbox/tabs.tsx`, `globals.css` or `src/components/ui/*` – that's AP1's. If a shared piece is missing something, add a prop in your PR notes instead and work around it locally.
+- **Everything lines up:** 16px side margins, spacing from 4·8·12·16·24·32, 12px radius. Check the 375px screenshot for anything a few pixels off.
+- **Nest journeys:** a screen does one job; the next step is a tap away with a back link named after where you came from.
+- **One smart default and one small smile per job** (see the style doc) – name them in the PR.
+- **Height budget** from the job, checked by a journey at 390×844 on the demo.
+- **No behaviour changes** beyond layout, wording and defaults the job names. All existing journeys still pass; only change a selector when a thing moved, never to weaken a check. Keep every `data-testid` that a journey uses.
+- Screenshots at 375px before and after in the PR.
+
+### AP1 · The look: type, colour, header and tab bar
+**Flag:** none · **Model:** opus
+**Why:** the app mixes three fonts, heavy borders and condensed caps everywhere. It should feel calm and native on an iPhone.
+**Done when:**
+- `globals.css`: the app font becomes the phone's own (`-apple-system, system-ui, "Segoe UI", Roboto, sans-serif`); Barlow Condensed only on large page titles and big numbers. Body 17px. Background a soft warm grey; cards white; hairlines lighter (`steel` at about 70%).
+- `AppHeader` (tabs.tsx): a large title (30–34px) on the background colour, not a dark slab; the back link above it in the accent colour ("‹ Diary"); optional right-hand action stays. The Inbox header keeps the business name and the answerphone switch, restyled to match.
+- `AppTabs`: a light bar with a blurred translucent background, filled icon and accent colour for the current tab, grey for the rest, badge as a small red dot with the number. Still 5 tabs, same links and labels.
+- `src/components/ui/grouped.tsx` tuned if needed (it's AP1's file tonight) – but keep its exports and props.
+- Contrast ≥ 4.5:1 for all text; tap targets ≥ 44px.
+- Journey `look.cjs`: on Inbox, Diary and a customer page the header's computed font isn't Barlow for body text, the tab bar is fixed with a translucent background, and the current tab has `aria-current`.
+**Touches:** `src/app/globals.css`, `src/app/(engineer)/layout.tsx` (if fonts load there), `src/components/inbox/tabs.tsx`, `src/components/inbox/status-bar.tsx`, `src/components/inbox/new-job-button.tsx`, `src/components/ui/grouped.tsx`, new `scripts/uat-journeys/look.cjs`.
+
+### AP2 · Diary and a day
+**Flag:** none · **Model:** opus
+**Why:** the Diary is the screen Gary lives in. It should read like a calendar app's list: days as groups, jobs as rows.
+**Done when:**
+- Diary (`jobs/page.tsx`): "Today" first as a `Group` of job rows (time on the left, name and address, ›); then "Next two weeks" as one group per day with its areas in the heading ("TUE 22 DEC · SE12 · SE3") and up to 3 rows then "+ N more"; free days are one quiet row "Free – add a job". "Still to sort" is one `FoldRow` with a count.
+- Day page (`jobs/day/[date]`): the day's jobs in order as rows, a one-line summary ("6 jobs · about 38 min driving · home by 4:30"), the map folded, "+ Add a job" as the one primary button at the bottom.
+- Smart default: the Diary opens scrolled to today; a past day says "Done" with a green tick per finished job.
+- Height budget: Diary ≤ 2 screens, a day ≤ 1.5 screens on the demo.
+**Touches:** `src/app/(engineer)/inbox/jobs/page.tsx`, `src/app/(engineer)/inbox/jobs/day/[date]/page.tsx` and its local components, diary journeys (selectors only).
+
+### AP3 · Inbox and the job page
+**Flag:** none · **Model:** opus
+**Why:** this is where the money comes in. The job page has grown buttons and panels for every stage.
+**Done when:**
+- Inbox list: groups (Urgent · Big jobs · To call back · Waiting on them) as `Group`s with their counts in the heading; rows keep the coloured pipe on the left. Same order, flags and folds as now.
+- Job page (`inbox/[id]`): top block is who, what and where in three lines; then the one action for its stage as `primaryBtn` (Call back → Book it → Job complete), the second choice as `secondaryBtn`; everything else (notes, photos, history, people, more options) in `FoldRow`s below. The progress line stays.
+- Smart default: after a call-back, "Book it" opens with the day they mentioned if the message names one ("Thursday", "tomorrow"), otherwise the best fit.
+- Smile: "Booked ✓ – we've texted Linda" style confirmations stay one line, in green.
+- Height budget: Inbox ≤ 2.2 screens fresh; the job page ≤ 1.5 screens before any fold is opened.
+**Touches:** `src/app/(engineer)/inbox/page.tsx`, `src/app/(engineer)/inbox/[id]/page.tsx` and its local components (not `book/`), `src/components/inbox/bits.tsx` (row look only), inbox and job-page journeys (selectors only).
+
+### AP4 · Customers and a customer
+**Flag:** none · **Model:** sonnet
+**Done when:**
+- Customers hub: search at the top, then "Recent", then "Landlords and agents", then "Everyone" (letter-by-letter like Add a job), as `Group`s.
+- A customer: a header block (name, phone and text buttons as two equal tinted buttons, address); then "Next job", "Homes" (one row per property with its next check date), "Paperwork" (last 3 then "All"), "Money" (owed, last paid) as groups; notes and history folded.
+- A property page the same pattern: appliances as rows, certificates as rows, the gas rate tool folded.
+- Smart default: a landlord with one property opens straight on the property's next due check.
+- Height budget: hub ≤ 1.5 screens; customer ≤ 1.3; property ≤ 1.5.
+**Touches:** `src/app/(engineer)/inbox/customers/*`, property pages under it, customer journeys (selectors only).
+
+### AP5 · Paperwork: certificates, invoices, documents
+**Flag:** none · **Model:** sonnet
+**Done when:**
+- Paperwork hub: three rows (Gas safety records, Invoices, Documents) each with a value on the right ("2 to finish", "£340 owed"), then "Recent" (last 5 across all three).
+- Each list: "To finish" then "Sent" groups, 10 rows then "Show all"; the date filter is one compact row.
+- New certificate and new invoice pickers: pick customer → home → done, each a short list, with the obvious one preselected.
+- An invoice: lines as rows, totals at the bottom in big numbers (VAT and CIS worked out in words), Send as the one primary button.
+- Smile: a paid invoice gets a green "Paid ✓ 12 Dec" in place of the amount owed.
+- Height budget: hub ≤ 1.2 screens; lists ≤ 1.7; an invoice ≤ 1.5.
+**Touches:** `src/app/(engineer)/inbox/paperwork/*`, `certificates/page.tsx`, `certificates/new/*`, `invoices/page.tsx`, `invoices/new/*`, `invoices/[id]/*`, `documents/*` (not the certificate form itself), paperwork journeys (selectors only).
+
+### AP6 · More and settings
+**Flag:** none · **Model:** sonnet
+**Done when:**
+- More (`/inbox/more`): grouped like a phone's Settings – "Your business" (Business details, Your days, Answerphone), "Work" (Contract work, Prices, Stock if on), "Help" (Ideas and feedback, Refer a friend), then Log out as plain red text at the bottom. Each row shows its state on the right ("Complete ✓", "7 a day from 9am", "On").
+- Every settings page uses `Group`s with the label on the left and the value or control on the right, a footnote explaining anything non-obvious, and Save as the one primary button (or saves as you change, with "Saved ✓").
+- Contract work list and a contract page follow the same pattern (weeks as rows with paid/short on the right).
+- Height budget: More ≤ 1.3 screens; each settings page ≤ 1.5.
+**Touches:** `src/app/(engineer)/inbox/more/*`, `settings/*`, `contracts/*`, `referrals/*`, `feedback/*`, their journeys (selectors only).
+
+### AP7 · Booking: Book it, New job, Add a job
+**Flag:** none · **Model:** opus
+**Why:** booking is the most-used flow and has three entry points that look different.
+**Done when:**
+- The three screens share one look: who (one line, "Change"), what (job kind as chips, the usual one preselected), when (a week strip of day tiles with free/busy dots, then time chips, the best one preselected), then **Confirm booking** as the one primary button with "Text them the booking" as a switch above it.
+- Add a job: + New customer as a secondary button, then Waiting in your inbox, Recent and the letter grid as `Group`s.
+- Smart default: the usual length for that job kind and the engineer's start time; on a day with jobs, the slot that adds the least driving is preselected and labelled "least driving".
+- Smile: after booking, one green line "Booked for Tue 22 Dec, 9am ✓" with "See the day" and "Back to the diary".
+- Height budget: Book it ≤ 1.3 screens; New job for a regular ≤ 1.2, for someone new ≤ 1.8; Add a job ≤ 1.5.
+**Touches:** `src/app/(engineer)/inbox/[id]/book/*`, `jobs/new/*`, `jobs/day/[date]/add/*`, booking journeys (selectors only).
+
+### AP8 · Route day and a stop
+**Flag:** none · **Model:** sonnet
+**Done when:**
+- Route day: the next stop as the one big block (address in large type, Directions as primary, Done · No access · Later as three equal buttons); "PMs on your way" as one `FoldRow`; then "Then" as a `Group` of rows; the map and results folded; the earned total in the header in big numbers for contract days.
+- A stop page: address, job type and job ref in a header block; Done / No access as the two choices; notes and earlier attempts folded.
+- Route lists (`/inbox/route`): one row per list with "3 to go" on the right; paste a new list as a nested page.
+- Smart default: after Done, the next stop slides into place with "Next: 14 Elm Road – 6 min".
+- Height budget: everything above "Then" fits one screen even on a contract day with an AM warning; a stop ≤ 1 screen.
+**Touches:** `src/app/(engineer)/inbox/route/*`, route journeys (selectors only).
+
+---
+
+### (Run 8 bar, kept for reference)
+
+> **Run 8 – done 21 Dec 2026 (UX1–UX6 merged).** Six jobs, each on its own screens so they don't clash: UX1, UX2, UX3, UX4, UX5, UX6. Each builder also follows the **UX bar** below. Started from `docs/overnight-jobs.txt`.
 
 ### The UX bar (every UX job)
 Written for a plumber who doesn't love tech, on a phone, often with dirty hands.
