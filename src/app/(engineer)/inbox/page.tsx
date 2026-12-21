@@ -26,24 +26,24 @@ function InboxRowItem({ r }: { r: InboxRow }) {
   const flags = r.flags.filter((f) => ROW_FLAGS.includes(f));
   return (
     <li className="border-b border-steel">
-      <Link href={`/inbox/${r.id}`} className="grid min-h-[86px] grid-cols-[12px_1fr_auto] active:bg-enamel">
+      <Link href={`/inbox/${r.id}`} className="grid min-h-[64px] grid-cols-[12px_1fr] active:bg-enamel">
         <span aria-hidden className={PIPE_BG[pipeTone(r.flags, r.urgency)]} />
-        <span className="min-w-0 py-3 pr-2.5 pl-3.5">
-          <span className="flex items-center gap-2 font-cond text-[23px] leading-[1.05] font-bold">
-            {r.isNew && <span className="size-[9px] shrink-0 rounded-full bg-cold" aria-label="New" />}
-            <span className="truncate">{r.name ?? (r.phoneKind === 'withheld' ? 'Number withheld' : r.jobLabel)}</span>
+        <span className="min-w-0 py-2 pr-4 pl-3.5">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-2 font-cond text-[22px] leading-[1.1] font-bold">
+              {r.isNew && <span className="size-[9px] shrink-0 rounded-full bg-cold" aria-label="New" />}
+              <span className="truncate">{r.name ?? (r.phoneKind === 'withheld' ? 'Number withheld' : r.jobLabel)}</span>
+            </span>
+            {r.travelMinutes !== null || r.band === 'outside' ? <TravelMinutes band={r.band} minutes={r.travelMinutes} compact /> : null}
           </span>
-          <span className="mt-[3px] block truncate text-base leading-snug text-van-2">{r.summary ?? (r.name ? r.jobLabel : 'Listen to the message')}</span>
-          {r.fault && <span className="mt-1 block truncate text-sm font-bold text-van" data-testid="fault-line">{r.fault}</span>}
-          {r.seenBefore && <span className="mt-1 block truncate text-sm font-bold text-ochre-ink" data-testid="seen-before">{seenBeforeNote(r.seenBefore)}</span>}
-          <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
+          <span className="block truncate text-[15px] leading-snug text-van-2">{r.summary ?? (r.name ? r.jobLabel : 'Listen to the message')}</span>
+          {r.fault && <span className="block truncate text-sm font-bold text-van" data-testid="fault-line">{r.fault}</span>}
+          {r.seenBefore && <span className="block truncate text-sm font-bold text-ochre-ink" data-testid="seen-before">{seenBeforeNote(r.seenBefore)}</span>}
+          <span className="mt-0.5 flex items-center gap-x-2.5 overflow-hidden text-[13px] whitespace-nowrap text-dim">
             <FlagBadges flags={flags} />
-            {r.outcode && <span>{r.outcode}{r.areaName ? ` ${r.areaName}` : ''}</span>}
-            <span>{whenLabel(r.createdAt)}</span>
+            {r.outcode && <span className="truncate">{r.outcode}{r.areaName ? ` ${r.areaName}` : ''}</span>}
+            <span className="shrink-0">{whenLabel(r.createdAt)}</span>
           </span>
-        </span>
-        <span className="flex items-center py-3 pr-4 pl-1.5">
-          {r.travelMinutes !== null || r.band === 'outside' ? <TravelMinutes band={r.band} minutes={r.travelMinutes} /> : null}
         </span>
       </Link>
     </li>
@@ -99,7 +99,7 @@ function GroupedInbox({ eng, rows, week, newCount, all }: { eng: Awaited<ReturnT
             const shown = cut ? grp.items.slice(0, FIRST_FEW) : grp.items;
             return (
               <section key={grp.key} aria-labelledby={`group-${grp.key}`} data-testid={`group-${grp.key}`}>
-                <h2 id={`group-${grp.key}`} className={`px-[18px] pt-4 pb-1.5 font-cond text-[17px] font-bold tracking-[0.06em] uppercase ${grp.key === 'urgent' ? 'text-alarm' : 'text-van-2'}`}>
+                <h2 id={`group-${grp.key}`} className={`sticky top-0 z-10 border-b border-steel bg-cream px-[18px] pt-3 pb-1.5 font-cond text-[17px] font-bold tracking-[0.06em] uppercase ${grp.key === 'urgent' ? 'text-alarm' : 'text-van-2'}`}>
                   {grp.title} <span className="text-dim">· {grp.items.length}</span>
                 </h2>
                 <ul className="bg-white">{shown.map((r) => <InboxRowItem key={r.id} r={r} />)}</ul>

@@ -158,7 +158,7 @@ const check = (id, name, ok, detail = '') => { results.push({ id, name, ok, deta
   const listed = await g.getByTestId('inbox-list').waitFor({ timeout: 10000 }).then(() => true, () => false);
   const listText = listed ? await g.getByTestId('inbox-list').innerText() : '';
   check('I1', 'Demo login → inbox lists enquiries', listed && listText.includes('SE3 Blackheath'), '');
-  check('I2', 'Postcode reply updated the tap enquiry (Sam, SE3 Blackheath, 14 min)', /Sam[\s\S]*SE3 Blackheath[\s\S]*14\s*min/.test(listText));
+  check('I2', 'Postcode reply updated the tap enquiry (Sam, SE3 Blackheath, 14 min)', /14\s*min[\s\S]{0,200}Sam[\s\S]{0,80}SE3 Blackheath/.test(listText));
   // The demo data has its own Tom Reed too, so open the one this run made: it's the one with the customer's photo.
   const toms = g.getByTestId('inbox-list').locator('a', { hasText: 'Tom Reed' });
   for (let i = 0, n = await toms.count(); i < n; i++) {

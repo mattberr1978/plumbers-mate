@@ -19,7 +19,12 @@ export const PIPE_BG: Record<PipeTone, string> = {
 };
 
 /** Big condensed "12 min" for the right-hand edge of a row. */
-export function TravelMinutes({ band, minutes }: { band: TravelBand; minutes: number | null }) {
+export function TravelMinutes({ band, minutes, compact = false }: { band: TravelBand; minutes: number | null; compact?: boolean }) {
+  if (compact) {
+    if (band === 'outside') return <span className="shrink-0 text-sm text-dim">Outside area</span>;
+    if (minutes === null) return null;
+    return <span className="shrink-0 font-cond text-xl leading-none font-semibold">{minutes} <span className="font-sans text-[13px] font-normal text-dim">min</span></span>;
+  }
   if (band === 'outside') return <span className="text-right text-sm leading-tight text-dim">Outside<br />area</span>;
   if (minutes === null) return null;
   return (
