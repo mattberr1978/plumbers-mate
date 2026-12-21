@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestDb, type Db } from '@/db/client';
 import { enquiries, type Engineer } from '@/db/schema';
 import { FEATURES } from '@/domain/features';
-import { addProperty, billingAddress, createCustomer, customerForEnquiry, enquiryPrefill, getCustomer, getProperty, listCustomers, listProperties, pickList, propertyAddress, searchCustomers, updateCustomer, updateProperty, CustomerError } from '@/server/customers';
+import { addProperty, billingAddress, createCustomer, customerForEnquiry, enquiryPrefill, getCustomer, getProperty, listCustomers, listProperties, pickList, propertyAddress, recentCustomerIds, searchCustomers, updateCustomer, updateProperty, CustomerError } from '@/server/customers';
 import { insertEngineer } from '../helpers';
 
 let db: Db; let eng: Engineer;
@@ -175,5 +175,15 @@ describe('from an enquiry', () => {
     const other = await make(true);
     const e = await enq(other);
     expect(await enquiryPrefill(db, eng.id, e.id)).toBeNull();
+  });
+});
+
+describe('recentCustomerIds', () => {
+  it('puts the most recently used first and stops at the limit', async () => {
+    const a = await createCustomer(db, eng, { name: 'Ann' });
+    const b = await createCustomer(db, eng, { name: 'Bea' });
+    const c = await createCustomer(db, eng, { name: 'Cal' });
+    expect(await recentCustomerIds(db, eng.id, 2)).toEqual([c.id, b.id]);
+    expect(await recentCustomerIds(db, eng.id)).toEqual([c.id, b.id, a.id]);
   });
 });

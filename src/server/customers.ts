@@ -220,6 +220,21 @@ export async function allCustomersAz(db: Db, engId: string, limit = 300): Promis
   };
 }
 
+/**
+ * The customers used most recently, newest first (Assumed: "used" = added, or a job/enquiry linked to them last
+ * changed). Used by "Add a job" to put the likely people above the A–Z list.
+ */
+export async function recentCustomerIds(db: Db, engId: string, limit = 8): Promise<string[]> {
+  const rows = await withTenant(db, engId, async (tx) => {
+    const cs = await tx.select({ id: customers.id, at: customers.createdAt }).from(customers);
+    const es = await tx.select({ id: enquiries.customerId, at: enquiries.updatedAt }).from(enquiries).where(sql`${enquiries.customerId} is not null`);
+    const last = new Map<string, number>(cs.map((c) => [c.id, c.at.getTime()]));
+    for (const e of es) if (e.id && e.at.getTime() > (last.get(e.id) ?? 0)) last.set(e.id, e.at.getTime());
+    return [...last.entries()];
+  });
+  return rows.sort((a, b) => b[1] - a[1]).slice(0, limit).map(([id]) => id);
+}
+
 /** The customer already saved from this enquiry, if there is one. */
 export async function customerForEnquiry(db: Db, engId: string, enquiryId: string): Promise<Customer | null> {
   if (!UUID.test(enquiryId)) return null;
