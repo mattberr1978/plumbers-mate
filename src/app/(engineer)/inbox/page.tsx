@@ -76,10 +76,10 @@ function GroupedInbox({ eng, rows, week, newCount, all }: { eng: Awaited<ReturnT
   const toCall = rows.filter((r) => !r.waiting).length;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <header className="flex items-center justify-between gap-3 bg-van px-[18px] pt-3 pb-4 text-white">
+      <header className="flex items-center justify-between gap-3 px-4 pt-5 pb-2 text-van">
         <div className="min-w-0">
-          <h1 className="truncate font-cond text-[30px] leading-tight font-bold tracking-[0.01em]">{eng.businessName}</h1>
-          <p className="mt-0.5 text-base text-van-mute" data-testid="to-call-back"><b className="text-white">{toCall} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}</p>
+          <h1 className="truncate font-cond text-[32px] leading-tight font-bold tracking-[0.01em]">{eng.businessName}</h1>
+          <p className="text-[15px] text-dim" data-testid="to-call-back"><b className="text-van">{toCall} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <NewJobButton from="inbox" />
@@ -145,16 +145,16 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <header className="bg-van px-[18px] pt-3 pb-4 text-white">
-        <div className="flex items-baseline justify-between gap-3">
-          <h1 className="truncate font-cond text-[30px] leading-tight font-bold tracking-[0.01em]">{eng.businessName}</h1>
+      <header className="px-4 pt-5 pb-2 text-van">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="truncate font-cond text-[32px] leading-tight font-bold tracking-[0.01em]">{eng.businessName}</h1>
           <div className="flex shrink-0 items-center gap-3">
             <NewJobButton from="inbox" />
-            <form action={logoutAction}><button className="min-h-8 text-[15px] text-van-mute underline underline-offset-[3px]">Log out</button></form>
+            <form action={logoutAction}><button className="min-h-11 text-[15px] text-cold-ink">Log out</button></form>
           </div>
         </div>
-        <p className="mt-0.5 text-base text-van-mute">
-          <b className="text-white">{rows.length} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}
+        <p className="text-[15px] text-dim">
+          <b className="text-van">{rows.length} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}
         </p>
         <StatusBar eng={eng} now={new Date()} />
       </header>

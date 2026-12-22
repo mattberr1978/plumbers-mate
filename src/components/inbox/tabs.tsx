@@ -27,15 +27,18 @@ export function AppTabs({ eng, active, newCount = 0 }: { eng: Engineer; active: 
     { key: 'more', href: '/inbox/more', label: five ? 'More' : 'Settings', Icon: five ? Menu : Cog, show: true },
   ].filter((t) => t.show);
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-steel bg-white pb-[max(env(safe-area-inset-bottom),12px)]">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-white/90 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-xl backdrop-saturate-150">
       <ul className="mx-auto flex max-w-lg">
         {tabs.map(({ key, href, label, Icon }) => {
           const on = key === lit;
           return (
             <li key={key} className="flex-1">
-              <Link href={href} aria-current={on ? 'page' : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 ${five ? 'text-[12.5px]' : 'text-[13.5px]'} ${on ? 'font-bold text-van' : 'text-dim'}`}>
-                <Icon aria-hidden strokeWidth={2.2} className={`size-[22px] ${on ? 'text-ochre' : ''}`} />
-                <span>{label}{key === 'inbox' && newCount > 0 && <span className="ml-1 rounded-full bg-alarm px-1.5 text-xs font-bold text-white" aria-label={`${newCount} new`}>{newCount}</span>}</span>
+              <Link href={href} aria-current={on ? 'page' : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[13px] ${on ? 'font-semibold text-cold-ink' : 'font-medium text-dim'}`}>
+                <Icon aria-hidden strokeWidth={on ? 2.4 : 2} fill={on ? 'currentColor' : 'none'} fillOpacity={on ? 0.2 : 0} className="size-6" />
+                <span>{label}</span>
+                {key === 'inbox' && newCount > 0 && (
+                  <span className="absolute top-1 left-[calc(50%+6px)] flex h-5 min-w-5 items-center justify-center rounded-full bg-alarm px-1.5 text-[13px] leading-none font-bold text-white" aria-label={`${newCount} new`}>{newCount}</span>
+                )}
               </Link>
             </li>
           );
@@ -45,16 +48,16 @@ export function AppTabs({ eng, active, newCount = 0 }: { eng: Engineer; active: 
   );
 }
 
-/** Slate page header used across the app. */
+/** AP1: page header – a large title on the background colour, the back link above it in the accent colour, an optional action on the right. */
 export function AppHeader({ title, sub, back, right }: { title: string; sub?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode }) {
   return (
-    <header className="bg-van px-[18px] pt-3 pb-4 text-white">
-      {back && <Link href={back.href} className="mb-1 inline-flex min-h-8 items-center text-[15px] text-van-mute" aria-label={`Back to ${back.label}`}>‹ {back.label}</Link>}
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="min-w-0 truncate font-cond text-[30px] leading-tight font-bold tracking-[0.01em]" title={title}>{title}</h1>
+    <header className="px-4 pt-3 pb-2 text-van">
+      {back && <Link href={back.href} className="-ml-1 inline-flex min-h-11 items-center px-1 text-[17px] text-cold-ink" aria-label={`Back to ${back.label}`}>‹ {back.label}</Link>}
+      <div className={`flex items-center justify-between gap-3 ${back ? '' : 'pt-2'}`}>
+        <h1 className="min-w-0 truncate font-cond text-[32px] leading-tight font-bold tracking-[0.01em]" title={title}>{title}</h1>
         {right}
       </div>
-      {sub && <div className="mt-0.5 text-base text-van-mute">{sub}</div>}
+      {sub && <div className="text-[15px] leading-snug text-dim">{sub}</div>}
     </header>
   );
 }

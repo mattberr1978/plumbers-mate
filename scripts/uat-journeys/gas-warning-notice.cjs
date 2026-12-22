@@ -4,6 +4,7 @@ module.exports = async ({ BASE, g, check }) => {
   const draw = async (testId) => {
     const pad = g.getByTestId(testId);
     await pad.waitFor({ timeout: 10000 });
+    await pad.scrollIntoViewIfNeeded(); // the mouse only draws on what is on screen
     const box = await pad.boundingBox();
     await g.mouse.move(box.x + 20, box.y + 40); await g.mouse.down();
     await g.mouse.move(box.x + 100, box.y + 100, { steps: 5 }); await g.mouse.move(box.x + 180, box.y + 50, { steps: 5 }); await g.mouse.up();
