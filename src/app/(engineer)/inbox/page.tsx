@@ -87,8 +87,14 @@ function GroupRow({ r }: { r: InboxRow }) {
             {r.travelMinutes !== null || r.band === 'outside' ? <TravelMinutes band={r.band} minutes={r.travelMinutes} compact /> : null}
           </span>
           <span className="block truncate text-[15px] leading-snug text-dim">{r.summary ?? (r.name ? r.jobLabel : 'Listen to the message')}</span>
-          {r.fault && <span className="block truncate text-[13px] font-semibold text-van" data-testid="fault-line">{r.fault}</span>}
-          {r.seenBefore && <span className="block truncate text-[13px] font-semibold text-ochre-ink" data-testid="seen-before">{seenBeforeNote(r.seenBefore)}</span>}
+          {/* The fault code and "seen before" share one line, so no row grows past four lines. */}
+          {(r.fault || r.seenBefore) && (
+            <span className="block truncate text-[13px] font-semibold">
+              {r.fault && <span className="text-van" data-testid="fault-line">{r.fault}</span>}
+              {r.fault && r.seenBefore && <span className="text-dim"> · </span>}
+              {r.seenBefore && <span className="text-ochre-ink" data-testid="seen-before">{seenBeforeNote(r.seenBefore)}</span>}
+            </span>
+          )}
           <span className="mt-0.5 flex items-center gap-x-2 overflow-hidden text-[13px] whitespace-nowrap text-dim">
             <FlagBadges flags={flags} />
             {r.outcode && <span className="truncate">{r.outcode}{r.areaName ? ` ${r.areaName}` : ''}</span>}
