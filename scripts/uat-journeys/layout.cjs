@@ -26,11 +26,11 @@ module.exports = async ({ BASE, g, check, setCaller, text }) => {
   const title = await callBack.locator('h2').innerText();
   const total = Number((title.match(/(\d+)\s*$/) || [])[1] || 0);
   const before = await callBack.locator('li').count();
-  let expands = total <= 5 ? before === total : false;
-  if (total > 5) {
+  let expands = total <= 4 ? before === total : false;
+  if (total > 4) {
     await g.getByTestId('show-all').click();
     await g.waitForURL(/all=1/, { timeout: 10000 }).catch(() => {});
-    expands = before === 5 && (await g.getByTestId('group-callBack').locator('li').count()) === total;
+    expands = before === 4 && (await g.getByTestId('group-callBack').locator('li').count()) === total;
   }
   check('LY2', 'Inbox grouped Urgent → Big jobs → To call back → Waiting; the gas smell is under Urgent; Show all lists the rest', inOrder && gasUrgent && expands, `${order.join(',')} | gas urgent: ${gasUrgent} | ${before} of ${total}`);
 

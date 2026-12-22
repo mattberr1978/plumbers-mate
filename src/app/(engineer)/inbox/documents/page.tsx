@@ -35,7 +35,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       <DateFilter path="/inbox/documents" chips={CHIPS} state={sp} search="Customer, address or number" resultCount={docs.length} active={active} />
       <div className="space-y-3 px-[10px] pt-3">
         {!biz && (
-          <p className="rounded-[12px] bg-white p-4">First, <Link href="/inbox/settings/business" className="font-bold underline">fill in your business details</Link>. They go at the top of every document.</p>
+          <p className="rounded-[12px] bg-white p-4">First, <Link href="/inbox/settings/business/start" className="font-bold underline">fill in your business details</Link>. They go at the top of every document.</p>
         )}
         {docs.length === 0 && !active && <p className="px-2 text-dim">Nothing here yet.</p>}
         <ul data-testid="documents-list" className="overflow-hidden rounded-[14px] bg-white">

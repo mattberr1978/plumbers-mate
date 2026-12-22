@@ -90,7 +90,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
             {inv.jobAddress && <span className="block text-dim">Job address: {inv.jobAddress}</span>}
           </div>
         )}
-        {!hasBusiness && <p role="status" className="rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]"><b className="block">Add your business details</b>Your company name, address{d.type === 'invoice' ? ' and bank details' : ' and Gas Safe licence'} aren’t on this yet. <Link href="/inbox/settings/business" className="font-bold underline">Add them</Link> – they’ll print on every document.</p>}
+        {!hasBusiness && <p role="status" className="rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]"><b className="block">Add your business details</b>Your company name, address{d.type === 'invoice' ? ' and bank details' : ' and Gas Safe licence'} aren’t on this yet. <Link href="/inbox/settings/business/start" className="font-bold underline">Add them</Link> – they’ll print on every document.</p>}
         <a href={`/inbox/documents/${d.id}/pdf`} className={`${btn} bg-ochre text-van`}>Open the PDF</a>
         {inv && d.status === 'draft' && <Link href={`/inbox/invoices/${d.id}/edit`} className={`${btn} border-2 border-van bg-white text-van`}>Change the lines</Link>}
         {inv && d.status === 'sent' && isOverdue(inv.dueDate, systemClock.now()) && (

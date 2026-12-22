@@ -1,5 +1,5 @@
 // "+ Add a job" on a day: pick who it's for – a job waiting in the inbox (booked straight onto that day), a new
-// customer, or anyone from the full A–Z list – on one short page.
+// customer, a recent customer, or anyone by letter or search – on one short page.
 module.exports = async ({ BASE, g, check }) => {
   const wait = (loc, ms = 10000) => loc.waitFor({ timeout: ms }).then(() => true, () => false);
   const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
@@ -7,22 +7,28 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByTestId('day-add').getByRole('link', { name: '+ Add a job' }).click();
   const page = await wait(g.getByTestId('add-new-customer'));
   const inboxRows = await g.getByTestId('add-from-inbox').locator('a').count();
-  const customerRows = await g.getByTestId('add-pick-customer').locator('a').count();
-  check('AJ1', 'Add a job from a day: + New customer, jobs waiting in the inbox, and every customer (not just the last 5)',
-    page && inboxRows > 0 && customerRows > 5, JSON.stringify({ page, inboxRows, customerRows }));
-
-  // UX1: recent customers first, a letter bar (empty letters greyed), and the page up to the A–Z list is short.
   const recentRows = await g.getByTestId('add-recent-customers').locator('a').count();
   const bar = await g.evaluate(() => { const n = document.querySelector('[data-testid=add-letter-bar]'); return n ? { live: n.querySelectorAll('a').length, grey: n.querySelectorAll('[data-empty]').length } : null; });
-  const azTop = await g.evaluate(() => { const h = document.getElementById('customers'); return h ? h.getBoundingClientRect().top + window.scrollY : -1; });
-  const vh = await g.evaluate(() => window.innerHeight);
-  check('AJ4', 'Add a job: up to 8 recent customers first, a letter bar with empty letters greyed, A–Z list starts within 1.5 screens',
-    recentRows > 0 && recentRows <= 8 && !!bar && bar.live > 0 && bar.grey > 0 && azTop > 0 && azTop < vh * 1.5, JSON.stringify({ recentRows, bar, azTop, vh }));
+  const closedList = await g.getByTestId('add-pick-customer').count();
+  const screens = await g.evaluate(() => document.body.scrollHeight / window.innerHeight);
+  check('AJ1', 'Add a job from a day: + New customer, up to 3 inbox jobs, up to 8 recent customers, a letter bar – and no long list, under 2 screens',
+    page && inboxRows > 0 && inboxRows <= 3 && recentRows > 0 && recentRows <= 8 && !!bar && bar.live > 0 && bar.grey > 0 && closedList === 0 && screens < 2,
+    JSON.stringify({ page, inboxRows, recentRows, bar, closedList, screens }));
+
+  // Tapping a letter opens just that letter's customers, under the bar.
   const letter = g.getByTestId('add-letter-bar').locator('a').first();
-  const target = (await letter.getAttribute('href')) ?? '';
+  const l = (await letter.textContent()).trim();
   await letter.click();
-  const jumped = await g.evaluate((id) => { const el = document.getElementById(id); return !!el && Math.abs(el.getBoundingClientRect().top) < 200; }, target.slice(1));
-  check('AJ5', 'Tapping a letter jumps to that letter in the list', jumped, JSON.stringify({ target, jumped }));
+  await wait(g.getByTestId('add-pick-customer'));
+  const names = await g.getByTestId('add-pick-customer').locator('b').allTextContents();
+  const current = await g.getByTestId('add-letter-bar').locator('[aria-current]').textContent().catch(() => '');
+  check('AJ4', 'Tap a letter → only that letter\'s customers, the letter shown as picked', names.length > 0 && names.every((n) => n.trim().toUpperCase().startsWith(l)) && current.trim() === l, JSON.stringify({ l, names, current }));
+
+  // Search still finds anyone.
+  await g.goto(`${BASE}/inbox/jobs/day/${day}/add?q=${encodeURIComponent(names[0].split(' ')[0])}`);
+  const hits = await g.getByTestId('add-pick-customer').locator('a').count();
+  check('AJ5', 'Search on Add a job finds the customer', hits > 0, JSON.stringify({ hits }));
+  await g.goto(`${BASE}/inbox/jobs/day/${day}/add`);
 
   // An inbox job → its Book it page with that day already picked (no Best fits list to scroll past).
   await g.getByTestId('add-from-inbox').locator('a').first().click();

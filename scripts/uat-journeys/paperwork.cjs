@@ -1,8 +1,8 @@
 // Business details + documents: save details, make a sample document, text it, open the customer's private link, stop the link.
 module.exports = async ({ BASE, g, check }) => {
-  await g.goto(`${BASE}/inbox/settings/business`);
-  await g.getByRole('button', { name: 'Save my details' }).waitFor({ timeout: 10000 });
-  await g.getByRole('button', { name: 'Save my details' }).click();
+  await g.goto(`${BASE}/inbox/settings/business/your-business`);
+  await g.getByRole('button', { name: 'Save', exact: true }).waitFor({ timeout: 10000 });
+  await g.getByRole('button', { name: 'Save', exact: true }).click();
   const saved = await g.getByText('Saved ✓').waitFor({ timeout: 10000 }).then(() => true, () => false);
   check('PW1', 'Paperwork: business details save', saved);
 

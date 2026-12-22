@@ -50,8 +50,8 @@ function InboxRowItem({ r }: { r: InboxRow }) {
   );
 }
 
-/** N2: how many To call back rows show before "Show all". */
-const FIRST_FEW = 5;
+/** N2: how many To call back rows show before "Show all" (4 keeps the Inbox to about two phone screens). */
+const FIRST_FEW = 4;
 
 type Week = Awaited<ReturnType<typeof missedCallStats>>;
 
@@ -97,9 +97,24 @@ function GroupedInbox({ eng, rows, week, newCount, all }: { eng: Awaited<ReturnT
           {groups.map((grp) => {
             const cut = grp.key === 'callBack' && !all && grp.items.length > FIRST_FEW;
             const shown = cut ? grp.items.slice(0, FIRST_FEW) : grp.items;
+            const heading = `sticky top-0 z-10 border-b border-steel bg-cream px-[18px] pt-3 pb-1.5 font-cond text-[17px] font-bold tracking-[0.06em] uppercase ${grp.key === 'urgent' ? 'text-alarm' : 'text-van-2'}`;
+            // Waiting on them: nothing to do until they come back, so it stays folded (open it to check on someone).
+            if (grp.key === 'waiting') return (
+              <section key={grp.key} aria-labelledby={`group-${grp.key}`} data-testid={`group-${grp.key}`}>
+                <details className="group" data-testid="waiting-fold">
+                  <summary className="cursor-pointer list-none">
+                    <h2 id={`group-${grp.key}`} className={`${heading} flex items-center justify-between`}>
+                      <span>{grp.title} <span className="text-dim">· {grp.items.length}</span></span>
+                      <span className="font-app text-sm font-normal tracking-normal normal-case text-van underline group-open:hidden">Show</span>
+                    </h2>
+                  </summary>
+                  <ul className="bg-white">{grp.items.map((r) => <InboxRowItem key={r.id} r={r} />)}</ul>
+                </details>
+              </section>
+            );
             return (
               <section key={grp.key} aria-labelledby={`group-${grp.key}`} data-testid={`group-${grp.key}`}>
-                <h2 id={`group-${grp.key}`} className={`sticky top-0 z-10 border-b border-steel bg-cream px-[18px] pt-3 pb-1.5 font-cond text-[17px] font-bold tracking-[0.06em] uppercase ${grp.key === 'urgent' ? 'text-alarm' : 'text-van-2'}`}>
+                <h2 id={`group-${grp.key}`} className={heading}>
                   {grp.title} <span className="text-dim">· {grp.items.length}</span>
                 </h2>
                 <ul className="bg-white">{shown.map((r) => <InboxRowItem key={r.id} r={r} />)}</ul>

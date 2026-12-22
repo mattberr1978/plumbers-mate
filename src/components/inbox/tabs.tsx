@@ -51,7 +51,7 @@ export function AppHeader({ title, sub, back, right }: { title: string; sub?: Re
     <header className="bg-van px-[18px] pt-3 pb-4 text-white">
       {back && <Link href={back.href} className="mb-1 inline-flex min-h-8 items-center text-[15px] text-van-mute" aria-label={`Back to ${back.label}`}>‹ {back.label}</Link>}
       <div className="flex items-baseline justify-between gap-3">
-        <h1 className="font-cond text-[30px] leading-tight font-bold tracking-[0.01em]">{title}</h1>
+        <h1 className="min-w-0 truncate font-cond text-[30px] leading-tight font-bold tracking-[0.01em]" title={title}>{title}</h1>
         {right}
       </div>
       {sub && <div className="mt-0.5 text-base text-van-mute">{sub}</div>}

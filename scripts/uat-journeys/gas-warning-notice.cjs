@@ -8,8 +8,8 @@ module.exports = async ({ BASE, g, check }) => {
     await g.mouse.move(box.x + 20, box.y + 40); await g.mouse.down();
     await g.mouse.move(box.x + 100, box.y + 100, { steps: 5 }); await g.mouse.move(box.x + 180, box.y + 50, { steps: 5 }); await g.mouse.up();
   };
-  await g.goto(`${BASE}/inbox/settings/business`);
-  await g.getByRole('button', { name: 'Save my details' }).click();
+  await g.goto(`${BASE}/inbox/settings/business/your-business`);
+  await g.getByRole('button', { name: 'Save', exact: true }).click();
   await wait(g.getByText('Saved ✓'));
 
   // 1. From an unsafe appliance on a record.

@@ -2,8 +2,8 @@
 module.exports = async ({ BASE, g, check }) => {
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
   // The business details go at the top of every record (journeys run in file-name order, so save them here).
-  await g.goto(`${BASE}/inbox/settings/business`);
-  await g.getByRole('button', { name: 'Save my details' }).click();
+  await g.goto(`${BASE}/inbox/settings/business/your-business`);
+  await g.getByRole('button', { name: 'Save', exact: true }).click();
   await wait(g.getByText('Saved ✓'));
   // "Who's it for?" – a new landlord and their first property, saved as a customer in the same step.
   await g.goto(`${BASE}/inbox/certificates`);
