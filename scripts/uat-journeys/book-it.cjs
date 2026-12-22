@@ -16,7 +16,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   const booked = await box.innerText();
   let t = await textsTo('+447700900813');
   const confirm = t.filter((x) => /you're booked for .* morning\. Gary will text when they're on their way/.test(x));
-  check('BK1', 'Book it: pick tomorrow morning → "Booked:" shown and the customer gets a confirmation text', /Booked: \w{3} \d+ \w{3}, morning/.test(booked) && confirm.length === 1, booked.slice(0, 80));
+  check('BK1', 'Book it: pick tomorrow morning → "Booked:" shown and the customer gets a confirmation text', /Booked(:| for) \w{3} \d+ \w{3}, morning/.test(booked) && confirm.length === 1, booked.slice(0, 80));
 
   // B5: Book it saved them as a customer too (the call gave a name and address, so "Save" was ticked).
   const saved = await g.getByTestId('saved-customer').first().innerText().catch(() => '');
@@ -30,7 +30,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await g.getByRole('link', { name: 'Change' }).click();
   await g.getByText('Afternoon 12–5').click();
   await g.getByRole('button', { name: 'Save the change' }).click();
-  await g.getByText(/Booked: .*afternoon/).waitFor({ timeout: 10000 });
+  await g.getByText(/Booked(:| for) .*afternoon/).waitFor({ timeout: 10000 });
   t = await textsTo('+447700900813');
   check('BK3', 'Change: moving to the afternoon updates the booking and texts again', t.filter((x) => /you're booked for/.test(x)).length === 2);
 

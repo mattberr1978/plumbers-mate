@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestDb, withTenant, type Db } from '@/db/client';
-import { bookings, customers, enquiries, properties, type Engineer } from '@/db/schema';
+import { bookings, customers, enquiries, properties, simOutbox, type Engineer } from '@/db/schema';
 import { createFakeProviders, type Providers } from '@/providers';
 import { fixedClock } from '@/domain/time';
 import { createCustomer, customerForEnquiry } from '@/server/customers';
@@ -26,6 +26,21 @@ async function call(over: Partial<typeof enquiries.$inferInsert> = {}) {
   }).returning());
   return e;
 }
+
+describe('Book it: "Text them the booking" switch (AP7)', () => {
+  const texts = async () => (await db.select().from(simOutbox)).map((r) => (r.payload as { body: string }).body).filter((b) => /booked for/.test(b));
+  it('texts the customer by default, as before', async () => {
+    const e = await call();
+    await bookWithCustomer(db, p, eng, e.id, TOMORROW, { kind: 'skip' }, WED);
+    expect(await texts()).toHaveLength(1);
+  });
+  it('switched off: books it without a text', async () => {
+    const e = await call();
+    const b = await bookWithCustomer(db, p, eng, e.id, TOMORROW, { kind: 'skip' }, WED, { text: false });
+    expect(b).toMatchObject({ bookedDate: '2026-12-03', status: 'booked' });
+    expect(await texts()).toHaveLength(0);
+  });
+});
 
 describe('Book it saves the customer too', () => {
   it('a new caller: the boxes are filled from the call, and booking saves them with their address as a property', async () => {

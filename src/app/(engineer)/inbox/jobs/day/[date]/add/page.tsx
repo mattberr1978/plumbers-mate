@@ -11,6 +11,7 @@ import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { CustomerSearchBox } from '@/components/inbox/customer-search';
 import { Highlight } from '@/components/inbox/highlight';
 import { PIPE_BG, pipeTone } from '@/components/inbox/bits';
+import { FoldRow, Group, Row, secondaryBtn } from '@/components/ui/grouped';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Add a job' };
@@ -19,10 +20,11 @@ export const metadata = { title: 'Add a job' };
 const INBOX_SHOWN = 3;
 /** Assumed: the 8 most recently used customers come first, above everyone A–Z. */
 const RECENT_SHOWN = 8;
+/** AP7, Assumed: 5 of them show; the other 3 fold away so A–Z stays on the first screen and a half. */
+const RECENT_OPEN = 5;
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 /** The letter a customer sits under in the A–Z list ('#' for anything that doesn't start with a letter). */
 const letterOf = (name: string) => { const l = name.trim().charAt(0).toUpperCase(); return LETTERS.includes(l) ? l : '#'; };
-const rowCls = 'flex min-h-[52px] items-center gap-3 border-b border-steel bg-white px-4 py-1.5 last:border-b-0';
 
 /**
  * "+ Add a job" on a day: who is it for? Jobs waiting in the inbox first (tap one to book it on this day), then a
@@ -50,102 +52,61 @@ export default async function AddToDayPage({ params, searchParams }: { params: P
   const letterHref = (l: string) => `/inbox/jobs/day/${date}/add?letter=${l === '#' ? 'other' : l}#az`;
   const newJob = (extra: string) => `/inbox/jobs/new?date=${date}${extra}`;
 
+  const inboxRow = (r: (typeof inbox)[number]) => (
+    <Row key={r.id} href={`/inbox/${r.id}/book?pick=${date}`} lead={<span className={`h-8 w-1.5 rounded-full ${PIPE_BG[pipeTone(r.flags, r.urgency)]}`} />}
+      title={r.name ?? 'No name yet'} sub={[r.jobLabel, r.areaName ?? r.outcode].filter(Boolean).join(' · ')} />
+  );
+  const recentRow = ({ customer: x, place }: (typeof recent)[number]) => <Row key={x.id} href={newJob(`&customer=${x.id}`)} title={x.name} sub={place ?? undefined} />;
+  const list = 'divide-y divide-steel/70';
+
   return (
-    <main className="mx-auto min-h-dvh max-w-lg pb-28">
+    <main className="mx-auto min-h-dvh max-w-lg pb-24">
       <AppHeader title="Add a job" sub={`on ${label}`} back={{ href: `/inbox/jobs/day/${date}`, label: label === 'today' ? 'Today' : label }} />
-      <div className="space-y-2 px-[18px] pt-3">
-        <Link href={newJob('&new=1')} className="flex min-h-14 items-center justify-center rounded-[12px] bg-van font-cond text-[20px] font-bold text-white" data-testid="add-new-customer">+ New customer</Link>
+      <div className="space-y-2 px-4 pt-4">
+        <Link href={newJob('&new=1')} className={secondaryBtn} data-testid="add-new-customer">+ New customer</Link>
         {customersOn && <CustomerSearchBox q={q} placeholder="Find a customer – name, street, postcode" />}
       </div>
 
       {inbox.length > 0 && (
-        <section className="pt-3" aria-labelledby="from-inbox">
-          <h2 id="from-inbox" className="px-[18px] pb-1 font-cond text-[20px] font-bold">Waiting in your inbox <span className="font-app text-base font-normal text-dim">· tap to book on {label}</span></h2>
-          <ul className="border-y border-steel" data-testid="add-from-inbox">
-            {inbox.slice(0, INBOX_SHOWN).map((r) => (
-              <li key={r.id}>
-                <Link href={`/inbox/${r.id}/book?pick=${date}`} className={rowCls}>
-                  <span aria-hidden className={`h-8 w-1.5 shrink-0 rounded-full ${PIPE_BG[pipeTone(r.flags, r.urgency)]}`} />
-                  <span className="min-w-0 flex-1">
-                    <b className="block truncate">{r.name ?? 'No name yet'}</b>
-                    <span className="block truncate text-[14.5px] text-dim">{[r.jobLabel, r.areaName ?? r.outcode].filter(Boolean).join(' · ')}</span>
-                  </span>
-                  <span aria-hidden className="text-dim">›</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <Group title="Waiting in your inbox">
+          <div className={list} data-testid="add-from-inbox">{inbox.slice(0, INBOX_SHOWN).map(inboxRow)}</div>
           {inbox.length > INBOX_SHOWN && (
-            <details className="group" data-testid="add-from-inbox-more">
-              <summary className="flex min-h-12 cursor-pointer items-center px-[18px] font-bold text-van underline group-open:hidden">Show all {inbox.length} waiting</summary>
-              <ul className="border-b border-steel">
-                {inbox.slice(INBOX_SHOWN).map((r) => (
-                  <li key={r.id}>
-                    <Link href={`/inbox/${r.id}/book?pick=${date}`} className={rowCls}>
-                      <span aria-hidden className={`h-8 w-1.5 shrink-0 rounded-full ${PIPE_BG[pipeTone(r.flags, r.urgency)]}`} />
-                      <span className="min-w-0 flex-1">
-                        <b className="block truncate">{r.name ?? 'No name yet'}</b>
-                        <span className="block truncate text-[14.5px] text-dim">{[r.jobLabel, r.areaName ?? r.outcode].filter(Boolean).join(' · ')}</span>
-                      </span>
-                      <span aria-hidden className="text-dim">›</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
+            <FoldRow testId="add-from-inbox-more" title={`Show all ${inbox.length} waiting`}>
+              <div className={list}>{inbox.slice(INBOX_SHOWN).map(inboxRow)}</div>
+            </FoldRow>
           )}
-        </section>
+        </Group>
       )}
 
       {customersOn && recent.length > 0 && (
-        <section className="pt-3" aria-labelledby="recent">
-          <h2 id="recent" className="px-[18px] pb-1 font-cond text-[20px] font-bold">Recent customers</h2>
-          <ul className="border-y border-steel" data-testid="add-recent-customers">
-            {recent.map(({ customer: x, place }) => (
-              <li key={x.id}>
-                <Link href={newJob(`&customer=${x.id}`)} className={rowCls}>
-                  <span className="min-w-0 flex-1"><b className="block truncate">{x.name}</b>{place && <span className="block truncate text-[14.5px] text-dim">{place}</span>}</span>
-                  <span aria-hidden className="text-dim">›</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Group title="Recent">
+          <div className={list} data-testid="add-recent-customers">{recent.slice(0, RECENT_OPEN).map(recentRow)}</div>
+          {recent.length > RECENT_OPEN && (
+            <FoldRow testId="add-recent-more" title={`${recent.length - RECENT_OPEN} more`}>
+              <div className={list}>{recent.slice(RECENT_OPEN).map(recentRow)}</div>
+            </FoldRow>
+          )}
+        </Group>
       )}
 
       {customersOn && (
-        <section className="pt-3" aria-labelledby="customers">
-          <h2 id="customers" className="px-[18px] pb-1 font-cond text-[20px] font-bold">{searching ? `Customers matching “${q!.trim()}”` : letter ? `Customers – ${letter}` : 'Everyone else – tap a letter'}</h2>
+        <Group title={searching ? `Matching “${q!.trim()}”` : letter ? `Everyone – ${letter}` : 'Everyone – tap a letter'}
+          footer={searching && found.length === 0 ? <>No one matches – tap <b>+ New customer</b>.</> : !searching && all.customers.length === 0 ? <>No customers yet – tap <b>+ New customer</b>.</> : all.more && letter ? 'Showing the first 300 – search to find anyone else.' : undefined}>
           {!searching && all.customers.length > 0 && (
-            <nav id="az" aria-label="Show customers by letter" data-testid="add-letter-bar" className="grid scroll-mt-2 grid-cols-9 border-y border-steel bg-white">
+            <nav id="az" aria-label="Show customers by letter" data-testid="add-letter-bar" className="grid scroll-mt-2 grid-cols-9">
               {[...LETTERS, '#'].filter((l) => l !== '#' || present.has('#')).map((l) => present.has(l)
-                ? <Link key={l} href={letterHref(l)} aria-current={l === letter ? 'true' : undefined} className={`flex min-h-11 items-center justify-center font-bold ${l === letter ? 'bg-van text-white' : 'text-van'}`}>{l}</Link>
-                : <span key={l} aria-hidden data-empty className="flex min-h-11 items-center justify-center text-steel">{l}</span>)}
+                ? <Link key={l} href={letterHref(l)} aria-current={l === letter ? 'true' : undefined} className={`flex min-h-11 items-center justify-center text-[17px] font-semibold ${l === letter ? 'rounded-full bg-van text-white' : 'text-cold-ink'}`}>{l}</Link>
+                : <span key={l} aria-hidden data-empty className="flex min-h-11 items-center justify-center text-[17px] text-steel">{l}</span>)}
             </nav>
           )}
-          {(searching || letter) && <ul className="border-y border-steel" data-testid="add-pick-customer">
-            {searching
-              ? found.map(({ customer: x, properties }) => (
-                <li key={x.id}>
-                  <Link href={newJob(`&customer=${x.id}`)} className={rowCls}>
-                    <span className="min-w-0 flex-1"><b className="block truncate"><Highlight text={x.name} q={q} /></b>{properties[0] && <span className="block truncate text-[14.5px] text-dim">{propertyAddress(properties[0])}</span>}</span>
-                    <span aria-hidden className="text-dim">›</span>
-                  </Link>
-                </li>
-              ))
-              : ofLetter.map(({ customer: x, place }) => (
-                <li key={x.id}>
-                  <Link href={newJob(`&customer=${x.id}`)} className={rowCls}>
-                    <span className="min-w-0 flex-1 truncate"><b>{x.name}</b>{place && <span className="text-[14.5px] text-dim"> · {place}</span>}</span>
-                    <span aria-hidden className="text-dim">›</span>
-                  </Link>
-                </li>
-              ))}
-          </ul>}
-          {searching && found.length === 0 && <p className="px-[18px] pt-2 text-dim">No one matches – tap <b>+ New customer</b>.</p>}
-          {!searching && all.customers.length === 0 && <p className="px-[18px] pt-2 text-dim">No customers yet – tap <b>+ New customer</b>.</p>}
-          {all.more && letter && <p className="px-[18px] pt-2 text-sm text-dim">Showing the first 300 – search to find anyone else.</p>}
-        </section>
+          {(searching || letter) && (
+            <div className={list} data-testid="add-pick-customer">
+              {searching
+                ? found.map(({ customer: x, properties }) => <Row key={x.id} href={newJob(`&customer=${x.id}`)} title={<b className="font-semibold"><Highlight text={x.name} q={q} /></b>} sub={properties[0] ? propertyAddress(properties[0]) : undefined} />)
+                : ofLetter.map(({ customer: x, place }) => <Row key={x.id} href={newJob(`&customer=${x.id}`)} title={<b className="font-semibold">{x.name}</b>} sub={place ?? undefined} />)}
+            </div>
+          )}
+        </Group>
       )}
       <AppTabs eng={eng} active="jobs" />
     </main>

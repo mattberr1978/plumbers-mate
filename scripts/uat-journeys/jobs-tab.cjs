@@ -51,7 +51,7 @@ module.exports = async ({ BASE, g, check }) => {
   // N4: the Diary covers two weeks; a job further out is on its own day page (and Find a date).
   await g.goto(`${BASE}/inbox/jobs/day/${ahead}`);
   const later = await g.locator('main').innerText().catch(() => '');
-  check('JB5', 'Book ahead: a job six weeks out can be booked and shows on that day\'s page', /Booked: .*morning/.test(booked) && /Hart/.test(later), later.slice(0, 80));
+  check('JB5', 'Book ahead: a job six weeks out can be booked and shows on that day\'s page', /Booked(:| for) .*morning/.test(booked) && /Hart/.test(later), later.slice(0, 80));
   await g.goto(enquiryUrl);
   await g.getByRole('button', { name: 'Cancel', exact: true }).click();
   await g.getByRole('link', { name: 'Book it' }).waitFor({ timeout: 10000 });

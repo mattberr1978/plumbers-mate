@@ -1,5 +1,6 @@
 'use server';
 
+import { wantsText } from './[id]/book/booking-ui';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
@@ -85,7 +86,7 @@ export async function bookAction(id: string, form: FormData) {
   const date = String(form.get('laterDate') || form.get('date') || '');
   const time = String(form.get('time') ?? '');
   try {
-    await bookWithCustomer(db, getProviders(db), eng, id, { date, slot, time: time || null }, bookWho(form), systemClock);
+    await bookWithCustomer(db, getProviders(db), eng, id, { date, slot, time: time || null }, bookWho(form), systemClock, { text: wantsText(form) });
   } catch (e) {
     redirect(`/inbox/${id}/book?error=${encodeURIComponent((e as Error).message)}`);
   }

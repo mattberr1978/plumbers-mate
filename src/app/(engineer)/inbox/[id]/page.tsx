@@ -1,3 +1,5 @@
+import { bookedLine } from './book/booking-ui';
+import { plainBtn } from '@/components/ui/grouped';
 import Link from 'next/link';
 import { formatPhone } from '@/domain/customer';
 import { notFound } from 'next/navigation';
@@ -232,11 +234,12 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
 
           {booking && !closed && (
             <div className="mt-4 rounded-[16px] border-2 border-go bg-white p-3.5 motion-safe:animate-[slidein_.35s_ease-out]" data-testid="booking-box">
-              <p className="font-cond text-[24px] leading-tight font-bold text-go">Booked: {bookingText(booking)} ✓</p>
+              <p className="font-cond text-[24px] leading-tight font-bold text-go">{sp.booked ? bookedLine(bookingText(booking)) : `Booked: ${bookingText(booking)} ✓`}</p>
+              {/* AP7: after booking, one green line and two quiet links. */}
               {sp.booked && (
-                <div className="mt-2.5 space-y-2" data-testid="just-booked">
-                  <Link href={`/inbox/jobs/day/${booking.bookedDate}`} className="flex min-h-14 items-center justify-center rounded-[12px] bg-van px-3 text-[18px] font-bold text-white" data-testid="see-day">See {booking.bookedDate === londonDate(now) ? 'today' : dayLabel(booking.bookedDate)} in the diary</Link>
-                  <Link href="/inbox/jobs" className="flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel font-bold" data-testid="back-to-diary">Back to the diary</Link>
+                <div className="flex flex-wrap gap-x-4" data-testid="just-booked">
+                  <Link href={`/inbox/jobs/day/${booking.bookedDate}`} className={plainBtn} data-testid="see-day">See the day</Link>
+                  <Link href="/inbox/jobs" className={plainBtn} data-testid="back-to-diary">Back to the diary</Link>
                 </div>
               )}
               {sp.omw === 'sent' && <p className="mt-1 font-bold text-van" role="status">They’ve had your On my way text ✓</p>}
