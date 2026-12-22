@@ -29,10 +29,11 @@ module.exports = async ({ BASE, g, check, setCaller, text }) => {
     there2 && await g.getByTestId('send-via-whatsapp').count() === 0 && await g.getByTestId('send-via-messages').count() === 0
       && await g.getByTestId('send-via-call').count() === 1 && await g.getByTestId('send-via-copy').count() === 1);
 
-  await g.goto(`${BASE}/inbox/customers`);
+  await g.goto(`${BASE}/inbox/customers?q=Dele`); // AP4: a landlord with one home opens on the home, so use one with three
   const link = g.getByTestId('customers-list').locator('a').first();
   if (await wait(link)) {
     await link.click();
+    await g.getByTestId('fold-history').locator('summary').click().catch(() => {}); // AP4: contact details are folded
     const vc = g.getByTestId('customer-vcard');
     const ok = await wait(vc);
     const [dl] = await Promise.all([g.waitForEvent('download', { timeout: 10000 }).catch(() => null), vc.click().catch(() => {})]);

@@ -2,7 +2,7 @@
 import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
-import { documents, enquiries, properties, type Customer, type Document, type Engineer } from '@/db/schema';
+import { bookings, documents, enquiries, properties, type Customer, type Document, type Engineer } from '@/db/schema';
 import { gsrFromContent, kindOf, KIND_LABEL } from '@/domain/gsr';
 import { gasCheckBadge, recordNextStep } from '@/domain/layout-hubs';
 import { londonDate, type Clock } from '@/domain/time';
@@ -21,7 +21,7 @@ export async function hubCustomers(db: Db, engId: string, q: string | undefined)
   return { list: await searchCustomers(db, engId, q), mode: isShortSearch(q) ? 'recent' : 'search' };
 }
 
-export interface CustomerRowInfo { properties: number; badge: 'overdue' | 'due' | null }
+export interface CustomerRowInfo { properties: number; propertyIds: string[]; badge: 'overdue' | 'due' | null }
 
 /** For each customer in the list: how many properties, and whether a gas check is due or overdue on any of them. */
 export async function customerRowInfo(db: Db, eng: Engineer, list: Customer[], clock: Clock): Promise<Map<string, CustomerRowInfo>> {
@@ -35,7 +35,7 @@ export async function customerRowInfo(db: Db, eng: Engineer, list: Customer[], c
   const today = londonDate(clock.now());
   for (const c of list) {
     const mine = props.filter((p) => p.customerId === c.id);
-    out.set(c.id, { properties: mine.length, badge: certs ? gasCheckBadge(mine.map((p) => due.get(p.id)), today) : null });
+    out.set(c.id, { properties: mine.length, propertyIds: mine.map((p) => p.id), badge: certs ? gasCheckBadge(mine.map((p) => due.get(p.id)), today) : null });
   }
   return out;
 }
@@ -45,7 +45,7 @@ const contentCustomer = (d: Document) => {
   return typeof id === 'string' ? id : null;
 };
 
-export interface CustomerJob { id: string; label: string; createdAt: Date; status: string }
+export interface CustomerJob { id: string; label: string; createdAt: Date; status: string; /** AP4: the day it's booked for (YYYY-MM-DD), when it is. */ bookedDate: string | null }
 
 /**
  * A customer's history: their jobs (added for them, saved from, or rung in from their number), their paperwork
@@ -53,10 +53,12 @@ export interface CustomerJob { id: string; label: string; createdAt: Date; statu
  */
 export async function customerHistory(db: Db, engId: string, c: Customer): Promise<{ jobs: CustomerJob[]; docs: Document[]; lastRecord: Map<string, string> }> {
   const match = [eq(enquiries.customerId, c.id), c.enquiryId ? eq(enquiries.id, c.enquiryId) : undefined, c.phone ? eq(enquiries.customerPhone, c.phone) : undefined].filter((x) => x !== undefined);
-  const [rows, docs] = await withTenant(db, engId, (tx) => Promise.all([
+  const [rows, docs, booked] = await withTenant(db, engId, (tx) => Promise.all([
     tx.select().from(enquiries).where(or(...match)).orderBy(desc(enquiries.createdAt)),
     tx.select().from(documents).where(and(inArray(documents.type, ['gas_safety_record', 'service_record', 'invoice']))).orderBy(desc(documents.createdAt)),
+    tx.select({ enquiryId: bookings.enquiryId, bookedDate: bookings.bookedDate }).from(bookings).where(eq(bookings.status, 'booked')),
   ]));
+  const bookedOn = new Map(booked.filter((b) => b.enquiryId).map((b) => [b.enquiryId!, b.bookedDate]));
   const mine = docs.filter((d) => contentCustomer(d) === c.id && d.status !== 'void');
   const lastRecord = new Map<string, string>();
   for (const d of mine) {
@@ -66,7 +68,7 @@ export async function customerHistory(db: Db, engId: string, c: Customer): Promi
     if (!lastRecord.has(propertyId) || r.checkDate > lastRecord.get(propertyId)!) lastRecord.set(propertyId, r.checkDate);
   }
   return {
-    jobs: rows.map((e) => ({ id: e.id, label: inboxLabel(e.jobType, e.source), createdAt: e.createdAt, status: e.status })),
+    jobs: rows.map((e) => ({ id: e.id, label: inboxLabel(e.jobType, e.source), createdAt: e.createdAt, status: e.status, bookedDate: bookedOn.get(e.id) ?? null })),
     docs: mine,
     lastRecord,
   };

@@ -75,15 +75,17 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
 
   // The customer page: big buttons, tenant and next record due, phone as 07700 900341 that rings when tapped.
   await g.goto(`${BASE}/inbox/customers?q=Tara`);
-  await g.getByTestId('customers-list').getByText('Tara Trade').click();
-  await openFold('fold-properties');
+  await g.getByTestId('customers-list').getByText('Tara Trade').first().click();
+  await g.getByRole('link', { name: 'Back to Tara Trade' }).click().catch(() => {}); // AP4: a landlord with one home opens on the home
   await openFold('fold-invoices');
+  await openFold('fold-history');
   const tel = await g.getByTestId('customer-details').locator('a[href="tel:+447700900341"]').innerText().catch(() => '');
   const due = await g.getByTestId('next-due').first().innerText().catch(() => '');
   // N3: with the new layout the record starts from the property (Start gas record) and New invoice sits under Paperwork.
-  const hub = (await g.getByTestId('start-gas-record').count()) > 0;
+  // AP4: Start gas record lives on the property page, one tap from the home row.
+  const hub = (await g.getByTestId('property-card').count()) > 0;
   const buttons = hub
-    ? await wait(g.getByTestId('start-gas-record').first()) && await wait(g.getByRole('link', { name: '+ New invoice' }))
+    ? await wait(g.getByRole('link', { name: '+ New invoice' }))
     : await wait(g.getByRole('link', { name: 'New gas safety record' })) && await wait(g.getByRole('link', { name: 'New invoice' }));
   check('CF5', 'Customer page: phone 07700 900341 tap-to-call, New record / New invoice buttons, tenant and next record due', tel === '07700 900341' && /Next record due/.test(due) && buttons, `${tel} | ${due}`);
 

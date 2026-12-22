@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { searchCustomers } from '@/server/customers';
+import { recentCustomerIds, searchCustomers } from '@/server/customers';
+import type { Customer } from '@/db/schema';
+import { Group, Row, primaryBtn } from '@/components/ui/grouped';
+import { LETTERS, landingPropertyId, letterBar, letterOf } from '@/domain/customer-hub';
 import { KIND_NAMES, formatPhone } from '@/domain/customer';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
@@ -18,56 +21,68 @@ export const metadata = { title: 'Customers and landlords' };
 
 /** N3: rows shown per group before "Show all". */
 const FIRST = 5;
+/** AP4: the people you dealt with last. */
+const RECENT = 4;
 
-export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; all?: string }> }) {
-  const { q, all } = await searchParams;
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; all?: string; letter?: string }> }) {
+  const { q, all, letter: letterParam } = await searchParams;
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'paperwork')) notFound();
   const db = await getDb();
   if (layoutOn(eng)) {
-    // N3: the Customers tab – search on top, then Landlords and agents and Homeowners, each row with properties and gas check due.
+    // AP4: search on top, then Recent, Landlords and agents, and Everyone (one letter at a time) as grouped rows.
     const { list, mode } = await hubCustomers(db, eng.id, q);
-    const searching = mode === 'search';
+    const searching = mode !== 'all';
     const info = await customerRowInfo(db, eng, list, systemClock);
-    const groups = groupCustomers(list);
+    const groups = groupCustomers(list).filter((g) => g.key === 'landlords');
+    const recentIds = searching ? [] : await recentCustomerIds(db, eng.id, RECENT);
+    const recent = recentIds.map((id) => list.find((c) => c.id === id)).filter((c): c is Customer => !!c);
+    const letter = letterParam === 'other' ? '#' : LETTERS.includes(letterParam ?? '') ? letterParam! : null;
+    const ofLetter = letter ? list.filter((c) => letterOf(c.name) === letter) : [];
+    const bar = letterBar(list.map((c) => c.name));
+    const rowFor = (c: Customer) => {
+      const r = info.get(c.id);
+      const landing = landingPropertyId(c.kind, r?.propertyIds ?? []);
+      return (
+        <Row key={c.id} href={landing ? `/inbox/customers/${c.id}/property/${landing}` : `/inbox/customers/${c.id}`}
+          title={<Highlight text={c.name} q={q} />}
+          sub={<Highlight text={[KIND_NAMES[c.kind], formatPhone(c.phone), c.billingPostcode].filter(Boolean).join(' · ')} q={q} />}
+          value={r?.badge ? <span data-testid="gas-due-badge" className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${r.badge === 'overdue' ? 'bg-alarm text-white' : 'bg-ochre-soft text-ochre-ink'}`}>{r.badge === 'overdue' ? 'Overdue' : 'Check due'}</span> : undefined} />
+      );
+    };
     return (
       <main className="mx-auto min-h-dvh max-w-lg pb-28">
-        <AppHeader title="Customers" sub="Landlords, agents and homeowners, and their properties" />
-        <div className="space-y-4 px-[18px] pt-4">
+        <AppHeader title="Customers" />
+        <div className="space-y-3 px-4 pt-3">
           <CustomerSearchBox q={q} />
-          {mode === 'recent' && <p className="text-sm text-dim">Type 3 or more letters to search. Your most recent customers:</p>}
-          {list.length === 0 && (searching
-            ? <p className="text-dim">No one called <b>{q!.trim()}</b> – <Link href={`/inbox/customers/new?name=${encodeURIComponent(q!.trim())}`} className="font-bold text-van underline">Add them as a new customer</Link></p>
-            : <p className="rounded-[12px] bg-white p-4 text-center text-[17px]" data-testid="customers-empty">No customers yet – add the landlords and homeowners you work for, and their gas checks come round on their own.</p>)}
-          <Link href="/inbox/customers/new" className="flex min-h-14 w-full items-center justify-center rounded-[12px] bg-van text-[17px] font-bold text-white" data-testid={list.length === 0 && !searching ? 'empty-action' : undefined}>Add a customer</Link>
-          <div data-testid="customers-list" className="space-y-4">
-            {groups.map((g) => {
-              const shown = mode !== 'all' || all === '1' ? g.items : g.items.slice(0, FIRST);
-              return (
-                <section key={g.key} data-testid={`customers-${g.key}`} aria-labelledby={`cg-${g.key}`}>
-                  <h2 id={`cg-${g.key}`} className="mb-1.5 font-cond text-[15px] font-bold tracking-[0.08em] text-dim uppercase">{g.title} · {g.items.length}</h2>
-                  <ul className="space-y-2">
-                    {shown.map((c) => {
-                      const row = info.get(c.id);
-                      return (
-                        <li key={c.id}>
-                          <Link href={`/inbox/customers/${c.id}`} className="flex min-h-[64px] items-center justify-between gap-3 rounded-[12px] bg-white p-4">
-                            <span className="min-w-0">
-                              <b className="block truncate text-[17px]"><Highlight text={c.name} q={q} /></b>
-                              <span className="block text-dim"><Highlight text={[KIND_NAMES[c.kind], formatPhone(c.phone), c.billingPostcode].filter(Boolean).join(' · ')} q={q} /></span>
-                              {row && row.properties > 0 && <span className="block text-sm text-dim">{row.properties} {row.properties === 1 ? 'property' : 'properties'}</span>}
-                            </span>
-                            {row?.badge && <span data-testid="gas-due-badge" className={`shrink-0 rounded-full px-2.5 py-1 text-[13px] font-bold ${row.badge === 'overdue' ? 'bg-alarm text-white' : 'bg-ochre-soft text-ochre-ink'}`}>{row.badge === 'overdue' ? 'Gas check overdue' : 'Gas check due'}</span>}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  {shown.length < g.items.length && <Link href="/inbox/customers?all=1" data-testid="customers-show-all" className="mt-2 flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel bg-white font-bold">Show all ({g.items.length})</Link>}
-                </section>
-              );
-            })}
-          </div>
+          <Link href="/inbox/customers/new" className={primaryBtn} data-testid={list.length === 0 && !q?.trim() ? 'empty-action' : undefined}>Add a customer</Link>
+        </div>
+        {mode === 'recent' && <p className="mx-4 mt-3 px-4 text-[13px] text-dim">Type 3 or more letters to search. Your most recent customers:</p>}
+        {list.length === 0 && (mode === 'search'
+          ? <p className="mx-4 mt-4 px-4 text-dim">No one called <b>{q!.trim()}</b> – <Link href={`/inbox/customers/new?name=${encodeURIComponent(q!.trim())}`} className="font-bold text-van underline">Add them as a new customer</Link></p>
+          : <p className="mx-4 mt-4 rounded-[12px] bg-white p-4 text-center text-[17px]" data-testid="customers-empty">No customers yet – add the landlords and homeowners you work for, and their gas checks come round on their own.</p>)}
+        <div data-testid="customers-list">
+          {searching && list.length > 0 && <Group testId="customers-results">{list.map(rowFor)}</Group>}
+          {!searching && recent.length > 0 && <Group title="Recent" testId="customers-recent">{recent.map(rowFor)}</Group>}
+          {!searching && groups.map((g) => {
+            const shown = all === '1' ? g.items : g.items.slice(0, FIRST);
+            return (
+              <Group key={g.key} title={`${g.title} · ${g.items.length}`} testId={`customers-${g.key}`}
+                footer={shown.length < g.items.length ? <Link href="/inbox/customers?all=1" data-testid="customers-show-all" className="font-semibold text-cold-ink underline">Show all {g.items.length}</Link> : undefined}>
+                {shown.map(rowFor)}
+              </Group>
+            );
+          })}
+          {!searching && list.length > 0 && (
+            <Group title={letter ? `Everyone – ${letter}` : 'Everyone – tap a letter'} testId="customers-everyone">
+              <nav id="az" aria-label="Show customers by letter" data-testid="letter-bar" className="grid grid-cols-9">
+                {bar.map(({ letter: l, present }) => present
+                  ? <Link key={l} scroll={false} href={`/inbox/customers?letter=${l === '#' ? 'other' : l}#az`} aria-current={l === letter ? 'true' : undefined} className={`flex min-h-11 items-center justify-center font-semibold ${l === letter ? 'bg-van text-white' : 'text-van'}`}>{l}</Link>
+                  : <span key={l} aria-hidden className="flex min-h-11 items-center justify-center text-steel">{l}</span>)}
+              </nav>
+              {ofLetter.map(rowFor)}
+            </Group>
+          )}
         </div>
         <AppTabs eng={eng} active="customers" />
       </main>
