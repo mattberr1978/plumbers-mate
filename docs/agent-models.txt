@@ -75,3 +75,13 @@ UX3 opus
 UX4 sonnet
 UX5 opus
 UX6 sonnet
+
+# Run 9 – calm and clear (21 Dec 2026)
+AP1 opus
+AP2 opus
+AP3 opus
+AP4 sonnet
+AP5 sonnet
+AP6 sonnet
+AP7 opus
+AP8 sonnet
