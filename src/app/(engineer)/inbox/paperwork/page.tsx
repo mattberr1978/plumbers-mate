@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ChevronRight, ClipboardList, FilePlus2, ReceiptText, TriangleAlert } from 'lucide-react';
+import { ChevronRight, FilePlus2, ReceiptText } from 'lucide-react';
 import { getDb } from '@/db/client';
 import { systemClock } from '@/domain/time';
 import { formatMoney } from '@/domain/invoices';
@@ -14,13 +14,14 @@ import { requireEngineer } from '@/server/session';
 import { countNewSurveys, surveysOn } from '@/server/surveys';
 import { AppHeader, AppTabs, layoutOn } from '@/components/inbox/tabs';
 import { unfinishedRecords } from '@/server/layout-hubs';
-import { startNoticeAction } from '../certificates/notice-actions';
+import { Group, Row as GRow, StaticRow } from '@/components/ui/grouped';
+import { listDocuments } from '@/server/documents';
+import { invoiceContent } from '@/server/invoices';
+import { DOCUMENT_TYPES, type DocumentType } from '@/domain/documents';
+import { paidTick } from '@/domain/friendly';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Paperwork' };
-
-/** N3: unfinished things shown before "Show all". */
-const FIRST = 5;
 
 function Row({ href, title, sub, alert }: { href: string; title: string; sub: string; alert?: boolean }) {
   return (
@@ -55,77 +56,36 @@ export default async function PaperworkPage({ searchParams }: { searchParams: Pr
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
   if (layoutOn(eng)) {
-    // N3: Start → Needs finishing → Money → Due soon → Find. Customers have their own tab; no Tools. The words on each tile
-    // and row are the title of the page it opens (N1), so the Start tiles say "New …" and invoices sit under Money.
+    // AP5: three rows with their state on the right, then the last five things across all of them. Starting and
+    // finishing happen inside each list ("To finish" first), so the hub stays short.
     const todo = await unfinishedRecords(db, eng);
-    const draftInvoices = money?.drafts ?? [];
-    const finishing = [
-      ...todo.map((u) => <Row key={u.id} href={u.href} title={`${u.who} · ${u.number}`} sub={`${u.what} – ${u.missing}`} alert />),
-      ...draftInvoices.map((d) => <Row key={d.id} href={`/inbox/documents/${d.id}`} title={`${d.customerName} · ${d.number}`} sub="Invoice – check it and send it" alert />),
-    ];
-    const tile = 'flex min-h-[84px] w-full flex-col justify-between rounded-[14px] bg-van p-3.5 text-left text-white';
-    const h2 = 'mb-1.5 font-cond text-[15px] font-bold tracking-[0.08em] text-dim uppercase';
+    const docs = (await listDocuments(db, eng.id)).filter((d) => d.type !== 'invoice' ? certs : invoices);
+    const recent = docs.slice(0, 5);
+    const recordsToFinish = todo.length;
+    const invoicesToFinish = money?.drafts.length ?? 0;
     return (
       <main className="mx-auto min-h-dvh max-w-lg pb-28">
-        <AppHeader title="Paperwork" sub="Start it, finish it, find it" />
-        <div className="space-y-5 px-[18px] pt-4">
-          {!biz && (
-            <Link href="/inbox/settings/business/start" className="block rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]" data-testid="business-nag">
-              <b className="block text-[17px]">Add your business details first</b>
-              Your company name, Gas Safe number and bank details go on every record and invoice.
-            </Link>
-          )}
-
-          {(certs || invoices || surveys) && (
-            <section aria-labelledby="pw-start" data-testid="pw-start">
-              <h2 id="pw-start" className={h2}>Start</h2>
-              <div className="grid grid-cols-2 gap-2.5">
-                {certs && <Link href="/inbox/certificates/new" className={tile}><FilePlus2 aria-hidden className="size-6 text-ochre" /><span className="text-[17px] leading-tight font-bold">New gas safety record</span></Link>}
-                {invoices && <Link href="/inbox/invoices/new" className={tile}><ReceiptText aria-hidden className="size-6 text-ochre" /><span className="text-[17px] leading-tight font-bold">New invoice</span></Link>}
-                {certs && <form action={startNoticeAction.bind(null, null, null)}><button className={tile}><TriangleAlert aria-hidden className="size-6 text-ochre" /><span className="text-[17px] leading-tight font-bold">Warning notice</span></button></form>}
-                {surveys && <Link href="/inbox/surveys" className={tile}><ClipboardList aria-hidden className="size-6 text-ochre" /><span className="text-[17px] leading-tight font-bold">Surveys and works orders{newSurveys ? ` · ${newSurveys} new` : ''}</span></Link>}
-              </div>
-            </section>
-          )}
-
-          <section aria-labelledby="pw-finish" data-testid="needs-finishing">
-            <h2 id="pw-finish" className={h2}>Needs finishing{todo.length + draftInvoices.length ? ` · ${todo.length + draftInvoices.length}` : ''}</h2>
-            {todo.length + draftInvoices.length === 0 ? (
-              <p className="rounded-[12px] bg-white p-4 text-[15.5px] text-van-2" data-testid="all-finished">All finished – nothing half-done. Nice.</p>
-            ) : (
-              <>
-                <div className="overflow-hidden rounded-[12px]" data-long-list>
-                  {finishing.slice(0, all === '1' ? undefined : FIRST)}
-                </div>
-                {all !== '1' && finishing.length > FIRST && <Link href="/inbox/paperwork?all=1" data-testid="finishing-show-all" className="mt-2 flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel bg-white font-bold">Show all ({finishing.length})</Link>}
-              </>
-            )}
-          </section>
-
-          {invoices && money && (
-            <section aria-labelledby="pw-money">
-              <h2 id="pw-money" className={h2}>Money</h2>
-              <div className="overflow-hidden rounded-[12px]">
-                <Row
-                  href="/inbox/invoices"
-                  title="Invoices and money"
-                  sub={[money.owedPence ? `${formatMoney(money.owedPence)} owed to you` : 'Nothing owed right now', money.overdue.length ? `${plural(money.overdue.length, 'invoice')} overdue – chase them` : ''].filter(Boolean).join(' · ')}
-                  alert={money.overdue.length > 0}
-                />
-              </div>
-            </section>
-          )}
-
-          {/* N4: what's due to book lives in the Diary (To book) only. */}
-
-          <section aria-labelledby="pw-find" data-testid="pw-find">
-            <h2 id="pw-find" className={h2}>Find</h2>
-            <div className="overflow-hidden rounded-[12px]">
-              {certs && <Row href="/inbox/certificates" title="Gas safety records" sub={plural(records.length, 'record') + ' – landlord, homeowner and service'} />}
-              <Row href="/inbox/documents" title="Everything you’ve sent" sub="Records and invoices, with their private links" />
-            </div>
-          </section>
-        </div>
+        <AppHeader title="Paperwork" />
+        {!biz && (
+          <Link href="/inbox/settings/business/start" className="mx-4 mt-4 block rounded-[12px] bg-white p-4 text-[15px]" data-testid="business-nag">
+            <b className="block text-[17px]">Add your business details first</b>
+            Your company name, Gas Safe number and bank details go on every record and invoice.
+          </Link>
+        )}
+        <Group testId="pw-find" footer={recordsToFinish + invoicesToFinish === 0 ? 'All finished – nothing half-done. Nice.' : undefined}>
+          {certs && <GRow href="/inbox/certificates" testId="pw-records" title="Gas safety records" value={recordsToFinish ? <span className="font-semibold text-alarm">{recordsToFinish} to finish</span> : plural(records.length, 'record')} />}
+          {invoices && money && <GRow href="/inbox/invoices" testId="pw-invoices" title="Invoices" value={money.overdue.length ? <span className="font-semibold text-alarm">{formatMoney(money.owedPence)} owed</span> : money.owedPence ? `${formatMoney(money.owedPence)} owed` : invoicesToFinish ? `${invoicesToFinish} to finish` : 'Nothing owed'} />}
+          <GRow href="/inbox/documents" testId="pw-documents" title="Documents" value={`${docs.length} sent or saved`} />
+          {surveys && <GRow href="/inbox/surveys" title="Surveys and works orders" value={newSurveys ? <span className="font-semibold text-alarm">{newSurveys} new</span> : undefined} />}
+        </Group>
+        <Group title="Recent" testId="needs-finishing">
+          {recent.length === 0 && <StaticRow title="Nothing yet" sub="Start a record or an invoice from its list." />}
+          {recent.map((d) => {
+            const c = d.type === 'invoice' ? invoiceContent(d) : null;
+            const value = c ? (d.status === 'paid' ? <span className="font-semibold text-go">{paidTick(c.paidAt)}</span> : formatMoney(c.totalPence)) : d.status === 'draft' ? <span className="font-semibold text-alarm">Not finished</span> : 'Sent';
+            return <GRow key={d.id} href={`/inbox/documents/${d.id}`} title={d.customerName} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.number}`} value={value} />;
+          })}
+        </Group>
         <AppTabs eng={eng} active="paperwork" />
       </main>
     );

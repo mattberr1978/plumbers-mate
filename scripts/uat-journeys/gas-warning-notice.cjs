@@ -56,7 +56,9 @@ module.exports = async ({ BASE, g, check }) => {
 
   // 2. The record links to it.
   await g.goto(`${BASE}/inbox/certificates`);
-  await g.getByRole('main').getByRole('link').filter({ hasText: 'Wendy Warning' }).first().click(); // a draft: under "Not finished"
+  await g.getByRole('main').getByRole('link').filter({ hasText: 'Wendy Warning' }).first().click(); // a draft: under "To finish" (opens its next step, so go to the record's own page from there)
+  await g.waitForURL(/\/inbox\/certificates\/[0-9a-f-]{36}/, { timeout: 10000 });
+  await g.goto(`${BASE}/inbox/certificates/${g.url().match(/certificates\/([0-9a-f-]{36})/)[1]}`);
   const linked = await wait(g.getByTestId('warning-notices').getByRole('link', { name: /WN-\d+ · ID/ }));
   check('WN3', 'Warning notice: linked from the gas safety record', linked);
 

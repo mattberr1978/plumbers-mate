@@ -10,13 +10,11 @@ import { CustomerSearchBox } from '@/components/inbox/customer-search';
 import { Highlight } from '@/components/inbox/highlight';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { startAction } from '../actions';
-import { bigBtn } from '../fields';
+import { Group, Row, primaryBtn, secondaryBtn, plainBtn } from '@/components/ui/grouped';
 import { backTo, withFrom } from '../../back';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'New gas safety record' };
-
-const row = 'block rounded-[12px] bg-white p-4';
 
 /**
  * Start a record with "Who's it for?": pick a saved customer and property, or add a new landlord / customer (saved as a
@@ -38,9 +36,9 @@ export default async function NewRecordPage({ searchParams }: { searchParams: Pr
       return (
         <main className="mx-auto min-h-dvh max-w-lg pb-28">
           <AppHeader title="Which record?" sub={`${c.name} · ${propertyAddress(p)}`} back={{ href: withFrom(`/inbox/certificates/new${props.length > 1 ? `?customer=${c.id}` : ''}`, from), label: 'Who’s it for?' }} />
-          <div className="space-y-3 px-[18px] pt-4">
+          <div className="mx-4 mt-4 space-y-3">
             {kinds.map((k, i) => (
-              <form key={k} action={startAction.bind(null, c.id, p.id, k)}><button className={`${bigBtn} ${i === 0 ? 'bg-van text-white' : 'border-2 border-van text-van'}`}>{KIND_LABEL[k]}</button></form>
+              <form key={k} action={startAction.bind(null, c.id, p.id, k)}><button className={i === 0 ? primaryBtn : secondaryBtn}>{KIND_LABEL[k]}</button></form>
             ))}
           </div>
           <AppTabs eng={eng} active="paperwork" />
@@ -50,12 +48,9 @@ export default async function NewRecordPage({ searchParams }: { searchParams: Pr
     return (
       <main className="mx-auto min-h-dvh max-w-lg pb-28">
         <AppHeader title="Which property?" sub={c.name} back={{ href: withFrom('/inbox/certificates/new', from), label: 'Who’s it for?' }} />
-        <div className="space-y-3 px-[18px] pt-4">
-          <ul data-testid="pick-property" className="space-y-2">
-            {props.map((x) => <li key={x.id}><Link href={withFrom(`/inbox/certificates/new?customer=${c.id}&property=${x.id}`, from)} className={row}><b className="text-[17px]">{propertyAddress(x)}</b>{x.tenantName && <span className="block text-dim">Tenant: {x.tenantName}</span>}</Link></li>)}
-          </ul>
-          <Link href={`/inbox/customers/${c.id}/property/new?then=record`} className="flex min-h-12 items-center font-bold text-van underline">+ Add property</Link>
-        </div>
+        <Group testId="pick-property" footer={<Link href={`/inbox/customers/${c.id}/property/new?then=record`} className={plainBtn}>+ Add property</Link>}>
+          {props.map((x) => <Row key={x.id} href={withFrom(`/inbox/certificates/new?customer=${c.id}&property=${x.id}`, from)} title={propertyAddress(x)} sub={x.tenantName ? `Tenant: ${x.tenantName}` : undefined} />)}
+        </Group>
         <AppTabs eng={eng} active="paperwork" />
       </main>
     );
@@ -65,32 +60,21 @@ export default async function NewRecordPage({ searchParams }: { searchParams: Pr
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title="New gas safety record" sub="Who’s it for?" back={backTo(from, 'paperwork')} />
-      <div className="space-y-4 px-[18px] pt-4">
-        <div className="grid grid-cols-2 gap-2">
-          <Link href="/inbox/customers/new?kind=landlord&then=record" className={`${bigBtn} bg-van text-white`}>New landlord</Link>
-          <Link href="/inbox/customers/new?then=record" className={`${bigBtn} border-2 border-van bg-white text-van`}>New customer</Link>
-        </div>
-        <CustomerSearchBox q={q} keep={{ ...(from ? { from } : {}) }} />
-        {list.length === 0 && <p className="text-dim">{q?.trim() ? <>No one called <b>{q.trim()}</b>. Add them as a new landlord or customer above.</> : 'No customers yet. Add a new landlord or customer above.'}</p>}
-        {list.length > 0 && <h2 className="font-cond text-[20px] font-bold">{q?.trim() ? 'Found' : 'Recent customers'}</h2>}
-        <ul data-testid="pick-customer" className="-mt-2 overflow-hidden rounded-[14px] bg-white">
+      <div className="mx-4 mt-4 grid grid-cols-2 gap-3">
+        <Link href="/inbox/customers/new?kind=landlord&then=record" className={primaryBtn}>New landlord</Link>
+        <Link href="/inbox/customers/new?then=record" className={secondaryBtn}>New customer</Link>
+      </div>
+      <div className="mx-4 mt-4"><CustomerSearchBox q={q} keep={{ ...(from ? { from } : {}) }} /></div>
+      {list.length === 0 && <p className="mx-4 mt-4 px-4 text-dim">{q?.trim() ? <>No one called <b>{q.trim()}</b>. Add them as a new landlord or customer above.</> : 'No customers yet. Add a new landlord or customer above.'}</p>}
+      {list.length > 0 && (
+        <Group title={q?.trim() ? 'Found' : 'Recent customers'} testId="pick-customer">
           {list.map(({ customer: x, properties }) => {
             // One home: straight to it. Several (a landlord): pick which on the next screen.
             const href = properties.length === 1 ? `/inbox/certificates/new?customer=${x.id}&property=${properties[0].id}` : `/inbox/certificates/new?customer=${x.id}`;
-            return (
-              <li key={x.id}>
-                <Link href={withFrom(href, from)} className="flex min-h-[60px] items-center gap-3 border-b border-steel px-4 py-2 last:border-b-0">
-                  <span className="min-w-0 flex-1">
-                    <b className="block truncate text-[17px]"><Highlight text={x.name} q={q} /> <span className="text-[14px] font-normal text-dim">{KIND_NAMES[x.kind]}</span></b>
-                    <span className="block truncate text-[15px] text-van-2">{properties.length === 1 ? propertyAddress(properties[0]) : properties.length ? `${properties.length} properties` : 'No address yet'}</span>
-                  </span>
-                  <span aria-hidden className="text-dim">›</span>
-                </Link>
-              </li>
-            );
+            return <Row key={x.id} href={withFrom(href, from)} title={<><Highlight text={x.name} q={q} /> <span className="text-[15px] font-normal text-dim">{KIND_NAMES[x.kind]}</span></>} sub={properties.length === 1 ? propertyAddress(properties[0]) : properties.length ? `${properties.length} properties` : 'No address yet'} />;
           })}
-        </ul>
-      </div>
+        </Group>
+      )}
       <AppTabs eng={eng} active="paperwork" />
     </main>
   );

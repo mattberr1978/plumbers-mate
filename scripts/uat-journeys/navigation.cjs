@@ -14,7 +14,8 @@ module.exports = async ({ BASE, g, check }) => {
 
   await nav.getByRole('link', { name: 'Paperwork' }).click();
   await g.getByRole('heading', { name: 'Paperwork', exact: true }).waitFor({ timeout: 10000 });
-  const starts = (await g.getByRole('link', { name: 'New gas safety record' }).count()) === 1 && (await g.getByRole('link', { name: 'New invoice' }).count()) === 1;
+  // AP5: starting something is inside each list now (Paperwork → Gas safety records → + New).
+  const starts = (await g.getByRole('link', { name: /^Gas safety records/ }).count()) === 1 && (await g.getByRole('link', { name: /^Invoices/ }).count()) === 1;
   // N3: customers have their own tab now (no back link – it's a tab), instead of a row on Paperwork.
   await nav.getByRole('link', { name: 'Customers' }).click();
   const customersTab = await g.getByRole('heading', { name: 'Customers', exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
@@ -67,12 +68,10 @@ module.exports = async ({ BASE, g, check }) => {
   await waitH1('Paperwork');
   const dueSoon = (await g.getByRole('main').getByRole('link', { name: /^Due soon/ }).count()) > 0;
   const pBad = await tapEvery('Paperwork', '/inbox/paperwork', 'Paperwork', [
-    { tap: 'New gas safety record' },
-    { tap: 'New invoice' },
     { tap: 'Gas safety records' },
-    { tap: 'Invoices and money', title: 'Invoices' },
+    { tap: 'Invoices' },
     ...(dueSoon ? [{ tap: 'Due soon', title: 'Jobs', section: 'Due soon', tab: 'Jobs', noBack: true }] : []),
-    { tap: 'Everything you’ve sent' },
+    { tap: 'Documents', title: 'Everything you’ve sent' },
   ]);
   const noCopy = (await g.goto(`${BASE}/inbox/paperwork`).then(() => g.getByRole('link', { name: 'Invoice numbers and prices' }).count())) === 0;
   check('NV5', 'Paperwork: every row lands on the page it names, Paperwork stays lit, back returns to Paperwork; Invoice numbers and prices only in More', pBad.length === 0 && noCopy, pBad.join('; ') || 'copy of Invoice numbers and prices still on Paperwork');
@@ -102,8 +101,8 @@ module.exports = async ({ BASE, g, check }) => {
   check('NV7', 'New invoice from Invoices goes back to Invoices; new record from Gas safety records goes back there; no settings copy on Invoices', invBack === 1 && recBack === 1 && settingsCopy === 0, `invoices back ${invBack}, records back ${recBack}, settings copy ${settingsCopy}`);
 
   // Change an invoice goes back to that invoice, by its number; the invoice goes back to Invoices.
-  await g.goto(`${BASE}/inbox/paperwork`);
-  await g.getByRole('link', { name: 'New invoice', exact: true }).click();
+  await g.goto(`${BASE}/inbox/invoices`);
+  await g.getByRole('main').getByRole('link', { name: 'New invoice', exact: true }).click();
   await g.getByTestId('pick-customer').getByRole('link').first().click();
   await g.getByTestId('invoice-lines').getByLabel('How many').nth(1).fill('1');
   await g.getByRole('button', { name: 'Make the invoice' }).click();

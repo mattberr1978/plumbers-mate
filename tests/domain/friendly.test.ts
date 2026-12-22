@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { friendlyDay, friendlyWhen, paidWin } from '@/domain/friendly';
+import { friendlyDay, friendlyWhen, paidTick, paidWin } from '@/domain/friendly';
 
 const now = new Date('2026-12-08T10:00:00Z'); // Tue 8 Dec
 
@@ -21,4 +21,9 @@ describe('friendly times', () => {
     expect(paidWin(8500, 34000)).toBe('Nice one – £85.00 in. £340.00 still owed.');
     expect(paidWin(8500, 0)).toBe('Nice one – £85.00 in. Nothing else owed.');
   });
+});
+
+describe('paidTick (AP5)', () => {
+  it('says Paid ✓ with the day', () => expect(paidTick('2026-12-12')).toBe('Paid ✓ 12 Dec'));
+  it('copes with no date', () => expect(paidTick(undefined)).toBe('Paid ✓'));
 });

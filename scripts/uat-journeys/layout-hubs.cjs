@@ -55,10 +55,12 @@ module.exports = async ({ BASE, g, check }) => {
     tab && inLandlords && landlordFirst === 'customers-landlords' && actions[0] === 'Call' && /Lyle Layout/.test(step1) && /7 Pipe Lane/.test(step1),
     JSON.stringify({ tab, inLandlords, landlordFirst, actions, step1 }));
 
-  // LY6 – Paperwork: that draft record is under Needs finishing with its missing step, and tapping it opens that step.
+  // LY6 – Paperwork (AP5): the hub is three rows; that draft record is under "To finish" on the records list with its missing step, and tapping it opens that step.
   await g.goto(`${BASE}/inbox/paperwork`);
-  const startTiles = (await g.getByTestId('pw-start').locator('a, button').allInnerTexts().catch(() => [])).map((t) => t.trim());
-  const draft = g.getByTestId('needs-finishing').locator('a', { hasText: 'Lyle Layout' }).first();
+  const hubRows = (await g.getByTestId('pw-find').locator('a').allInnerTexts().catch(() => [])).map((t) => t.split('\n')[0].trim());
+  await g.getByTestId('pw-records').click();
+  await g.waitForURL(/\/inbox\/certificates$/, { timeout: 10000 }).catch(() => {});
+  const draft = g.getByTestId('drafts-list').locator('a', { hasText: 'Lyle Layout' }).first();
   const listed = await wait(draft);
   const missing = listed ? await draft.innerText() : '';
   if (listed) await draft.click();
@@ -66,9 +68,9 @@ module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox/paperwork`);
   const sections = await g.locator('main h2').allInnerTexts();
   const noPeople = !sections.some((t) => /People and places|Tools/i.test(t));
-  check('LY6', 'Paperwork: Start tiles, then a draft record under Needs finishing says what’s missing (Add an appliance) and opens that step; no People or Tools section',
-    startTiles.slice(0, 3).join(',') === 'New gas safety record,New invoice,Warning notice' && /Add an appliance/.test(missing) && opened && noPeople,
-    JSON.stringify({ startTiles, missing, opened, sections }));
+  check('LY6', 'Paperwork: three rows (records, invoices, documents) then Recent; a draft record under To finish says what’s missing (Add an appliance) and opens that step; no People or Tools section',
+    hubRows.slice(0, 3).join(',').startsWith('Gas safety records,Invoices,Documents') && /Add an appliance/.test(missing) && opened && noPeople,
+    JSON.stringify({ hubRows, missing, opened, sections }));
 
   // LY7 – at 375px each tab fits the screen width and is under 1,200px tall (long lists stop at Show all); old links still open.
   await g.setViewportSize({ width: 375, height: 812 });

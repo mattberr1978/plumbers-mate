@@ -7,8 +7,10 @@ import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import Link from 'next/link';
+import { Group, StaticRow } from '@/components/ui/grouped';
+import { lineTotal } from '@/domain/invoices';
 import { formatMoney, isOverdue, longDate } from '@/domain/invoices';
-import { friendlyDay, paidWin } from '@/domain/friendly';
+import { friendlyDay, paidTick, paidWin } from '@/domain/friendly';
 import { UndoBar } from '@/components/inbox/undo-bar';
 import { invoiceContent, listInvoices } from '@/server/invoices';
 import { markPaidAction, undoPaidAction, reissueAction, remindAction } from '../../invoices/actions';
@@ -64,7 +66,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={d.number} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.customerName}`} back={docBack(d.type, from, { invoices: isFeatureOn(eng, 'invoices'), certificates: isFeatureOn(eng, 'certificates') })} />
-      <div className="space-y-3 px-[18px] pt-4">
+      <div className="space-y-3 px-4 pt-4">
         {d.sharedAt && <p role="status" data-testid="shared-note" className="rounded-[12px] bg-white p-4 font-semibold text-van">Shared {new Date(`${londonDate(d.sharedAt)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} ✓</p>}
         {sent && <p role="status" className="rounded-[12px] bg-white p-4 font-semibold text-van">Sent by {sent === 'email' ? 'email' : 'text'} ✓</p>}
         {paid && inv && d.status === 'paid' && (
@@ -84,27 +86,34 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </Link>
         )}
         {inv && (
-          <div data-testid="invoice-summary" className="rounded-[12px] bg-white p-4">
-            <b className="text-[22px]">{formatMoney(inv.totalPence)}</b>
-            <span className="block text-dim">{d.status === 'paid' ? `Paid ${inv.paidAt ? friendlyDay(inv.paidAt) : ''}` : `${d.status === 'draft' ? 'Not sent yet · ' : ''}Due ${friendlyDay(inv.dueDate)}`}</span>
-            {inv.jobAddress && <span className="block text-dim">Job address: {inv.jobAddress}</span>}
+          <div data-testid="invoice-summary">
+            <Group title="Lines" footer={inv.jobAddress ? `Job address: ${inv.jobAddress}` : undefined}>
+              {inv.lines.map((l, i) => <StaticRow key={i} title={l.description || 'Item'} sub={`${l.quantity} × ${formatMoney(l.unitPence)}`} value={<b className="text-[17px] text-van">{formatMoney(lineTotal(l))}</b>} />)}
+            </Group>
+            <Group footer={inv.vat ? `VAT is 20% of ${formatMoney(inv.netPence)}, so ${formatMoney(inv.vatPence)} on top.` : undefined}>
+              {inv.vat && <StaticRow title="Before VAT" value={formatMoney(inv.netPence)} />}
+              {inv.vat && <StaticRow title="VAT" value={formatMoney(inv.vatPence)} />}
+              <StaticRow title="Total" value={<b className="font-cond text-[34px] leading-none text-van">{formatMoney(inv.totalPence)}</b>} />
+              <StaticRow title={d.status === 'paid' ? 'Paid' : d.status === 'draft' ? 'Not sent yet' : 'Due'} tone={d.status === 'paid' ? 'go' : 'normal'}
+                value={d.status === 'paid' ? <span className="font-semibold text-go" data-testid="paid-tick">{paidTick(inv.paidAt)}</span> : friendlyDay(inv.dueDate)} />
+            </Group>
           </div>
         )}
         {!hasBusiness && <p role="status" className="rounded-[12px] border-2 border-ochre bg-white p-4 text-[15px]"><b className="block">Add your business details</b>Your company name, address{d.type === 'invoice' ? ' and bank details' : ' and Gas Safe licence'} aren’t on this yet. <Link href="/inbox/settings/business/start" className="font-bold underline">Add them</Link> – they’ll print on every document.</p>}
-        <a href={`/inbox/documents/${d.id}/pdf`} className={`${btn} bg-ochre text-van`}>Open the PDF</a>
-        {inv && d.status === 'draft' && <Link href={`/inbox/invoices/${d.id}/edit`} className={`${btn} border-2 border-van bg-white text-van`}>Change the lines</Link>}
+        <a href={`/inbox/documents/${d.id}/pdf`} className={`${btn} bg-white text-van`}>Open the PDF</a>
+        {inv && d.status === 'draft' && <Link href={`/inbox/invoices/${d.id}/edit`} className={`${btn} bg-white text-van`}>Change the lines</Link>}
         {inv && d.status === 'sent' && isOverdue(inv.dueDate, systemClock.now()) && (
           <div>
             <form action={remindAction.bind(null, d.id)}><button className={`${btn} bg-van text-white`}>Send a reminder</button></form>
             {inv.remindedAt && <p className="mt-1 text-sm text-dim">Last reminder: {longDate(inv.remindedAt)}</p>}
           </div>
         )}
-        {inv && (d.status === 'draft' || d.status === 'sent') && <form action={markPaidAction.bind(null, d.id)}><button className={`${btn} bg-ochre text-van`}>Mark paid</button></form>}
-        {(d.type === 'gas_safety_record' || d.type === 'service_record') && d.status === 'draft' && <a href={`/inbox/certificates/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
+        {inv && (d.status === 'draft' || d.status === 'sent') && <form action={markPaidAction.bind(null, d.id)}><button className={`${btn} bg-white text-van`}>Mark paid</button></form>}
+        {(d.type === 'gas_safety_record' || d.type === 'service_record') && d.status === 'draft' && <a href={`/inbox/certificates/${d.id}`} className={`${btn} bg-white text-van`}>Back to filling it in</a>}
         {(d.type === 'gas_safety_record' || d.type === 'service_record') && d.status === 'sent' && isFeatureOn(eng, 'certificates') && (
-          <form action={correctAction.bind(null, d.id)}><button className={`${btn} border-2 border-van bg-white text-van`}>Correct it (makes a new version)</button></form>
+          <form action={correctAction.bind(null, d.id)}><button className={`${btn} bg-white text-van`}>Correct it (makes a new version)</button></form>
         )}
-        {d.type === 'warning_notice' && d.status === 'draft' && <a href={`/inbox/certificates/notice/${d.id}`} className={`${btn} border-2 border-van bg-white text-van`}>Back to filling it in</a>}
+        {d.type === 'warning_notice' && d.status === 'draft' && <a href={`/inbox/certificates/notice/${d.id}`} className={`${btn} bg-white text-van`}>Back to filling it in</a>}
         {notices.length > 0 && (
           <div className="rounded-[12px] bg-white p-4" data-testid="linked-notices">
             <p className="font-semibold">Gas warning notices for this record</p>
@@ -120,11 +129,11 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               </label>
             )}
             <button formAction={sendAction.bind(null, d.id, 'sms')} className={`${btn} bg-van text-white`}>{d.status === 'sent' ? 'Text it again' : 'Text it to the customer'}</button>
-            <button formAction={sendAction.bind(null, d.id, 'email')} className={`${btn} border-2 border-van bg-white text-van`}>{d.status === 'sent' ? 'Email it again' : 'Email it to the customer'}</button>
+            <button formAction={sendAction.bind(null, d.id, 'email')} className={`${btn} bg-white text-van`}>{d.status === 'sent' ? 'Email it again' : 'Email it to the customer'}</button>
           </form>
         )}
         {share && <ShareButton id={d.id} fileName={share.fileName} title={share.title} text={share.text} email={d.customerEmail} done={shareDoneAction} />}
-        {isRecord && d.status === 'sent' && isFeatureOn(eng, 'invoices') && <Link href={invoiceLinkFor(d)} className={`${btn} border-2 border-van bg-white text-van`}>Turn into invoice</Link>}
+        {isRecord && d.status === 'sent' && isFeatureOn(eng, 'invoices') && <Link href={invoiceLinkFor(d)} className={`${btn} bg-white text-van`}>Turn into invoice</Link>}
         {d.shareToken && (
           <div className="rounded-[12px] bg-white p-4">
             <p className="font-semibold">Customer’s private link</p>
