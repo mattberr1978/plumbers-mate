@@ -2,9 +2,12 @@
 // a "not tracked" note after tapping WhatsApp, Directions on Jobs, and Save to contacts on a customer.
 module.exports = async ({ BASE, g, check, setCaller, text }) => {
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
+  // AP3: on the job page "Contact from my phone" is folded – open it first.
+  const openFold = async () => { const s = g.getByTestId('phone-apps-fold').locator('summary'); if (await wait(s)) await s.click(); };
   const openEnquiry = async (name) => {
     await g.goto(`${BASE}/inbox?all=1`);
     await g.getByTestId('inbox-list').locator('li').filter({ hasText: name }).first().locator('a').first().click();
+    await openFold();
     return wait(g.getByTestId('phone-apps'));
   };
 
@@ -18,7 +21,7 @@ module.exports = async ({ BASE, g, check, setCaller, text }) => {
   await g.getByTestId('send-via-whatsapp').evaluate((a) => { a.removeAttribute('target'); a.addEventListener('click', (e) => e.preventDefault()); });
   await g.getByTestId('send-via-whatsapp').click();
   const noted = await wait(g.getByTestId('sent-via-list').getByText('[WhatsApp]'));
-  if (!noted) { await g.reload(); }
+  if (!noted) { await g.reload(); await openFold(); }
   const listed = noted || await wait(g.getByTestId('sent-via-list').getByText('[WhatsApp]'));
   check('PA3', 'Phone apps: tapping WhatsApp adds a "not tracked" note', listed && (await g.getByTestId('sent-via-list').innerText()).includes('not tracked'));
 
