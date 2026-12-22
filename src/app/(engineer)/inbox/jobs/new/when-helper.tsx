@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { BookingSlot } from '@/domain/booking';
+import { primaryBtn } from '@/components/ui/grouped';
 import { jobKind, pickText, whenWarnings, type DayTimes } from '@/domain/new-job';
 
 /**
@@ -47,14 +48,14 @@ export default function WhenHelper({ booked, workdays, children }: { booked: Day
   return (
     <div ref={ref}>
       {state.warnings.length > 0 && (
-        <ul className="mt-2 space-y-1" data-testid="when-warnings" aria-live="polite">
+        <ul className="mt-2 space-y-1 px-4" data-testid="when-warnings" aria-live="polite">
           {state.warnings.map((w) => <li key={w} className="border-l-4 border-ochre py-1 pl-3 text-[15.5px] font-bold text-ochre-ink">{w} – you can still save it.</li>)}
         </ul>
       )}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-steel bg-white">
-        <div className="mx-auto max-w-lg px-4 pt-3 pb-[max(env(safe-area-inset-bottom),18px)]">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-steel/70 bg-white">
+        <div className="mx-auto max-w-lg px-4 pt-2 pb-[max(env(safe-area-inset-bottom),16px)]">
           {children}
-          <button className="flex h-[58px] w-full items-center justify-center rounded-[14px] bg-van px-3 text-[19px] font-bold text-white">
+          <button className={primaryBtn}>
             {state.later ? <>Save<span className="font-normal">&nbsp;– to sort later</span></> : state.when ? <>Confirm booking<span className="font-normal">&nbsp;– {state.when}</span></> : 'Save'}
           </button>
         </div>

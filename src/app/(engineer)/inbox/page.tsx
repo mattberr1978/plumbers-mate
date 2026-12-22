@@ -10,7 +10,8 @@ import { requireEngineer } from '@/server/session';
 import { FlagBadges, PIPE_BG, TravelMinutes, pipeTone, whenLabel } from '@/components/inbox/bits';
 import { logoutAction } from '../login/actions';
 import StatusBar from '@/components/inbox/status-bar';
-import { AppTabs, layoutOn } from '@/components/inbox/tabs';
+import { AppHeader, AppTabs, layoutOn } from '@/components/inbox/tabs';
+import { FoldRow, Group } from '@/components/ui/grouped';
 import { NewJobButton } from '@/components/inbox/new-job-button';
 
 export const dynamic = 'force-dynamic';
@@ -70,60 +71,82 @@ function WeekCard({ week }: { week: Week }) {
   );
 }
 
-/** N2: the Inbox grouped by what to do first, with the answerphone switch and + New job in the header. */
+/** AP3: one row in a group – the coloured pipe on the left, then the same lines as the old card in the Run 9 row type. */
+function GroupRow({ r }: { r: InboxRow }) {
+  const flags = r.flags.filter((f) => ROW_FLAGS.includes(f));
+  return (
+    <li>
+      <Link href={`/inbox/${r.id}`} className="grid min-h-[52px] grid-cols-[6px_1fr] active:bg-enamel">
+        <span aria-hidden className={PIPE_BG[pipeTone(r.flags, r.urgency)]} />
+        <span className="min-w-0 py-1.5 pr-4 pl-2.5">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-2 text-[17px] leading-snug font-semibold">
+              {r.isNew && <span className="size-2 shrink-0 rounded-full bg-cold" aria-label="New" />}
+              <span className="truncate">{r.name ?? (r.phoneKind === 'withheld' ? 'Number withheld' : r.jobLabel)}</span>
+            </span>
+            {r.travelMinutes !== null || r.band === 'outside' ? <TravelMinutes band={r.band} minutes={r.travelMinutes} compact /> : null}
+          </span>
+          <span className="block truncate text-[15px] leading-snug text-dim">{r.summary ?? (r.name ? r.jobLabel : 'Listen to the message')}</span>
+          {/* The fault code and "seen before" share one line, so no row grows past four lines. */}
+          {(r.fault || r.seenBefore) && (
+            <span className="block truncate text-[13px] font-semibold">
+              {r.fault && <span className="text-van" data-testid="fault-line">{r.fault}</span>}
+              {r.fault && r.seenBefore && <span className="text-dim"> · </span>}
+              {r.seenBefore && <span className="text-ochre-ink" data-testid="seen-before">{seenBeforeNote(r.seenBefore)}</span>}
+            </span>
+          )}
+          <span className="mt-0.5 flex items-center gap-x-2 overflow-hidden text-[13px] whitespace-nowrap text-dim">
+            <FlagBadges flags={flags} />
+            {r.outcode && <span className="truncate">{r.outcode}{r.areaName ? ` ${r.areaName}` : ''}</span>}
+            <span className="shrink-0">{whenLabel(r.createdAt)}</span>
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** AP3: the Inbox as Run 9 groups – Urgent · Big jobs · To call back · Waiting on them – each heading with its count. */
 function GroupedInbox({ eng, rows, week, newCount, all }: { eng: Awaited<ReturnType<typeof requireEngineer>>; rows: InboxRow[]; week: Week | null; newCount: number; all: boolean }) {
   const groups = groupInbox(rows);
   const toCall = rows.filter((r) => !r.waiting).length;
+  // Group headings stick while you scroll their rows: Group has no sticky option yet, so its heading box is unwrapped here
+  // (display: contents) and the heading itself sticks inside its group.
+  const stick = '[&>section]:mt-2 [&>section>div:first-child]:contents [&_h2]:sticky [&_h2]:top-0 [&_h2]:z-10 [&_h2]:-mx-4 [&_h2]:block [&_h2]:bg-cream [&_h2]:px-8 [&_h2]:pt-1 [&_h2]:pb-1.5 [&>[data-testid=group-urgent]_h2]:text-alarm';
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <header className="flex items-center justify-between gap-3 bg-van px-[18px] pt-3 pb-4 text-white">
-        <div className="min-w-0">
-          <h1 className="truncate font-cond text-[30px] leading-tight font-bold tracking-[0.01em]">{eng.businessName}</h1>
-          <p className="mt-0.5 text-base text-van-mute" data-testid="to-call-back"><b className="text-white">{toCall} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <NewJobButton from="inbox" />
-          <StatusBar eng={eng} now={new Date()} variant="compact" />
-        </div>
-      </header>
+      <AppHeader title={eng.businessName}
+        sub={<p data-testid="to-call-back"><b>{toCall} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}</p>}
+        right={<div className="flex shrink-0 flex-col items-end gap-2"><NewJobButton from="inbox" /><StatusBar eng={eng} now={new Date()} variant="compact" /></div>} />
       {week && <WeekCard week={week} />}
       {rows.length === 0 ? (
         <div className="px-8 py-12 text-center" data-testid="inbox-empty">
-          <p className="font-cond text-[26px] leading-tight font-bold">All caught up – nothing to call back.</p>
-          <p className="mt-1 text-lg text-dim">Kettle on.</p>
+          <p className="text-[22px] leading-tight font-semibold">All caught up – nothing to call back.</p>
+          <p className="mt-1 text-[17px] text-dim">Kettle on.</p>
         </div>
       ) : (
-        <div data-testid="inbox-list">
+        <div data-testid="inbox-list" className={`pb-2 ${stick}`}>
           {groups.map((grp) => {
             const cut = grp.key === 'callBack' && !all && grp.items.length > FIRST_FEW;
             const shown = cut ? grp.items.slice(0, FIRST_FEW) : grp.items;
-            const heading = `sticky top-0 z-10 border-b border-steel bg-cream px-[18px] pt-3 pb-1.5 font-cond text-[17px] font-bold tracking-[0.06em] uppercase ${grp.key === 'urgent' ? 'text-alarm' : 'text-van-2'}`;
+            const title = `${grp.title} · ${grp.items.length}`;
             // Waiting on them: nothing to do until they come back, so it stays folded (open it to check on someone).
             if (grp.key === 'waiting') return (
-              <section key={grp.key} aria-labelledby={`group-${grp.key}`} data-testid={`group-${grp.key}`}>
-                <details className="group" data-testid="waiting-fold">
-                  <summary className="cursor-pointer list-none">
-                    <h2 id={`group-${grp.key}`} className={`${heading} flex items-center justify-between`}>
-                      <span>{grp.title} <span className="text-dim">· {grp.items.length}</span></span>
-                      <span className="font-app text-sm font-normal tracking-normal normal-case text-van underline group-open:hidden">Show</span>
-                    </h2>
-                  </summary>
-                  <ul className="bg-white">{grp.items.map((r) => <InboxRowItem key={r.id} r={r} />)}</ul>
-                </details>
-              </section>
+              <Group key={grp.key} title={title} testId={`group-${grp.key}`}>
+                <FoldRow title="Show" testId="waiting-fold" count={grp.items.length}>
+                  <ul className="divide-y divide-steel/70">{grp.items.map((r) => <GroupRow key={r.id} r={r} />)}</ul>
+                </FoldRow>
+              </Group>
             );
             return (
-              <section key={grp.key} aria-labelledby={`group-${grp.key}`} data-testid={`group-${grp.key}`}>
-                <h2 id={`group-${grp.key}`} className={heading}>
-                  {grp.title} <span className="text-dim">· {grp.items.length}</span>
-                </h2>
-                <ul className="bg-white">{shown.map((r) => <InboxRowItem key={r.id} r={r} />)}</ul>
+              <Group key={grp.key} title={title} testId={`group-${grp.key}`}>
+                <ul className="divide-y divide-steel/70">{shown.map((r) => <GroupRow key={r.id} r={r} />)}</ul>
                 {cut && (
-                  <Link href="/inbox?all=1" scroll={false} className="flex min-h-12 items-center justify-center border-b border-steel bg-white font-bold text-van underline underline-offset-[3px]" data-testid="show-all">
+                  <Link href="/inbox?all=1" scroll={false} className="flex min-h-11 items-center justify-center text-[17px] font-semibold text-cold-ink" data-testid="show-all">
                     Show all ({grp.items.length})
                   </Link>
                 )}
-              </section>
+              </Group>
             );
           })}
         </div>
@@ -145,16 +168,16 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <header className="bg-van px-[18px] pt-3 pb-4 text-white">
-        <div className="flex items-baseline justify-between gap-3">
-          <h1 className="truncate font-cond text-[30px] leading-tight font-bold tracking-[0.01em]">{eng.businessName}</h1>
+      <header className="px-4 pt-5 pb-2 text-van">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="truncate font-cond text-[32px] leading-tight font-bold tracking-[0.01em]">{eng.businessName}</h1>
           <div className="flex shrink-0 items-center gap-3">
             <NewJobButton from="inbox" />
-            <form action={logoutAction}><button className="min-h-8 text-[15px] text-van-mute underline underline-offset-[3px]">Log out</button></form>
+            <form action={logoutAction}><button className="min-h-11 text-[15px] text-cold-ink">Log out</button></form>
           </div>
         </div>
-        <p className="mt-0.5 text-base text-van-mute">
-          <b className="text-white">{rows.length} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}
+        <p className="text-[15px] text-dim">
+          <b className="text-van">{rows.length} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}
         </p>
         <StatusBar eng={eng} now={new Date()} />
       </header>

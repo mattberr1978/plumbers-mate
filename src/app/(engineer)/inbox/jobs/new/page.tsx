@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { BOOKING_SLOTS, SLOT_HOURS, bookingDays, bookingRange, dayLabel, exactTimeOptions } from '@/domain/booking';
+import { bookingDays, bookingRange, dayLabel } from '@/domain/booking';
 import { formatPhone } from '@/domain/customer';
-import { CONTACT_WAYS, JOB_KINDS, kindLength } from '@/domain/new-job';
-import { formatHour, systemClock } from '@/domain/time';
+import { CONTACT_WAYS, JOB_KINDS, jobKind, kindLength } from '@/domain/new-job';
+import { systemClock } from '@/domain/time';
 import { billingAddress, getCustomer, listProperties, pickList, propertyAddress, tidyPostcode } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
 import { bookedTimes } from '@/server/new-job';
@@ -19,16 +19,17 @@ import { newJobAction } from '../actions';
 import WhenHelper from './when-helper';
 import WhereList from './where-list';
 import DayJobs from '../../[id]/book/day-jobs';
-import { jobsByDate } from '@/server/suggest';
+import { jobsByDate, slotsByDay } from '@/server/suggest';
+import { getProviders } from '@/providers';
+import { FoldRow, Group, Row, StaticRow, plainBtn } from '@/components/ui/grouped';
+import { Step, TextSwitch, TimeChips, WeekStrip, chipBase, chipCls } from '../../[id]/book/pieces';
+import { dayStart, dayTiles, usualKind } from '../../[id]/book/booking-ui';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'New job' };
 
 const input = 'min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base mt-1';
-const h2 = 'pt-4 pb-1.5 font-cond text-[21px] font-semibold';
-const chip = 'flex min-h-[52px] items-center justify-center rounded-[12px] border-2 border-transparent bg-white px-3 text-center font-bold peer-checked:border-van peer-checked:bg-van peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
-const chipSm = 'px-1 text-[14px] leading-tight';
-const row = 'flex min-h-[52px] items-center rounded-[12px] border-2 border-transparent bg-white px-4 peer-checked:border-van peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
+const row = 'flex min-h-[52px] items-center rounded-[12px] border-2 border-transparent bg-white px-4 text-van peer-checked:border-van peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
 
 /** Hide the job's own address until it's needed, and the times when "Not booked yet" is picked. */
 const css = [
@@ -72,164 +73,144 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   const typedPhone = q?.trim() && /^[\d\s+()-]+$/.test(q.trim()) ? q.trim() : '';
   const confirmText = render(eng, 'bookingConfirm', { day: '[day]', slot: '[time]' });
 
+  const week = bookingDays(now, 7);
+  const tiles = dayTiles(week, dayJobs);
+  const usual = usualKind(c?.kind);
+  // AP7: for a regular, the least-driving time on a busy day, from where their (first) home is.
+  const homePostcode = props[0]?.postcode ?? c?.billingPostcode ?? null;
+  const fits = bookOn && c && homePostcode ? await slotsByDay(db, getProviders(db), eng, { postcode: homePostcode, length: jobKind(usual)?.minutes ?? 60 }, systemClock) : null;
+  const labels = Object.fromEntries(week.map((d, i) => [d.value, i === 0 ? `today, ${d.label}` : i === 1 ? `tomorrow, ${d.label}` : d.label]));
+
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-32">
       <AppHeader title={dayName ? `New job · ${dayName}` : 'New job'} sub={dayName ? undefined : 'Work that didn’t come through the app'} back={back} />
       <style>{css}</style>
-      <div className="px-[18px]">
-        {error && <p role="alert" className="mt-4 rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
-        {!pickedDay && surveysOn(eng) && <Link href="/inbox/surveys" className="mt-3 flex min-h-12 items-center font-bold text-van underline" data-testid="from-survey">From a survey or works order →</Link>}
+      {error && <p role="alert" className="mx-4 mt-4 rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
+      {!pickedDay && surveysOn(eng) && <div className="px-4 pt-2"><Link href="/inbox/surveys" className={plainBtn} data-testid="from-survey">From a survey or works order ›</Link></div>}
 
-        <h2 className={h2} id="who">1. Who?</h2>
-        {c ? (
-          <div className="flex items-center justify-between gap-3 rounded-[12px] border-2 border-van bg-white px-4 py-3" data-testid="picked-customer">
-            <span className="min-w-0"><b className="block truncate text-[18px]">{c.name}</b>{c.phone && <span className="text-dim">{formatPhone(c.phone)}</span>}</span>
-            <Link href={`/inbox/jobs/new${from ? `?from=${from}` : ''}`} className="flex min-h-11 items-center font-bold text-van underline">Change</Link>
-          </div>
-        ) : customersOn && !pickedDay ? (
-          <>
-            <CustomerSearchBox q={q} keep={keep} placeholder="Search your customers" />
-            {matches.length > 0 && (
-              <ul className="mt-2 space-y-2" data-testid="pick-customer">
-                {matches.map(({ customer: x, properties }) => (
-                  <li key={x.id}>
-                    <Link href={`/inbox/jobs/new?customer=${x.id}${from ? `&from=${from}` : ''}`} className="block rounded-[12px] bg-white px-4 py-3">
-                      <b className="text-[17px]"><Highlight text={x.name} q={q} /></b>
-                      {properties[0] && <span className="block truncate text-dim">{propertyAddress(properties[0])}{properties.length > 1 ? ` and ${properties.length - 1} more` : ''}</span>}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {q?.trim() && matches.length === 0 && <p className="mt-2 text-dim">No one called <b>{q.trim()}</b> – add them below.</p>}
-          </>
-        ) : null}
-      </div>
+      {c ? (
+        <Group>
+          <StaticRow testId="picked-customer" title={c.name} sub={c.phone ? formatPhone(c.phone) : undefined}
+            value={<Link href={`/inbox/jobs/new${from ? `?from=${from}` : ''}`} className={plainBtn}>Change</Link>} />
+        </Group>
+      ) : customersOn && !pickedDay ? (
+        <div className="mx-4 mt-4">
+          <CustomerSearchBox q={q} keep={keep} placeholder="Search your customers" />
+          {matches.length > 0 && (
+            <div className="-mx-4"><Group testId="pick-customer">
+              {matches.map(({ customer: x, properties }) => (
+                <Row key={x.id} href={`/inbox/jobs/new?customer=${x.id}${from ? `&from=${from}` : ''}`}
+                  title={<Highlight text={x.name} q={q} />}
+                  sub={properties[0] ? `${propertyAddress(properties[0])}${properties.length > 1 ? ` and ${properties.length - 1} more` : ''}` : undefined} />
+              ))}
+            </Group></div>
+          )}
+          {q?.trim() && matches.length === 0 && <p className="px-4 pt-2 text-[15px] text-dim">No one called <b>{q.trim()}</b> – add them below.</p>}
+        </div>
+      ) : null}
 
-      <form action={newJobAction} className="px-[18px]">
+      <form action={newJobAction}>
         {from && <input type="hidden" name="from" value={from} />}
         {c ? <input type="hidden" name="customerId" value={c.id} /> : (
-          <div className="mt-3 space-y-3 rounded-[12px] bg-white p-4" data-testid="new-customer">
-            {customersOn && !pickedDay && <p className="font-bold">{q?.trim() ? 'Not found? New customer:' : 'Or a new customer:'}</p>}
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block"><span className="font-semibold">First name</span><input name="firstName" required defaultValue={typedName.split(/\s+/)[0] ?? ''} autoComplete="off" className={input} /></label>
-              <label className="block"><span className="font-semibold">Surname (optional)</span><input name="surname" defaultValue={typedName.split(/\s+/).slice(1).join(' ')} autoComplete="off" className={input} /></label>
+          <Step title={customersOn && !pickedDay ? (q?.trim() ? 'Not found? New customer' : 'Or a new customer') : 'Who?'} testId="new-customer">
+            <div className="space-y-3 rounded-[12px] bg-white p-4">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block"><span className="font-semibold">First name</span><input name="firstName" required defaultValue={typedName.split(/\s+/)[0] ?? ''} autoComplete="off" className={input} /></label>
+                <label className="block"><span className="font-semibold">Surname (optional)</span><input name="surname" defaultValue={typedName.split(/\s+/).slice(1).join(' ')} autoComplete="off" className={input} /></label>
+              </div>
+              <label className="block"><span className="font-semibold">Mobile</span><input name="phone" inputMode="tel" defaultValue={typedPhone} autoComplete="off" className={input} /></label>
+              <AddressBoxes prefix="bill_" legend="Their address (optional)" finder={finder} fold />
+              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="same" value="yes" defaultChecked className="size-6 accent-van" /><span className="font-semibold">The job is at this address</span></label>
             </div>
-            <label className="block"><span className="font-semibold">Mobile</span><input name="phone" inputMode="tel" defaultValue={typedPhone} autoComplete="off" className={input} /></label>
-          </div>
+          </Step>
         )}
 
-        <h2 className={h2}>2. Where?</h2>
-        {c ? (
-          <WhereList one={props.length === 1 && !offerSame ? propertyAddress(props[0]) : null}>
-            {props.map((x, i) => (
-              <label key={x.id} className="block">
-                <input type="radio" name="where" value={x.id} defaultChecked={i === 0} className="peer sr-only" />
-                <span className={row}><span className="font-bold">{propertyAddress(x)}</span></span>
-              </label>
-            ))}
-            {offerSame && (
+        {c && (
+          <Step title="Where?">
+            <WhereList one={props.length === 1 && !offerSame ? propertyAddress(props[0]) : null}>
+              {props.map((x, i) => (
+                <label key={x.id} className="block">
+                  <input type="radio" name="where" value={x.id} defaultChecked={i === 0} className="peer sr-only" />
+                  <span className={row}><span className="font-semibold">{propertyAddress(x)}</span></span>
+                </label>
+              ))}
+              {offerSame && (
+                <label className="block">
+                  <input type="radio" name="where" value="same" defaultChecked={props.length === 0} className="peer sr-only" />
+                  <span className={row}><span><b className="font-semibold">Same as their address</b><span className="block text-[15px] text-dim">{billingAddress(c)}</span></span></span>
+                </label>
+              )}
               <label className="block">
-                <input type="radio" name="where" value="same" defaultChecked={props.length === 0} className="peer sr-only" />
-                <span className={row}><span><b>Same as their address</b><span className="block text-dim">{billingAddress(c)}</span></span></span>
+                <input type="radio" name="where" value="new" defaultChecked={props.length === 0 && !offerSame} className="peer sr-only" />
+                <span className={row}><span className="font-semibold">Somewhere else</span></span>
               </label>
-            )}
-            <label className="block">
-              <input type="radio" name="where" value="new" defaultChecked={props.length === 0 && !offerSame} className="peer sr-only" />
-              <span className={row}><span className="font-bold">Somewhere else</span></span>
-            </label>
-          </WhereList>
-        ) : (
-          <div className="space-y-3 rounded-[12px] bg-white p-4">
-            <AddressBoxes prefix="bill_" legend="Their address (optional)" finder={finder} fold />
-            <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="same" value="yes" defaultChecked className="size-6 accent-van" /><span className="font-semibold">The job is at this address</span></label>
-          </div>
+            </WhereList>
+          </Step>
         )}
-        <div data-job-address className="mt-2 rounded-[12px] bg-white p-4">
+        <div data-job-address className="mx-4 mt-2 rounded-[12px] bg-white p-4">
           <AddressBoxes prefix="job_" legend="Where’s the job?" finder={finder} fold />
         </div>
 
-        <fieldset>
-          <legend className={h2}>3. What?</legend>
-          <div className="grid grid-cols-3 gap-1.5">
+        <Step title="What?">
+          <div className="grid grid-cols-3 gap-1">
             {JOB_KINDS.map((k) => (
               <label key={k.value} className="block">
-                <input type="radio" name="kind" value={k.value} required className="peer sr-only" />
-                <span className={`${chip} min-h-[56px] flex-col px-1.5 text-[15px] leading-tight`}>{k.label}<span className="text-[12.5px] font-normal opacity-75">{kindLength(k)}</span></span>
+                <input type="radio" name="kind" value={k.value} required defaultChecked={usual === k.value} className="peer sr-only" />
+                <span className={`${chipCls} flex-col`}>{k.label}<span className="text-[13px] font-normal opacity-75">{kindLength(k)}</span></span>
               </label>
             ))}
           </div>
-        </fieldset>
+        </Step>
 
-        <fieldset>
-          <legend className={h2}>4. When?</legend>
+        <Step title="When?">
           {pickedDay && bookOn ? (
             <div className="flex min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4" data-testid="when-day">
               <input type="radio" name="day" value="pick" defaultChecked className="sr-only" tabIndex={-1} aria-hidden />
-              <b className="text-[18px]">{dayName}</b>
-              <Link href={`/inbox/jobs/new?${new URLSearchParams({ ...(customer ? { customer } : {}), ...(from ? { from } : {}) })}`} className="font-bold text-van underline">Another day</Link>
+              <b className="text-[17px] font-semibold text-van">{dayName}</b>
+              <Link href={`/inbox/jobs/new?${new URLSearchParams({ ...(customer ? { customer } : {}), ...(from ? { from } : {}) })}`} className={plainBtn}>Another day</Link>
             </div>
           ) : (
-          <div className={bookOn ? 'grid grid-cols-4 gap-1.5' : 'grid grid-cols-1 gap-2'}>
-              {bookOn && (
-                <>
-                  <label className="block"><input type="radio" name="day" value={today.value} required className="peer sr-only" /><span className={`${chip} ${chipSm}`}>Today</span></label>
-                  <label className="block"><input type="radio" name="day" value={tomorrow.value} required className="peer sr-only" /><span className={`${chip} ${chipSm}`}>Tomorrow</span></label>
-                  <label className="block"><input type="radio" name="day" value="pick" required defaultChecked={!!pickedDay} className="peer sr-only" /><span className={`${chip} ${chipSm}`}>Pick a date</span></label>
-                </>
-              )}
-              <label className="block"><input type="radio" name="day" value="later" required defaultChecked={!bookOn} className="peer sr-only" /><span className={`${chip} ${bookOn ? chipSm : ''}`}>Not booked yet</span></label>
-            </div>
+            <>
+              {bookOn && <WeekStrip tiles={tiles} name="day" checked={null} required />}
+              <div className={`grid gap-1 ${bookOn ? 'mt-1 grid-cols-2' : 'grid-cols-1'}`}>
+                {bookOn && <label className="block"><input type="radio" name="day" value="pick" required className="peer sr-only" /><span className={`${chipBase} min-h-11 bg-white`}>Pick a date</span></label>}
+                <label className="block"><input type="radio" name="day" value="later" required defaultChecked={!bookOn} className="peer sr-only" /><span className={`${chipBase} bg-white ${bookOn ? 'min-h-11' : 'min-h-[52px]'}`}>Not booked yet</span></label>
+              </div>
+            </>
           )}
           {bookOn && (
             <div data-when-time>
-              <label data-pick-date className={`mt-2 min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4 ${pickedDay ? 'hidden' : 'flex'}`}>
-                <span className="font-bold">Date</span>
-                <input type="date" name="pickDate" defaultValue={pickedDay ?? undefined} min={range.first} max={range.last} aria-label="Pick a date" className="min-h-11 rounded-[10px] border-2 border-steel bg-white px-2 text-base" />
+              <label data-pick-date className={`mb-1 min-h-[52px] items-center justify-between gap-3 rounded-[12px] bg-white px-4 ${pickedDay ? 'hidden' : 'flex'}`}>
+                <span className="font-semibold text-van">Date</span>
+                <input type="date" name="pickDate" defaultValue={pickedDay ?? undefined} min={range.first} max={range.last} aria-label="Pick a date" className="min-h-11 rounded-[10px] bg-enamel px-2 text-base" />
               </label>
-              <div className="mt-2 grid grid-cols-4 gap-1.5">
-                {BOOKING_SLOTS.filter((s) => s !== 'exact').map((s) => (
-                  <label key={s} className="block">
-                    <input type="radio" name="slot" value={s} className="peer sr-only" />
-                    <span className={`${chip} flex-col px-1 text-[14px] leading-tight`}>{SLOT_HOURS[s].label.replace(/ \S+$/, '')}{' '}<span className="text-[12.5px] font-normal opacity-75">{SLOT_HOURS[s].label.split(' ').pop()}</span></span>
-                  </label>
-                ))}
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <label className="block flex-1"><input type="radio" name="slot" value="exact" className="peer sr-only" /><span className={chip}>At a time</span></label>
-                <select name="time" defaultValue="09:00" aria-label="Start time" className="min-h-[52px] flex-1 rounded-[12px] border-2 border-steel bg-white px-3 text-lg">
-                  {exactTimeOptions().map((t) => <option key={t} value={t}>{formatHour(t)}</option>)}
-                </select>
-              </div>
+              <div className="mt-1"><TimeChips slot="exact" time={dayStart(eng.settings)} /></div>
             </div>
           )}
-          {bookOn && <DayJobs jobs={dayJobs} labels={{ [today.value]: `today, ${today.label}`, [tomorrow.value]: `tomorrow, ${tomorrow.label}` }} fields="newJob" />}
+          {bookOn && <DayJobs jobs={dayJobs} labels={labels} fields="newJob" best={fits?.byDate} canSuggest={!!fits} />}
           <WhenHelper booked={booked} workdays={eng.settings.workdays}>
-            {bookOn && (
-              <label data-when-time className="flex min-h-11 items-center gap-3 pb-2"><input type="checkbox" name="textThem" value="yes" className="size-6 accent-van" /><span className="font-semibold" title={confirmText}>Text them a confirmation</span></label>
-            )}
+            {bookOn && <div data-when-time><TextSwitch on={false} extra={<span className="block truncate text-[13px] text-dim" title={confirmText}>Off unless you switch it on</span>} /></div>}
           </WhenHelper>
-        </fieldset>
+        </Step>
 
-        <details className="mt-4 rounded-[12px] bg-white px-4" data-testid="more-details">
-          <summary className="flex min-h-[52px] cursor-pointer items-center justify-between font-bold">How they got in touch, notes <span className="font-normal text-dim">optional ›</span></summary>
-          <div className="pb-4">
-        <fieldset>
-          <legend className="pb-1.5 font-semibold">How did they get in touch?</legend>
-          <div className="grid grid-cols-3 gap-2">
-            {CONTACT_WAYS.map((w) => (
-              <label key={w.value} className="block"><input type="radio" name="contact" value={w.value} className="peer sr-only" /><span className={`${chip} text-[15px]`}>{w.label}</span></label>
-            ))}
-          </div>
-        </fieldset>
-
-        <label className="block">
-          <span className="block pt-3 pb-1.5 font-semibold">Notes</span>
-          <textarea name="notes" rows={3} className="w-full rounded-[12px] border-2 border-steel bg-white px-3 py-2 text-base" />
-        </label>
-          </div>
-        </details>
-
+        <Group>
+          <FoldRow testId="more-details" title="How they got in touch, notes" value="optional">
+            <div className="px-4 pt-3 pb-4">
+              <fieldset>
+                <legend className="pb-1.5 font-semibold">How did they get in touch?</legend>
+                <div className="grid grid-cols-3 gap-1">
+                  {CONTACT_WAYS.map((w) => (
+                    <label key={w.value} className="block"><input type="radio" name="contact" value={w.value} className="peer sr-only" /><span className={`${chipBase} min-h-[52px] bg-enamel`}>{w.label}</span></label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="block">
+                <span className="block pt-3 pb-1.5 font-semibold">Notes</span>
+                <textarea name="notes" rows={3} className="w-full rounded-[12px] border-2 border-steel bg-white px-3 py-2 text-base" />
+              </label>
+            </div>
+          </FoldRow>
+        </Group>
       </form>
     </main>
   );

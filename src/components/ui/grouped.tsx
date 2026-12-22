@@ -15,7 +15,7 @@ export function Group({ title, footer, testId, children, action }: { title?: str
           {action}
         </div>
       )}
-      <div className="divide-y divide-steel/70 overflow-hidden rounded-[12px] bg-white">{children}</div>
+      <div className="divide-y divide-hairline overflow-hidden rounded-[12px] bg-white">{children}</div>
       {footer && <p className="px-4 pt-1.5 text-[13px] leading-snug text-dim">{footer}</p>}
     </section>
   );
@@ -58,7 +58,7 @@ export function FoldRow({ children, open, count, ...bits }: RowBits & { children
         <RowBody {...bits} value={count !== undefined ? <span className="rounded-full bg-enamel px-2 py-0.5 font-semibold text-van">{count}</span> : bits.value} chevron={false} />
         <span aria-hidden className="shrink-0 text-[20px] leading-none text-steel transition-transform group-open:rotate-90">›</span>
       </summary>
-      <div className="border-t border-steel/70">{children}</div>
+      <div className="border-t border-hairline">{children}</div>
     </details>
   );
 }

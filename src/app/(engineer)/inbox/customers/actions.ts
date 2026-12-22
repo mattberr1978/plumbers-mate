@@ -72,7 +72,7 @@ export async function savePropertyAction(customerId: string, propertyId: string 
     if (propertyId) await updateProperty(db, eng, customerId, propertyId, propertyInput(form));
     else pid = (await addProperty(db, eng, customerId, propertyInput(form))).id;
   } catch (e) {
-    if (e instanceof CustomerError) return withError(`/inbox/customers/${customerId}/property/${propertyId ?? 'new'}${then ? `?then=${then}` : ''}`, e.message);
+    if (e instanceof CustomerError) return withError(`/inbox/customers/${customerId}/property/${propertyId ? `${propertyId}/edit` : 'new'}${then ? `?then=${then}` : ''}`, e.message);
     throw e;
   }
   revalidatePath(`/inbox/customers/${customerId}`);

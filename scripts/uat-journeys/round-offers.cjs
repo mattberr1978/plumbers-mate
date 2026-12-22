@@ -29,9 +29,10 @@ module.exports = async ({ BASE, g, check, setCaller, setTime, text, textsTo }) =
   await cron(8);
   const nudges = (await textsTo(RITA)).filter((x) => /just checking/.test(x));
   await g.goto(`${BASE}/inbox/jobs`);
+  await (async () => { const s = g.getByTestId('to-sort'); if (await s.count() && (await s.getAttribute('open')) === null) await s.locator(':scope > summary').click(); })(); // AP2: one "Still to sort" row
   const list = g.getByTestId('not-answered');
   const shown = await wait(list);
-  if (shown) await list.locator('summary').click(); // folded under "Still to sort"
+  if (shown) await list.locator(':scope > summary').click(); // folded under "Still to sort"
   const words = shown ? await list.innerText() : '';
   const call = shown ? await list.locator('li', { hasText: 'Rita Renter-Owner' }).getByRole('link', { name: 'Call' }).getAttribute('href').catch(() => null) : null;
   check('SR4', 'Round offer: no reply → one nudge, then "Not answered – give them a ring" on Jobs with a Call button and the day offered',

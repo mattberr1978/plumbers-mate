@@ -2,7 +2,6 @@
 // "Enter it myself" when it isn't listed. Demo addresses are made up (e.g. "Radiator Row") – never real ones.
 module.exports = async ({ BASE, g, check }) => {
   // UX5: on a customer's page, properties are a folded row; open it (if it isn't already) before reading it.
-  const openFold = (id) => g.getByTestId(id).locator('summary').waitFor({ timeout: 10000 }).then(async () => { if (!(await g.getByTestId(id).evaluate((d) => d.open))) await g.getByTestId(id).locator('summary').click(); }, () => {});
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
   const val = (name) => g.locator(`[name=${name}]`).inputValue();
 
@@ -22,7 +21,6 @@ module.exports = async ({ BASE, g, check }) => {
   check('AF1', 'Address finder: postcode → Find address → tap the house fills the boxes, still editable', listed && filled && editable, picked);
 
   await g.getByRole('button', { name: 'Save customer' }).click();
-  await openFold('fold-properties');
   const line1 = picked.split(',')[0];
   const saved = await wait(g.getByText(new RegExp(`${line1}, Side door, London, SE12 8AA`)).first());
   check('AF2', 'Address finder: the picked address is saved, and the home is the property (same address)', saved, line1);
@@ -33,6 +31,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByRole('button', { name: 'Find address' }).first().click();
   const none = await wait(g.getByRole('status').getByText(/No addresses found for SW1A 1AA/));
   await g.getByRole('button', { name: 'Enter it myself' }).first().click();
-  const focused = await g.locator('[name=bill_line1]').evaluate((el) => el === document.activeElement);
+  // The boxes open first and take focus a moment later, so wait for it rather than checking straight away.
+  const focused = await g.waitForFunction(() => document.activeElement?.getAttribute('name') === 'bill_line1', null, { timeout: 5000 }).then(() => true, () => false);
   check('AF3', 'Address finder: nothing found → “Enter it myself” goes to the boxes', none && focused);
 };

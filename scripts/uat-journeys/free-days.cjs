@@ -15,6 +15,9 @@ module.exports = async ({ BASE, g, check }) => {
   check('FD1', 'Diary: an empty working day shows as a slim row, and + Add opens Add a job for that day', freeOk, `${freeCount} free days`);
 
   const d = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
+  // AP2: Another day sits inside the Find a date fold.
+  const find = g.getByTestId('find-a-date');
+  if (await find.count() && (await find.getAttribute('open')) === null) await find.locator(':scope > summary').click();
   await g.getByTestId('another-day').locator('input[name=date]').fill(d);
   await g.getByTestId('another-day').getByRole('button', { name: '+ Add' }).click();
   const landed = await wait(g.getByTestId('add-new-customer'));

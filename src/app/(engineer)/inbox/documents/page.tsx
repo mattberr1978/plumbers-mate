@@ -7,6 +7,7 @@ import { listDocuments } from '@/server/documents';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { Group, Row, plainBtn } from '@/components/ui/grouped';
 import { PLACES } from '../back';
 import { sampleAction } from './actions';
 import { CHIPS, inRange, matchesSearch, parseRange } from '@/domain/date-range';
@@ -27,33 +28,32 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const [all, biz] = await Promise.all([listDocuments(db, eng.id), getBusinessDetails(db, eng.id)]);
   const docs = all.filter((d) => (!range || inRange(d.createdAt, range)) && matchesSearch([d.customerName, d.propertyAddress, d.number], sp.q ?? ''));
   const active = Boolean(range || sp.q?.trim());
-  // Assumed: the 12 most recent show; "Show all" or a search lists the rest.
-  const shown = active || sp.all === '1' ? docs : docs.slice(0, 12);
+  // Assumed (AP5): "To finish" (up to 3) first, then "Sent" – 10 rows between them, then "Show all" (or a search lists the rest).
+  const drafts = docs.filter((d) => d.status === 'draft');
+  const sentDocs = docs.filter((d) => d.status !== 'draft');
+  const shownDrafts = active || sp.all === '1' ? drafts : drafts.slice(0, 3);
+  const shown = active || sp.all === '1' ? sentDocs : sentDocs.slice(0, 10 - shownDrafts.length);
+  const item = (d: (typeof docs)[number]) => (
+    <Row key={d.id} href={`/inbox/documents/${d.id}?from=sent`} title={d.customerName} sub={`${DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · ${d.number}`}
+      value={d.status === 'draft' ? <span className="font-semibold text-alarm">{STATUS[d.status]}</span> : d.status === 'paid' ? <span className="font-semibold text-go">Paid ✓</span> : STATUS[d.status]} />
+  );
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Everything you’ve sent" sub="Records and invoices, with their private links" back={PLACES.paperwork} />
-      <DateFilter path="/inbox/documents" chips={CHIPS} state={sp} search="Customer, address or number" resultCount={docs.length} active={active} />
-      <div className="space-y-3 px-[10px] pt-3">
-        {!biz && (
-          <p className="rounded-[12px] bg-white p-4">First, <Link href="/inbox/settings/business/start" className="font-bold underline">fill in your business details</Link>. They go at the top of every document.</p>
-        )}
-        {docs.length === 0 && !active && <p className="px-2 text-dim">Nothing here yet.</p>}
-        <ul data-testid="documents-list" className="overflow-hidden rounded-[14px] bg-white">
-          {shown.map((d) => (
-            <li key={d.id}>
-              <Link href={`/inbox/documents/${d.id}?from=sent`} className="flex min-h-[60px] items-center gap-3 border-b border-steel px-4 py-2 last:border-b-0">
-                <span className="min-w-0 flex-1"><b className="block text-[17px]">{d.number}</b><span className="block truncate text-[15px] text-dim">{DOCUMENT_TYPES[d.type as DocumentType]?.label ?? d.type} · {d.customerName}</span></span>
-                <span className="shrink-0 text-[14px] text-dim">{STATUS[d.status]}</span>
-                <span aria-hidden className="text-dim">›</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {shown.length < docs.length && <Link href="/inbox/documents?all=1" className="flex min-h-12 items-center px-2 font-bold text-van underline" data-testid="documents-all">Show all {docs.length}</Link>}
-        {biz && (
-          <form action={sampleAction} className="px-2"><button className="min-h-11 text-[15px] font-semibold text-dim underline">Make a sample document to see how yours look</button></form>
-        )}
-      </div>
+      <AppHeader title="Everything you’ve sent" back={PLACES.paperwork} />
+      <DateFilter path="/inbox/documents" chips={CHIPS} state={sp} search="Customer, address or number" compact resultCount={docs.length} active={active} />
+      {!biz && (
+        <p className="mx-4 mt-4 rounded-[12px] bg-white p-4">First, <Link href="/inbox/settings/business/start" className="font-bold underline">fill in your business details</Link>. They go at the top of every document.</p>
+      )}
+      {docs.length === 0 && !active && <p className="mx-4 mt-4 px-4 text-dim">Nothing here yet.</p>}
+      {drafts.length > 0 && (
+        <Group title={`To finish · ${drafts.length}`} footer={shownDrafts.length < drafts.length ? <Link href="/inbox/documents?all=1" className={plainBtn}>Show all {drafts.length}</Link> : undefined}>{shownDrafts.map(item)}</Group>
+      )}
+      {shown.length > 0 && <Group title={drafts.length ? 'Sent' : undefined} testId="documents-list" footer={shown.length < sentDocs.length ? <Link href="/inbox/documents?all=1" className={plainBtn} data-testid="documents-all">Show all {sentDocs.length}</Link> : undefined}>
+        {shown.map(item)}
+      </Group>}
+      {biz && (
+        <form action={sampleAction} className="mx-4 mt-4 px-4"><button className="min-h-11 text-[15px] font-semibold text-dim underline">Make a sample document to see how yours look</button></form>
+      )}
       <AppTabs eng={eng} active="paperwork" />
     </main>
   );

@@ -1,6 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { primaryBtn } from '@/components/ui/grouped';
+import { TextSwitch } from './pieces';
+import { TEXT_ASKED } from './booking-ui';
 
 type Props = {
   /** Confirmation text with {day} and {slot} still to fill, or null if no mobile to text. */
@@ -10,16 +13,20 @@ type Props = {
   changing: boolean;
 };
 
-/** Shows the customer's text before booking, and a button that repeats the choice. Reads the surrounding form. */
 /** "Wed 2 Dec" – same wording as the server's dayLabel. */
 function dayLabel(date: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
+/**
+ * The bar at the bottom of Book it: "Text them the booking" as a switch (with the text they'd get a tap away), then
+ * Confirm booking, which repeats the choice. Reads the surrounding form.
+ */
 export default function BookSummary({ template, who, timeLabels, changing }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [pick, setPick] = useState<{ day: string | null; slot: string | null }>({ day: null, slot: null });
+  const [show, setShow] = useState(false);
 
   useEffect(() => {
     const form = ref.current?.closest('form');
@@ -44,23 +51,27 @@ export default function BookSummary({ template, who, timeLabels, changing }: Pro
   const when = pick.day && pick.slot ? `${pick.day}, ${pick.slot}` : null;
   const verb = changing ? 'Save the change' : 'Confirm booking';
   return (
-    <div ref={ref}>
-      <div className="rounded-[12px] bg-[#e8ecee] px-3.5 py-3 text-[15px] leading-[1.45]">
+    <div ref={ref} className="fixed inset-x-0 bottom-0 z-20 border-t border-steel/70 bg-white">
+      <div className="mx-auto max-w-lg px-4 pt-2 pb-[max(env(safe-area-inset-bottom),16px)]">
         {template ? (
           <>
-            <b className="mb-0.5 block text-sm text-dim">{who} gets this text</b>
-            {when ? template.replace('{day}', pick.day!).replace('{slot}', pick.slot!) : 'Pick a day and a time to see it.'}
+            <input type="hidden" name={TEXT_ASKED} value="1" />
+            {show && (
+              <p className="mb-2 rounded-[12px] bg-enamel px-4 py-2 text-[15px] leading-snug text-van" data-testid="book-text">
+                <b className="block text-[13px] text-dim">{who} gets this text</b>
+                {when ? template.replace('{day}', pick.day!).replace('{slot}', pick.slot!) : 'Pick a day and a time to see it.'}
+              </p>
+            )}
+            <TextSwitch on extra={
+              <button type="button" onClick={(ev) => { ev.preventDefault(); setShow((s) => !s); }} aria-expanded={show} className="text-[15px] text-cold-ink">{show ? 'Hide the text' : 'See the text'}</button>
+            } />
           </>
         ) : (
-          'There’s no mobile number to text, so nothing will be sent.'
+          <p className="pb-2 text-[15px] text-dim">No mobile number, so no text will be sent.</p>
         )}
-      </div>
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-steel bg-white">
-        <div className="mx-auto max-w-lg px-4 pt-3 pb-[max(env(safe-area-inset-bottom),18px)]">
-          <button className="flex h-[58px] w-full items-center justify-center rounded-[14px] bg-van px-3 text-[19px] font-bold text-white" data-testid="confirm-booking">
-            {verb}{when ? <span className="font-normal">&nbsp;– {when}</span> : null}
-          </button>
-        </div>
+        <button className={primaryBtn} data-testid="confirm-booking">
+          {verb}{when ? <span className="font-normal">&nbsp;– {when}</span> : null}
+        </button>
       </div>
     </div>
   );

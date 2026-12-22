@@ -32,3 +32,10 @@ export function friendlyWhen(d: Date, now: Date = new Date()): string {
 export function paidWin(paidPence: number, stillOwedPence: number): string {
   return `Nice one – ${formatMoney(paidPence)} in. ${stillOwedPence > 0 ? `${formatMoney(stillOwedPence)} still owed.` : 'Nothing else owed.'}`;
 }
+
+/** AP5: the green smile on a paid invoice, e.g. "Paid ✓ 12 Dec". */
+export function paidTick(iso: string | undefined): string {
+  if (!iso) return 'Paid ✓';
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${iso}T12:00:00Z`));
+  return `Paid ✓ ${day}`;
+}

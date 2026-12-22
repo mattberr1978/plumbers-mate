@@ -9,12 +9,13 @@ import { dayLabel } from '@/domain/booking';
 import { money } from '@/domain/contract-pay';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { FoldRow, primaryBtn } from '@/components/ui/grouped';
 import { markStopAction } from '../../../actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Stop' };
 
-const big = 'flex min-h-14 w-full items-center justify-center rounded-[12px] font-cond text-[20px] font-bold';
+const big = 'flex min-h-[52px] w-full items-center justify-center rounded-[12px] text-[17px] font-semibold';
 const chip = 'flex min-h-12 items-center justify-center rounded-[12px] border-2 border-steel bg-white px-2 text-center font-bold peer-checked:border-alarm peer-checked:bg-alarm peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cold';
 /** "Flat 5, 80 Upper Tooting Road" rather than just "Flat 5". */
 const shortAddress = (a: string) => { const p = a.split(',').map((x) => x.trim()); return /^(flat|apartment|unit)\b/i.test(p[0]) && p[1] ? `${p[0]}, ${p[1]}` : p[0]; };
@@ -35,28 +36,31 @@ export default async function StopPage({ params, searchParams }: { params: Promi
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
       <AppHeader title={shortAddress(s.address)} sub={`${SLOT_HOURS[s.slot].label}${s.ref ? ` · Job ${s.ref}` : ''} · ${STATUS[s.status]}`} back={{ href: `/inbox/route/${id}`, label: 'The list' }} />
-      <div className="space-y-3 px-[18px] pt-4">
+      <div className="space-y-3 px-4 pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
-        <p className="rounded-[12px] bg-white p-4 text-[18px]">{s.address}</p>
+        <p className="rounded-[12px] bg-white p-4 text-[17px]" data-testid="stop-address">{s.address}</p>
         {before.length > 0 && (
           <p className="rounded-[12px] bg-ochre-soft p-3 font-semibold text-ochre-ink" data-testid="stop-attempts">
             {s.status === 'no_access' ? `No access – ${nth(before.length + 1)} attempt.` : `This would be the ${nth(before.length + 1)} attempt.`} No access before on {before.map((d) => dayLabel(d)).join(', ')}.
           </p>
         )}
         {s.payPence !== null && <p className="text-dim" data-testid="stop-pay">{s.status === 'done' ? 'Earned' : 'Paid for no access'}: <b>{money(s.payPence)}</b></p>}
-        <a href={directionsLink(s.address)} className={`${big} bg-van text-white`}>Directions</a>
+        <a href={directionsLink(s.address)} className={primaryBtn}>Directions</a>
 
         {open ? (
           <>
             {!na && (
-              <div className="grid grid-cols-2 gap-2">
-                <form action={markStopAction.bind(null, s.id)}><input type="hidden" name="status" value="done" /><button className={`${big} bg-go text-white`}>Done ✓</button></form>
-                <form action={markStopAction.bind(null, s.id)}><input type="hidden" name="status" value="later" /><button className={`${big} border-2 border-steel bg-white text-van`}>Later</button></form>
-              </div>
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <form action={markStopAction.bind(null, s.id)}><input type="hidden" name="status" value="done" /><button className={`${big} bg-go text-white`}>Done ✓</button></form>
+                  <Link href={`/inbox/route/${id}/stop/${s.id}?na=1`} className={`${big} bg-alarm-soft text-alarm`}>No access</Link>
+                </div>
+                <form action={markStopAction.bind(null, s.id)} className="text-center"><input type="hidden" name="status" value="later" /><button className="inline-flex min-h-11 items-center px-3 text-[17px] font-semibold text-cold-ink">Do it later</button></form>
+              </>
             )}
-            <form action={markStopAction.bind(null, s.id)} encType="multipart/form-data" className="space-y-3 rounded-[12px] border-2 border-alarm bg-white p-4" data-testid="no-access-form">
+            <form action={markStopAction.bind(null, s.id)} encType="multipart/form-data" className={`space-y-3 rounded-[12px] bg-white p-4 ${na ? '' : 'hidden'}`} data-testid="no-access-form">
               <input type="hidden" name="status" value="no_access" />
-              <h2 className="font-cond text-[22px] font-bold text-alarm">No access</h2>
+              <h2 className="text-[22px] font-bold text-alarm">No access</h2>
               <fieldset>
                 <legend className="font-semibold">What happened?</legend>
                 <div className="mt-2 grid grid-cols-2 gap-2">
@@ -68,9 +72,11 @@ export default async function StopPage({ params, searchParams }: { params: Promi
               <label className="block font-semibold">Photos <span className="font-normal text-dim">(the door, the card you left – up to 6)</span>
                 <input type="file" name="photos" accept="image/*" capture="environment" multiple className="mt-1 block w-full text-base" />
               </label>
-              <label className="block font-semibold">Note <span className="font-normal text-dim">(optional)</span>
-                <textarea name="note" rows={2} defaultValue={s.note ?? ''} className="mt-1 block w-full rounded-[12px] border-2 border-steel px-3 py-2 text-base" />
-              </label>
+              <div className="overflow-hidden rounded-[12px] bg-enamel"><FoldRow title="Add a note" sub="Optional" open={!!s.note}>
+                <label className="block p-4 font-semibold">Note
+                  <textarea name="note" rows={2} defaultValue={s.note ?? ''} className="mt-1 block w-full rounded-[12px] border-2 border-steel px-3 py-2 text-base" />
+                </label>
+              </FoldRow></div>
               <button className={`${big} bg-alarm text-white`}>Save no access</button>
             </form>
             {na && <Link href={`/inbox/route/${id}/stop/${s.id}`} className="block text-center font-bold text-van underline">It was done after all</Link>}
@@ -86,7 +92,7 @@ export default async function StopPage({ params, searchParams }: { params: Promi
             )}
             <form action={markStopAction.bind(null, s.id)}>
               <input type="hidden" name="status" value="todo" /><input type="hidden" name="back" value="stop" />
-              <button className={`${big} border-2 border-steel bg-white text-van`}>Undo – back on the list</button>
+              <button className={`${big} bg-enamel text-van`}>Undo – back on the list</button>
             </form>
           </div>
         )}

@@ -4,6 +4,7 @@ module.exports = async ({ BASE, g, check }) => {
   const draw = async (testId) => {
     const pad = g.getByTestId(testId);
     await pad.waitFor({ timeout: 10000 });
+    await pad.scrollIntoViewIfNeeded(); // the mouse only draws on what is on screen
     const box = await pad.boundingBox();
     await g.mouse.move(box.x + 20, box.y + 40); await g.mouse.down();
     await g.mouse.move(box.x + 100, box.y + 100, { steps: 5 }); await g.mouse.move(box.x + 180, box.y + 50, { steps: 5 }); await g.mouse.up();
@@ -56,7 +57,9 @@ module.exports = async ({ BASE, g, check }) => {
 
   // 2. The record links to it.
   await g.goto(`${BASE}/inbox/certificates`);
-  await g.getByRole('main').getByRole('link').filter({ hasText: 'Wendy Warning' }).first().click(); // a draft: under "Not finished"
+  await g.getByRole('main').getByRole('link').filter({ hasText: 'Wendy Warning' }).first().click(); // a draft: under "To finish" (opens its next step, so go to the record's own page from there)
+  await g.waitForURL(/\/inbox\/certificates\/[0-9a-f-]{36}/, { timeout: 10000 });
+  await g.goto(`${BASE}/inbox/certificates/${g.url().match(/certificates\/([0-9a-f-]{36})/)[1]}`);
   const linked = await wait(g.getByTestId('warning-notices').getByRole('link', { name: /WN-\d+ · ID/ }));
   check('WN3', 'Warning notice: linked from the gas safety record', linked);
 

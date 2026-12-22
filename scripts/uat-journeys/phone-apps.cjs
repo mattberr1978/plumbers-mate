@@ -2,9 +2,12 @@
 // a "not tracked" note after tapping WhatsApp, Directions on Jobs, and Save to contacts on a customer.
 module.exports = async ({ BASE, g, check, setCaller, text }) => {
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
+  // AP3: on the job page "Contact from my phone" is folded – open it first.
+  const openFold = async () => { const s = g.getByTestId('phone-apps-fold').locator('summary'); if (await wait(s)) await s.click(); };
   const openEnquiry = async (name) => {
     await g.goto(`${BASE}/inbox?all=1`);
     await g.getByTestId('inbox-list').locator('li').filter({ hasText: name }).first().locator('a').first().click();
+    await openFold();
     return wait(g.getByTestId('phone-apps'));
   };
 
@@ -18,7 +21,7 @@ module.exports = async ({ BASE, g, check, setCaller, text }) => {
   await g.getByTestId('send-via-whatsapp').evaluate((a) => { a.removeAttribute('target'); a.addEventListener('click', (e) => e.preventDefault()); });
   await g.getByTestId('send-via-whatsapp').click();
   const noted = await wait(g.getByTestId('sent-via-list').getByText('[WhatsApp]'));
-  if (!noted) { await g.reload(); }
+  if (!noted) { await g.reload(); await openFold(); }
   const listed = noted || await wait(g.getByTestId('sent-via-list').getByText('[WhatsApp]'));
   check('PA3', 'Phone apps: tapping WhatsApp adds a "not tracked" note', listed && (await g.getByTestId('sent-via-list').innerText()).includes('not tracked'));
 
@@ -29,10 +32,11 @@ module.exports = async ({ BASE, g, check, setCaller, text }) => {
     there2 && await g.getByTestId('send-via-whatsapp').count() === 0 && await g.getByTestId('send-via-messages').count() === 0
       && await g.getByTestId('send-via-call').count() === 1 && await g.getByTestId('send-via-copy').count() === 1);
 
-  await g.goto(`${BASE}/inbox/customers`);
+  await g.goto(`${BASE}/inbox/customers?q=Dele`); // AP4: a landlord with one home opens on the home, so use one with three
   const link = g.getByTestId('customers-list').locator('a').first();
   if (await wait(link)) {
     await link.click();
+    await g.getByTestId('fold-history').locator('summary').click().catch(() => {}); // AP4: contact details are folded
     const vc = g.getByTestId('customer-vcard');
     const ok = await wait(vc);
     const [dl] = await Promise.all([g.waitForEvent('download', { timeout: 10000 }).catch(() => null), vc.click().catch(() => {})]);

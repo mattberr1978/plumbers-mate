@@ -35,6 +35,7 @@ module.exports = async ({ BASE, g, check }) => {
   check('RT4', 'Route day: the results download as a CSV with Done and No access rows', csv.ok() && /^Ref,Address,Postcode,Slot,Job,Result/.test(body) && /,Done,/.test(body) && /No access,Refused/.test(body), body.slice(0, 80));
 
   await g.goto(`${BASE}/inbox/route`);
+  if (!(await g.locator('textarea[name=list]').isVisible())) await g.getByTestId('new-list-fold').locator('summary').click();
   await g.locator('textarea[name=list]').fill('JN1, 14 Midmoor Road, SW12 0EN, AM\nJN2, 3 Ramsden Road, SW12 8QX, PM\n22 Nightingale Lane SW12 8TB 9-1');
   await g.getByRole('button', { name: 'Plan my day' }).click();
   const made = await wait(g.getByTestId('next-stop'));
