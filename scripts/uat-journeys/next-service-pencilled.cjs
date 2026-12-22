@@ -6,7 +6,8 @@ module.exports = async ({ BASE, g, check }) => {
   const row = () => g.getByTestId('pencilled-job').filter({ hasText: 'Sam Customer' }).first();
 
   await g.goto(`${BASE}/inbox/jobs`);
-  await g.getByTestId('pencilled-list').locator('summary').click();
+  await (async () => { const s = g.getByTestId('to-sort'); if (await s.count() && (await s.getAttribute('open')) === null) await s.locator(':scope > summary').click(); })(); // AP2: folded under "Still to sort"
+  await g.getByTestId('pencilled-list').locator(':scope > summary').click();
   const shown = await wait(row());
   const words = shown ? await row().innerText() : '';
   check('PN1', 'Next service: a sent service record is pencilled in on the Diary (with the address and when they confirm)',

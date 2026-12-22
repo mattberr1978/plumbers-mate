@@ -94,6 +94,34 @@ describe('roundDay', () => {
     expect((await roundDay(db, p, eng, '2027-01-13', clock)).title).toBe('Wed 13 Jan · Lewisham');
   });
 
+  it('AP2: a finished job is marked done; the rest are not', async () => {
+    await setUp();
+    const e = await job('Ann First', 'SE12 8LJ', '09:00');
+    await job('Bob Second', 'SE12 8LJ', '11:00');
+    await visit('Pat Third', '2 Court Road, Eltham, SE9 1QP', '13:00');
+    await db.update(enquiries).set({ status: 'done' }).where(sql`${enquiries.id} = ${e.id}`);
+    const day = await roundDay(db, p, eng, TUE, clock);
+    expect(day.stops.map((s) => [s.name, s.done])).toEqual([['Ann First', true], ['Bob Second', false], ['Pat Third', false]]);
+  });
+
+  it('AP2: "home by" is the last job\'s end plus the drive home', async () => {
+    await setUp();
+    await job('Ann First', 'SE12 8LJ', '09:00');
+    await job('Last One', 'SE9 1QP', '15:00');
+    const day = await roundDay(db, p, eng, TUE, clock);
+    // Last job 3–4pm, then a short drive from SE9 back to SE12.
+    expect(day.homeBy).toMatch(/^4(:\d{2})?pm$/);
+    expect(day.homeBy).not.toBe('4pm');
+  });
+
+  it('AP2: no "home by" with no jobs, or when the last job has no map point', async () => {
+    await setUp();
+    expect((await roundDay(db, p, eng, TUE, clock)).homeBy).toBeNull();
+    await job('Ann First', 'SE12 8LJ', '09:00');
+    await job('Unknown', 'ZZ9 9ZZ', '11:00');
+    expect((await roundDay(db, p, eng, TUE, clock)).homeBy).toBeNull();
+  });
+
   it('one visit: one leg from home and nothing to tidy', async () => {
     await setUp();
     await visit('Only', '2 Court Road, Eltham, SE9 1QP', '09:00');

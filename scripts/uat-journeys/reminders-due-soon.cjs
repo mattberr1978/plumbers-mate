@@ -48,6 +48,7 @@ module.exports = async ({ BASE, g, check }) => {
   await wait(g.getByText('Sent by text ✓'));
 
   await g.goto(`${BASE}/inbox/jobs`);
+  await (async () => { const s = g.getByTestId('to-sort'); if (await s.count() && (await s.getAttribute('open')) === null) await s.locator(':scope > summary').click(); })(); // AP2: folded under "Still to sort"
   const list = g.getByTestId('due-soon');
   const shown = await wait(list);
   const txt = shown ? (await list.textContent()) ?? '' : ''; // textContent: folded rows count too
@@ -56,7 +57,10 @@ module.exports = async ({ BASE, g, check }) => {
   // The demo also has the rounds customers in Due soon, so pick Rita's row.
   const rita = () => g.getByTestId('due-soon').locator('li').filter({ hasText: 'Rita Renter-Owner' }).getByRole('button', { name: /Book in|Open/ });
   // N5: To book is folded under "Still to sort" on the Diary.
-  const unfold = async () => { const fold = g.getByTestId('due-soon'); if (await fold.count() && !(await rita().isVisible())) await fold.locator('summary').click(); };
+  const unfold = async () => {
+    await (async () => { const s = g.getByTestId('to-sort'); if (await s.count() && (await s.getAttribute('open')) === null) await s.locator(':scope > summary').click(); })(); // AP2: one "Still to sort" row
+    const fold = g.getByTestId('due-soon'); if (await fold.count() && !(await rita().isVisible())) await fold.locator(':scope > summary').click();
+  };
   await unfold();
   await rita().click();
   const opened = await wait(g.getByRole('link', { name: 'Book it' }));
