@@ -6,14 +6,17 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByTestId('customers-list').getByText('Dele Okafor').first().click();
   const there = await wait(g.getByTestId('customer-glance'));
   const line = there ? await g.getByTestId('customer-glance').innerText() : '';
-  const folds = await g.locator('details[data-testid^="fold-"]').evaluateAll((ds) => ds.map((d) => `${d.dataset.testid}:${d.open ? 'open' : 'shut'}`));
-  check('CG1', 'Customer at a glance: one line “3 properties · next check due …”, then folded Properties · Jobs · Gas safety records · Invoices, with Properties open because a check is due',
-    /^3 properties · next check due \d{1,2} [A-Z][a-z]{2}/.test(line) && folds.join(',') === 'fold-properties:open,fold-jobs:shut,fold-records:shut,fold-invoices:shut',
-    JSON.stringify({ line, folds }));
+  const groups = await g.locator('main section h2').allInnerTexts();
+  const needs = ['HOMES', 'PAPERWORK', 'MONEY'];
+  check('CG1', 'Customer at a glance: one line “3 properties · next check due …”, then Homes · Paperwork · Money as groups',
+    /^3 properties · next check due \d{1,2} [A-Z][a-z]{2}/.test(line) && needs.every((n) => groups.map((t) => t.toUpperCase()).includes(n)),
+    JSON.stringify({ line, groups }));
 
+  await g.setViewportSize({ width: 390, height: 844 });
+  await g.reload();
   await g.locator('details[data-testid^="fold-"]').evaluateAll((ds) => ds.forEach((d) => { d.open = false; }));
   const screens = await g.evaluate(() => document.body.scrollHeight / 844);
-  await g.getByTestId('fold-jobs').locator('summary').click();
+  await g.getByTestId('fold-history').locator('summary').click();
   const jobsOpen = await wait(g.getByTestId('customer-jobs'));
   check('CG2', 'Customer at a glance: with everything folded the page is at most 1.3 screens at 390×844; a folded row opens in place',
     screens <= 1.3 && jobsOpen, JSON.stringify({ screens: Math.round(screens * 100) / 100, jobsOpen }));

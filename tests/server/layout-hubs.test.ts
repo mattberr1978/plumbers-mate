@@ -26,19 +26,19 @@ describe('Customers hub rows', () => {
   it('counts properties and flags a gas check due within 2 months', async () => {
     const lena = await createCustomer(db, eng, { name: 'Lena Landlord', kind: 'landlord' });
     const flat = await addProperty(db, eng, lena.id, { address: '4 Elm Rd', postcode: 'SE12 9XX' });
-    await addProperty(db, eng, lena.id, { address: '6 Elm Rd', postcode: 'SE12 9XX' });
+    const other = await addProperty(db, eng, lena.id, { address: '6 Elm Rd', postcode: 'SE12 9XX' });
     const hana = await createCustomer(db, eng, { name: 'Hana Home' });
     // Checked 20 Dec last year → due 20 Dec this year: inside 2 months of 8 Dec.
     const rec = await startRecord(db, eng, { customerId: lena.id, propertyId: flat.id }, fixedClock('2025-12-20T10:00:00Z'));
     await markSent(rec.id);
     const info = await customerRowInfo(db, eng, [lena, hana], clock);
-    expect(info.get(lena.id)).toEqual({ properties: 2, badge: 'due' });
-    expect(info.get(hana.id)).toEqual({ properties: 0, badge: null });
+    expect(info.get(lena.id)).toEqual({ properties: 2, propertyIds: expect.arrayContaining([flat.id, other.id]), badge: 'due' });
+    expect(info.get(hana.id)).toEqual({ properties: 0, propertyIds: [], badge: null });
   });
   it('no badge when gas records are switched off', async () => {
     const off = await insertEngineer(db, { settings: { features: { paperwork: true, certificates: false } } });
     const c = await createCustomer(db, off, { name: 'Lena Landlord', kind: 'landlord' });
-    expect((await customerRowInfo(db, off, [c], clock)).get(c.id)).toEqual({ properties: 0, badge: null });
+    expect((await customerRowInfo(db, off, [c], clock)).get(c.id)).toEqual({ properties: 0, propertyIds: [], badge: null });
   });
 });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { findAddressesAction } from '@/app/(engineer)/inbox/address-actions';
 import { formatAddress, type AddressParts } from '@/domain/customer';
 import type { FoundAddress } from '@/providers/types';
@@ -23,6 +23,9 @@ export function AddressField({ names, value = {}, legend, required = false, erro
   const line1 = useRef<HTMLInputElement>(null);
   // UX2: with `fold` the four boxes stay out of the way (still in the form) until a house is picked or "Enter it myself".
   const [open, setOpen] = useState(!fold);
+  // "Enter it myself" focuses the first box once the boxes are on screen (a timer could fire before they're shown).
+  const [focusLine1, setFocusLine1] = useState(false);
+  useEffect(() => { if (open && focusLine1) { line1.current?.focus(); setFocusLine1(false); } }, [open, focusLine1]);
 
   const find = async () => {
     setBusy(true); setMessage(''); setFound(null);
@@ -38,7 +41,7 @@ export function AddressField({ names, value = {}, legend, required = false, erro
     }
   };
   const pick = (a: FoundAddress) => { setParts({ line1: a.line1, line2: a.line2, town: a.town, postcode: a.postcode }); setFound(null); setOpen(true); setMessage(`Filled in: ${formatAddress(a)}. You can still change it.`); };
-  const myself = () => { setFound(null); setMessage(''); setOpen(true); setTimeout(() => line1.current?.focus(), 0); };
+  const myself = () => { setFound(null); setMessage(''); setOpen(true); setFocusLine1(true); };
 
   const box = (k: Part, label: string, extra: React.ComponentProps<'input'> = {}) => (
     <label className="block"><span className="font-semibold">{label}</span>

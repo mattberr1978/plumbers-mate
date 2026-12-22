@@ -14,7 +14,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   const enquiryUrl = g.url();
   const booked = await box.innerText();
   const t = await textsTo('+447700900813');
-  check('JL2', 'All-day booking: "Booked: …, all day" and the customer text says all day', /Booked: .*all day/.test(booked) && t.some((x) => /you're booked for .* all day\./.test(x)), booked.slice(0, 80));
+  check('JL2', 'All-day booking: "Booked: …, all day" and the customer text says all day', /Booked(:| for) .*all day/.test(booked) && t.some((x) => /you're booked for .* all day\./.test(x)), booked.slice(0, 80));
   await g.goto(`${BASE}/inbox/jobs`);
   const jobs = await g.locator('main').innerText();
   check('JL3', 'Jobs tab shows "All day"', /All day/.test(jobs));

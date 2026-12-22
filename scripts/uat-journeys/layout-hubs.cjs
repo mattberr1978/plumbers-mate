@@ -1,8 +1,6 @@
 // N3: app layout part 2 – Jobs today first, the Customers hub, Paperwork start / finish / find, and the size checks.
 // Adds its own landlord, Lyle Layout (07700 900993), with one property at 7 Pipe Lane.
 module.exports = async ({ BASE, g, check }) => {
-  // UX5: on a customer's page, properties and invoices are folded rows; open one (if it isn't already) before using it.
-  const openFold = (id) => g.getByTestId(id).locator('summary').waitFor({ timeout: 10000 }).then(async () => { if (!(await g.getByTestId(id).evaluate((d) => d.open))) await g.getByTestId(id).locator('summary').click(); }, () => {});
   const wait = (loc) => loc.waitFor({ timeout: 10000 }).then(() => true, () => false);
 
   // LY4 – Jobs: Today comes first; the date chips are behind Find a date; pencilled-in visits are listed apart.
@@ -36,29 +34,34 @@ module.exports = async ({ BASE, g, check }) => {
   await g.locator('[name=prop_line1]').fill('7 Pipe Lane');
   await g.locator('[name=prop_postcode]').fill('SE13 5AA');
   await g.getByRole('button', { name: 'Save property' }).click();
-  await openFold('fold-properties');
   await wait(g.getByText('7 Pipe Lane'));
   await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Customers' }).click();
   const tab = await wait(g.getByRole('heading', { level: 1, name: 'Customers', exact: true }));
   if (await g.getByTestId('customers-landlords').getByTestId('customers-show-all').count()) await g.getByTestId('customers-landlords').getByTestId('customers-show-all').click();
   const inLandlords = await wait(g.getByTestId('customers-landlords').getByText('Lyle Layout'));
-  const landlordFirst = await g.getByTestId('customers-list').locator('section').first().getAttribute('data-testid');
+  const groupIds = await g.getByTestId('customers-list').locator('section').evaluateAll((ss) => ss.map((s) => s.dataset.testid)); // AP4: Recent first, then Landlords and agents
+  const landlordFirst = groupIds.find((t) => t !== 'customers-recent');
   if (!inLandlords) await g.goto(`${BASE}/inbox/customers?q=Lyle`);
-  await g.getByTestId('customers-list').getByText('Lyle Layout').click();
-  await openFold('fold-properties');
+  await g.getByTestId('customers-list').getByText('Lyle Layout').first().click();
+  // AP4: a landlord with one home opens on that home; the customer is one tap back.
+  await wait(g.getByTestId('start-gas-record'));
+  await g.getByRole('link', { name: 'Back to Lyle Layout' }).click();
   await wait(g.getByTestId('property-card'));
   const actions = (await g.getByTestId('customer-actions').locator('a').allInnerTexts().catch(() => [])).map((t) => t.trim());
-  await g.getByTestId('property-card').filter({ hasText: '7 Pipe Lane' }).getByTestId('start-gas-record').click();
+  await g.getByTestId('property-card').filter({ hasText: '7 Pipe Lane' }).click();
+  await g.getByTestId('start-gas-record').click();
   await g.waitForURL(/\/inbox\/certificates\/[0-9a-f-]{36}$/, { timeout: 10000 }).catch(() => {});
   const step1 = await g.locator('a', { hasText: '1 · Landlord, property and date' }).innerText().catch(() => '');
   check('LY5', 'Customers tab: landlords grouped first; open a landlord, Call / Text / Directions on top; Start gas record on their property opens the record with the landlord and address filled',
     tab && inLandlords && landlordFirst === 'customers-landlords' && actions[0] === 'Call' && /Lyle Layout/.test(step1) && /7 Pipe Lane/.test(step1),
     JSON.stringify({ tab, inLandlords, landlordFirst, actions, step1 }));
 
-  // LY6 – Paperwork: that draft record is under Needs finishing with its missing step, and tapping it opens that step.
+  // LY6 – Paperwork (AP5): the hub is three rows; that draft record is under "To finish" on the records list with its missing step, and tapping it opens that step.
   await g.goto(`${BASE}/inbox/paperwork`);
-  const startTiles = (await g.getByTestId('pw-start').locator('a, button').allInnerTexts().catch(() => [])).map((t) => t.trim());
-  const draft = g.getByTestId('needs-finishing').locator('a', { hasText: 'Lyle Layout' }).first();
+  const hubRows = (await g.getByTestId('pw-find').locator('a').allInnerTexts().catch(() => [])).map((t) => t.split('\n')[0].trim());
+  await g.getByTestId('pw-records').click();
+  await g.waitForURL(/\/inbox\/certificates$/, { timeout: 10000 }).catch(() => {});
+  const draft = g.getByTestId('drafts-list').locator('a', { hasText: 'Lyle Layout' }).first();
   const listed = await wait(draft);
   const missing = listed ? await draft.innerText() : '';
   if (listed) await draft.click();
@@ -66,9 +69,9 @@ module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox/paperwork`);
   const sections = await g.locator('main h2').allInnerTexts();
   const noPeople = !sections.some((t) => /People and places|Tools/i.test(t));
-  check('LY6', 'Paperwork: Start tiles, then a draft record under Needs finishing says what’s missing (Add an appliance) and opens that step; no People or Tools section',
-    startTiles.slice(0, 3).join(',') === 'New gas safety record,New invoice,Warning notice' && /Add an appliance/.test(missing) && opened && noPeople,
-    JSON.stringify({ startTiles, missing, opened, sections }));
+  check('LY6', 'Paperwork: three rows (records, invoices, documents) then Recent; a draft record under To finish says what’s missing (Add an appliance) and opens that step; no People or Tools section',
+    hubRows.slice(0, 3).join(',').startsWith('Gas safety records,Invoices,Documents') && /Add an appliance/.test(missing) && opened && noPeople,
+    JSON.stringify({ hubRows, missing, opened, sections }));
 
   // LY7 – at 375px each tab fits the screen width and is under 1,200px tall (long lists stop at Show all); old links still open.
   await g.setViewportSize({ width: 375, height: 812 });
@@ -85,7 +88,7 @@ module.exports = async ({ BASE, g, check }) => {
     });
   }
   await g.goto(`${BASE}/inbox/customers`);
-  const capped = await g.getByTestId('customers-list').locator('section').evaluateAll((ss) => ss.every((s) => s.querySelectorAll('li').length <= 5));
+  const capped = await g.getByTestId('customers-list').locator('section[data-testid^=customers-]').evaluateAll((ss) => ss.every((s) => s.querySelectorAll('a[href^="/inbox/customers/"]').length <= 5 || s.dataset.testid === 'customers-everyone'));
   sizes.customersCapped = capped;
   const fits = Object.entries(sizes).every(([k, s]) => k === 'customersCapped' ? s : s.w <= 375 && s.h < 1200);
   const old = {};

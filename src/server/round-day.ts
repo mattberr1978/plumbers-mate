@@ -45,6 +45,8 @@ export interface RoundStop {
   href: string;
   /** Pencilled in and not offered yet: "Tidy the order" can move it. */
   movable: boolean;
+  /** AP2: the job's been marked Job complete. */
+  done: boolean;
 }
 
 export interface RoundDay {
@@ -59,6 +61,8 @@ export interface RoundDay {
   tidySaves: number | null;
   /** SR5: the line on the map – along the roads (`road`), or straight between the pins when there's no road data. */
   line: { coords: [number, number][]; road: boolean } | null;
+  /** AP2: "4:30pm" – the last job's end plus the drive home; null when that can't be worked out. */
+  homeBy: string | null;
 }
 
 const hhmm = (d: Date) => { const m = londonParts(d).minutes; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -77,7 +81,7 @@ export async function dayTitle(p: Pick<Providers, 'postcodes'>, _eng: Engineer, 
   return [dayLabel(date), names.join(' & ')].filter(Boolean).join(' · ');
 }
 
-interface Raw { bookingId: string; name: string; address: string; postcode: string | null; time: string | null; exactTime: string | null; phone: string | null; href: string; movable: boolean }
+interface Raw { bookingId: string; name: string; address: string; postcode: string | null; time: string | null; exactTime: string | null; phone: string | null; href: string; movable: boolean; done: boolean; endAt: Date }
 
 /** That day's visits and jobs (booked and pencilled in), in booked-time order. */
 async function visitsOn(db: Db, eng: Engineer, date: string): Promise<Raw[]> {
@@ -95,12 +99,13 @@ async function visitsOn(db: Db, eng: Engineer, date: string): Promise<Raw[]> {
       const time = cap(slotWord(b.slot, b.exactTime));
       if (e) {
         const address = [e.address, e.postcode].filter(Boolean).join(', ') || e.areaName || '';
-        return { bookingId: b.id, name: e.customerName ?? 'Customer', address, postcode: wholePostcode(e.postcode ?? '') ?? postcodeIn(e.address ?? ''), time, exactTime: b.exactTime, phone: e.customerPhone, href: `/inbox/${e.id}`, movable: false };
+        return { bookingId: b.id, name: e.customerName ?? 'Customer', address, postcode: wholePostcode(e.postcode ?? '') ?? postcodeIn(e.address ?? ''), time, exactTime: b.exactTime, phone: e.customerPhone, href: `/inbox/${e.id}`, movable: false, done: e.status === 'done', endAt: b.endAt };
       }
       const address = (gsrFromContent(d!.content)?.propertyAddress || d!.propertyAddress || '').trim();
       return {
         bookingId: b.id, name: d!.customerName, address, postcode: postcodeIn(address), time, exactTime: b.exactTime, phone: d!.customerPhone, href: `/inbox/visit/${b.id}`,
         movable: b.status === 'pencilled' && b.slot === 'exact' && !!b.exactTime && !offered.includes(d!.id),
+        done: false, endAt: b.endAt,
       };
     });
   });
@@ -175,15 +180,24 @@ export async function roundDay(db: Db, p: Pick<Providers, 'geo' | 'postcodes'>, 
     if (leg === null) complete = false; else total += leg;
     return {
       n: i + 1, bookingId: r.bookingId, name: r.name, address: r.address, postcode: r.postcode, time: r.time, point: stopPoints[i], legMinutes: leg,
-      directionsUrl: directionsLink(r.address || r.postcode || ''), callUrl: r.phone ? callLink(r.phone) : null, href: r.href, movable: r.movable,
+      directionsUrl: directionsLink(r.address || r.postcode || ''), callUrl: r.phone ? callLink(r.phone) : null, href: r.href, movable: r.movable, done: r.done,
     };
   });
   const plan = isFeatureOn(eng, 'serviceRounds') ? tidyPlan(raw, nodes, grid) : null;
   const title = await dayTitle(p, eng, date, raw.flatMap((r) => (r.postcode ? [outcodeOf(r.postcode) ?? ''] : [])).filter(Boolean));
   return {
     date, title, base: { postcode: basePc, point: basePoint }, stops, totalMinutes: total, estimated, complete: complete && raw.length > 0,
-    tidySaves: plan && plan.saved >= TIDY_MIN_SAVING ? plan.saved : null, line,
+    tidySaves: plan && plan.saved >= TIDY_MIN_SAVING ? plan.saved : null, line, homeBy: homeBy(raw, nodeOf, grid),
   };
+}
+
+/** AP2: when Gary's home – the last job's end plus the drive from it back home (node 0), or null if either's unknown. */
+function homeBy(raw: Raw[], nodeOf: Map<number, number>, grid: (number | null)[][]): string | null {
+  const last = raw.length - 1;
+  const k = nodeOf.get(last);
+  const drive = k === undefined ? null : grid[k]?.[0] ?? null;
+  if (drive === null) return null;
+  return slotWord('exact', hhmm(new Date(raw[last].endAt.getTime() + drive * 60000)));
 }
 
 /** "Tidy the order": visits not yet offered swap times so the driving is shorter. Booked and offered ones stay put. */

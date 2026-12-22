@@ -6,7 +6,10 @@ import { getBusinessDetails } from '@/server/business';
 import { isFeatureOn } from '@/server/features';
 import { rebookOn } from '@/server/rebook';
 import { requireEngineer } from '@/server/session';
+import { roundsOf } from '@/server/rounds';
+import { hourLabel } from '@/domain/availability';
 import { AppHeader, AppTabs, layoutOn } from '@/components/inbox/tabs';
+import { Group, Row as GRow } from '@/components/ui/grouped';
 import { logoutAction } from '../../login/actions';
 
 export const dynamic = 'force-dynamic';
@@ -40,6 +43,38 @@ export default async function SettingsHubPage() {
   const biz = paperwork ? await getBusinessDetails(db, eng.id) : null;
   const away = eng.settings.away?.until ?? null;
   const five = layoutOn(eng);
+
+  if (five) {
+    // AP6: grouped like a phone's Settings; each row shows its state on the right.
+    const days = isFeatureOn(eng, 'serviceRounds') && rebookOn(eng) ? roundsOf(eng) : null;
+    return (
+      <main className="mx-auto min-h-dvh max-w-lg pb-28">
+        <AppHeader title="More" />
+        <Group title="Your business" footer="Your hours decide when calls ring you. Any other time the answerphone takes a message.">
+          {paperwork && <GRow href="/inbox/settings/business" title="Business details" value={biz ? 'Complete ✓' : 'Not filled in'} tone={biz ? 'normal' : 'alarm'} />}
+          {days && <GRow href="/inbox/settings/rounds" title="Your days" value={`${days.perDay} a day from ${hourLabel(days.start)}`} />}
+          <GRow href="/inbox/settings" title="Working hours" value={preset === 'weekdays' ? 'Weekdays, 3–7pm' : preset ? 'Weekdays and Sat' : 'Your own'} />
+          <GRow href="/inbox/settings?away=1" title="Going away" value={away ? `Until ${awayLabel(away)}` : 'Off'} tone={away ? 'alarm' : 'normal'} />
+          <GRow href="/inbox/settings/alerts" title="Alerts and texts" />
+          {paperwork && isFeatureOn(eng, 'calendarFeed') && isFeatureOn(eng, 'bookIt') && <GRow href="/inbox/settings/calendar" title="Add to my phone calendar" />}
+        </Group>
+        {(paperwork && ((isFeatureOn(eng, 'contractWork') && isFeatureOn(eng, 'routeDay')) || isFeatureOn(eng, 'invoices'))) && (
+          <Group title="Work">
+            {isFeatureOn(eng, 'contractWork') && isFeatureOn(eng, 'routeDay') && <GRow href="/inbox/contracts" title="Contract work" value="On" />}
+            {isFeatureOn(eng, 'invoices') && <GRow href="/inbox/invoices/settings" title="Invoice numbers and prices" />}
+          </Group>
+        )}
+        {(isFeatureOn(eng, 'feedback') || isFeatureOn(eng, 'referrals')) && (
+          <Group title="Help">
+            {isFeatureOn(eng, 'feedback') && <GRow href="/inbox/feedback" title="Ideas and questions" />}
+            {isFeatureOn(eng, 'referrals') && <GRow href="/inbox/referrals" title="Refer a friend" />}
+          </Group>
+        )}
+        <form action={logoutAction} className="mt-8 text-center"><button className="min-h-11 px-4 text-[17px] font-semibold text-alarm">Log out</button></form>
+        <AppTabs eng={eng} active="more" />
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">

@@ -47,7 +47,7 @@ export async function bookingWho(db: Db, eng: Engineer, enquiryId: string): Prom
  * so a bad date never leaves a half-saved customer behind. The job takes the saved customer's name, and
  * their address where Gary typed one (new) or the call didn't give one (use).
  */
-export async function bookWithCustomer(db: Db, p: Providers, eng: Engineer, enquiryId: string, input: BookingInput, who: BookWho, clock: Clock): Promise<Booking> {
+export async function bookWithCustomer(db: Db, p: Providers, eng: Engineer, enquiryId: string, input: BookingInput, who: BookWho, clock: Clock, opts: { text?: boolean } = {}): Promise<Booking> {
   const e = await getEnquiry(db, eng.id, enquiryId);
   if (!e) throw new Error('Enquiry not found');
   checkBooking(eng, input, clock.now(), e.jobType);
@@ -91,5 +91,5 @@ export async function bookWithCustomer(db: Db, p: Providers, eng: Engineer, enqu
     // Their address becomes their first property, as "Add customer" does.
     if (created?.billingAddress) await addProperty(db, eng, created.id, { address: '', sameAsCustomer: true });
   }
-  return bookEnquiry(db, p, eng, enquiryId, input, clock);
+  return bookEnquiry(db, p, eng, enquiryId, input, clock, opts);
 }

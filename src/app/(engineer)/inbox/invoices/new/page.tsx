@@ -8,6 +8,7 @@ import { requireEngineer } from '@/server/session';
 import { CustomerSearchBox } from '@/components/inbox/customer-search';
 import { Highlight } from '@/components/inbox/highlight';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { Group, Row, primaryBtn } from '@/components/ui/grouped';
 import { createInvoiceAction } from '../actions';
 import { LineRows } from '../lines-form';
 import { backTo, withFrom } from '../../back';
@@ -28,18 +29,17 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     return (
       <main className="mx-auto min-h-dvh max-w-lg pb-28">
         <AppHeader title="New invoice" sub="Who’s it for?" back={backTo(from, 'paperwork')} />
-        <div className="space-y-4 px-[18px] pt-4">
-          <Link href="/inbox/customers/new?then=invoice" className="flex min-h-14 w-full items-center justify-center rounded-[12px] bg-van text-[17px] font-bold text-white">New customer</Link>
-          <CustomerSearchBox q={q} keep={{ ...(from ? { from } : {}), ...(lineText ? { line: lineText } : {}) }} />
-          <ul data-testid="pick-customer" className="space-y-2">
-            {all.length === 0 && <li className="text-dim">{q?.trim() ? <>No one called <b>{q.trim()}</b>.</> : 'No customers yet.'} Add them with New customer.</li>}
+        <div className="mx-4 mt-4"><Link href="/inbox/customers/new?then=invoice" className={primaryBtn}>New customer</Link></div>
+        <div className="mx-4 mt-4"><CustomerSearchBox q={q} keep={{ ...(from ? { from } : {}), ...(lineText ? { line: lineText } : {}) }} /></div>
+        {all.length === 0 && <p className="mx-4 mt-4 px-4 text-dim">{q?.trim() ? <>No one called <b>{q.trim()}</b>.</> : 'No customers yet.'} Add them with New customer.</p>}
+        {all.length > 0 && (
+          <Group title={q?.trim() ? 'Found' : 'Recent customers'} testId="pick-customer">
             {all.map(({ customer: x, properties }) => (
-              <li key={x.id}>
-                <Link href={withFrom(`/inbox/invoices/new?customer=${x.id}${keepLine}`, from)} className="block rounded-[12px] bg-white p-4"><b className="text-[17px]"><Highlight text={x.name} q={q} /></b>{properties[0] && <span className="block text-dim">{propertyAddress(properties[0])}{properties.length > 1 ? ` and ${properties.length - 1} more` : ''}</span>}</Link>
-              </li>
+              <Row key={x.id} href={withFrom(`/inbox/invoices/new?customer=${x.id}${keepLine}`, from)} title={<Highlight text={x.name} q={q} />}
+                sub={properties[0] ? `${propertyAddress(properties[0])}${properties.length > 1 ? ` and ${properties.length - 1} more` : ''}` : undefined} />
             ))}
-          </ul>
-        </div>
+          </Group>
+        )}
         <AppTabs eng={eng} active="paperwork" />
       </main>
     );

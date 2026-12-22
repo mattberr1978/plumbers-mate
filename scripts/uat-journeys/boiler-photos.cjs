@@ -26,6 +26,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await page.close();
   await g.goto(`${BASE}/inbox?all=1`);
   await g.getByTestId('inbox-list').locator('li').filter({ hasText: 'Pia' }).first().locator('a').first().click();
+  await g.getByTestId('job-photos').locator('summary').click({ timeout: 10000 }).catch(() => {}); // AP3: photos are folded on the job page
   await g.getByText('Data badge').first().waitFor({ timeout: 10000 }).catch(() => {});
   const body = await g.locator('main').innerText();
   check('BP3', 'Photos show on the enquiry labelled Boiler / Data badge / Pipework', ['Boiler', 'Data badge', 'Pipework'].every((l) => body.includes(l)));

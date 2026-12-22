@@ -7,12 +7,12 @@ export function MapFold({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (window.matchMedia('(min-width: 768px)').matches) setOpen(true); }, []);
   return (
-    <details className="group mt-3 border-y border-steel bg-white" data-testid="route-map-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 px-[18px] py-2 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1"><b className="block text-[17px]">Map</b><span className="block truncate text-[14.5px] text-dim">Where the stops are</span></span>
+    <details className="group mx-4 mt-6 overflow-hidden rounded-[12px] bg-white" data-testid="route-map-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1"><b className="block text-[17px]">Map</b><span className="block truncate text-[15px] text-dim">Where the stops are</span></span>
         <span aria-hidden className="text-dim transition-transform group-open:rotate-90">›</span>
       </summary>
-      {open && <div className="border-t border-steel">{children}</div>}
+      {open && <div className="border-t border-steel/70">{children}</div>}
     </details>
   );
 }

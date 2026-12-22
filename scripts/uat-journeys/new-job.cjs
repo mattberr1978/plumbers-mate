@@ -18,6 +18,8 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   await chip('Boiler service');
   await chip('Tomorrow');
   await chip('At a time');
+  // AP7: on a busy day the least-driving time is picked for him, so choose 9am as Gary would.
+  await g.locator('select[name=time]').selectOption('09:00');
   await g.getByRole('button', { name: /^Confirm booking – .*9am/ }).click();
   const box = g.getByTestId('booking-box');
   const booked = await wait(box);
@@ -25,7 +27,7 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   const bookedText = booked ? await box.innerText() : '';
   const lenaTexts = await textsTo('+447700900321');
   check('NJ1', 'New job: regular customer → property → Service → Tomorrow 9am → Save books it, in under 30 seconds, no text unless ticked',
-    listed && propertyPicked && /Booked: \w{3} \d+ \w{3}, 9am/.test(bookedText) && seconds < 30 && !lenaTexts.some((t) => /you're booked for/.test(t)),
+    listed && propertyPicked && /Booked(:| for) \w{3} \d+ \w{3}, 9am/.test(bookedText) && seconds < 30 && !lenaTexts.some((t) => /you're booked for/.test(t)),
     `${bookedText.slice(0, 60)} in ${seconds.toFixed(1)}s`);
 
   // The diary card shows only the first 3 jobs of a busy day, so look on tomorrow's day page.
