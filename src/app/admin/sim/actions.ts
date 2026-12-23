@@ -8,7 +8,8 @@ import { engineers, simOutbox } from '@/db/schema';
 import { getProviders } from '@/providers';
 import { putFakeRecording } from '@/providers/fake/transcriber';
 import { readTwiml, type SimStep } from '@/lib/twiml-read';
-import { simulateSms, simulateVoice } from '@/server/sim';
+import { simulateSms, simulateVoice, simulateWhatsApp } from '@/server/sim';
+import { photosFromForm } from '@/server/form-files';
 import { runDigest, runRetention } from '@/server/digest';
 import { fixedClock, systemClock } from '@/domain/time';
 import { statusLabel } from '@/domain/availability';
@@ -65,6 +66,20 @@ export async function simSms(from: string, to: string, body: string, now: string
   await requireAdmin();
   const db = await getDb();
   await simulateSms(db, getProviders(db), { From: from, To: to, Body: body }, now);
+}
+
+/** F1: the customer sends a WhatsApp message (from, to, body, now, and an optional photo). */
+export async function simWhatsApp(form: FormData): Promise<{ ok: boolean; error?: string }> {
+  await requireAdmin();
+  const db = await getDb();
+  try {
+    const sent = await simulateWhatsApp(db, getProviders(db), {
+      From: String(form.get('from') ?? ''), To: String(form.get('to') ?? ''), Body: String(form.get('body') ?? ''), photos: await photosFromForm(form, 'photo'),
+    }, (form.get('now') as string | null) || null);
+    return sent ? { ok: true } : { ok: false, error: 'WhatsApp is switched off for this engineer (Features).' };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }
 
 export async function simAnswerBridge(enquiryId: string, callerId: string, now: string | null): Promise<SimResult> {

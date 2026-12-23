@@ -1,7 +1,8 @@
 import type { ReadSurvey } from '@/domain/survey';
 import type { Point } from '@/domain/route';
 
-export interface SmsMessage { from: string; to: string; body: string }
+/** channel 'whatsapp' (F1): a reply to a WhatsApp enquiry; left out for ordinary texts. */
+export interface SmsMessage { from: string; to: string; body: string; channel?: 'whatsapp' }
 export interface Messenger { send(msg: SmsMessage): Promise<{ sid: string }> }
 
 export interface EmailMessage { to: string; subject: string; body: string }

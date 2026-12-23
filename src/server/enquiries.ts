@@ -171,7 +171,9 @@ export async function sendCustomerSms(db: Db, p: Providers, eng: Engineer, enqui
   if (await isOptedOut(db, eng.id, enquiry.customerPhone)) return false;
   let sid: string;
   try {
-    ({ sid } = await p.messenger.send({ from: eng.businessNumber, to: enquiry.customerPhone, body }));
+    // F1: a WhatsApp enquiry is answered on WhatsApp.
+    const channel = enquiry.source === 'whatsapp' ? { channel: 'whatsapp' as const } : {};
+    ({ sid } = await p.messenger.send({ from: eng.businessNumber, to: enquiry.customerPhone, body, ...channel }));
   } catch (e) {
     // A rejected text (bad number, carrier opt-out) must not lose the enquiry or fail the webhook.
     console.error(`SMS to customer failed (${kind}):`, (e as Error).message);
