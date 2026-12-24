@@ -76,7 +76,7 @@ export default async function RouteDaysPage({ searchParams }: { searchParams: Pr
       )}
 
       <Group>
-        <FoldRow testId="new-list-fold" title={`New list for ${forDay === today ? 'today' : dayLabel(forDay)}`} sub="Paste the addresses or pick a file" open={days.length === 0 || !!error}>
+        <FoldRow testId="new-list-fold" title={`New list for ${forDay === today ? 'today' : dayLabel(forDay)}`} sub="Paste the addresses or pick a file" open={days.length === 0 || !!error || isNew === '1'}>
           <div className="px-4 pt-3">
             <p className="text-[15px] text-dim">Paste the addresses, one per line, or pick the CSV or text file you were sent. Put <b>AM</b> or <b>PM</b> (or 9-1 / 1-6) anywhere on a line.</p>
           </div>

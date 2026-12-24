@@ -7,6 +7,7 @@ import { FoldRow, Group, plainBtn, primaryBtn, secondaryBtn } from '@/components
 import { dayLabel } from '@/domain/booking';
 import { addressReasons, readList, shortStop, tidyAddress, type ListRead, type Reason } from '@/domain/list-reader';
 import { JOB_TYPES, type JobType, type Slot } from '@/domain/route-day';
+import { outcodeOf } from '@/domain/postcode';
 import { planListAction } from './actions';
 
 /**
@@ -175,7 +176,6 @@ export default function ListMaker(p: Props) {
     <div className="pb-20" data-testid="check-step">
       <Head title="Check your list" back={<button type="button" onClick={() => window.history.back()} className={backCls}>‹ The message</button>} />
       <p className="px-4 font-cond text-[24px] leading-tight font-bold text-van" data-testid="list-summary">{summary}</p>
-      {alert}
       {found.notes.map((n) => <p key={n} className="mx-4 mt-3 rounded-[12px] bg-ochre-soft p-3 text-[15px] text-ochre-ink">{n}</p>)}
       {unsure.length > 0 && (
         <Group title={left ? `${left} to check` : 'All checked ✓'} testId="unsure-jobs">
@@ -197,6 +197,7 @@ export default function ListMaker(p: Props) {
       </Group>
       <div className="fixed inset-x-0 bottom-[calc(3.5rem+max(env(safe-area-inset-bottom),8px))] z-10 border-t border-hairline bg-enamel/95 backdrop-blur">
         <div className="mx-auto max-w-lg px-4 py-3">
+          {msg && <p role="alert" className="mb-3 rounded-[12px] bg-alarm-soft p-3 text-[15px] font-semibold text-alarm">{msg}</p>}
           {removed && (
             <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-[12px] bg-van py-1 pr-1 pl-4 text-white">
               <span className="min-w-0 truncate font-semibold">Removed {shortStop(removed.row.address)}</span>
@@ -226,7 +227,7 @@ function JobRow({ r, quiet = false, setSlot, saveAddress, remove, fine }: { r: R
   const [draft, setDraft] = useState<string | null>(null);
   const [bad, setBad] = useState('');
   const slotOnly = r.reasons.length > 0 && r.reasons.every((x) => x.code === 'no_slot' || x.code === 'both_slots');
-  const title = <span className="block text-[17px] leading-snug font-semibold break-words text-van">{r.address}</span>;
+  const title = <span className="block text-[17px] leading-snug font-semibold break-words text-van">{r.address.replace(/ (?=\d[A-Z]{2}\b)/, '\u00A0')}</span>;
 
   if (draft !== null) {
     const save = () => { const e = saveAddress(r, draft); if (e) setBad(e); else { setDraft(null); setBad(''); } };
@@ -277,13 +278,14 @@ function JobRow({ r, quiet = false, setSlot, saveAddress, remove, fine }: { r: R
   );
 }
 
-/** "Today · from SE12 8AA · Meridian Heating" – right most days, so it's one line until he taps it. */
+/** Which day, where from and whose list – right most days, so it's one line until he taps it. */
 function ListOptions({ p, opts, onChange }: { p: Props; opts: Options; onChange: (patch: Partial<Options>) => void }) {
   const day = opts.day === p.today ? 'Today' : opts.day === p.tomorrow ? 'Tomorrow' : /^\d{4}-\d{2}-\d{2}$/.test(opts.day) ? dayLabel(opts.day) : 'Today';
   const contract = p.contracts.find((c) => c.id === opts.contract)?.name;
-  const line = [day, opts.start.trim() && `from ${opts.start.trim().toUpperCase()}`, contract].filter(Boolean).join(' · ');
+  // "Today · from SE12", with who it's for underneath: all three on one line get cut off on a phone.
+  const line = [day, opts.start.trim() && `from ${outcodeOf(opts.start)}`].filter(Boolean).join(' · ');
   return (
-    <FoldRow testId="list-options" title={<span className="font-normal">{line}</span>} value={<span className="font-semibold text-cold-ink">Change</span>}>
+    <FoldRow testId="list-options" title={line} sub={contract ?? (p.contracts.length ? 'Your own list' : undefined)} value={<span className="font-semibold text-cold-ink">Change</span>}>
       <div className="space-y-4 p-4">
         <div className="grid grid-cols-2 gap-3">
           <label className="block font-semibold">Day<input type="date" name="day" value={opts.day} onChange={(e) => onChange({ day: e.target.value || p.today })} className={field} /></label>

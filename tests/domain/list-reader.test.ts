@@ -65,6 +65,10 @@ describe('more shapes', () => {
     ['tapped out on a phone', 'Hi mate 6 for you tomorrow\nam\nsw12 0en 14 midmoor road mrs sample 07700 900123\nsw12 8qx 3 ramsden road jane\npm\nsw4 9er flat 2 5 elms road key safe 4521\nta', ['- | SW12 0EN, 14 midmoor road | am', '- | SW12 8QX, 3 ramsden road | am', '- | SW4 9ER, flat 2 5 elms road | pm']],
     ['time under the job number', 'JB10023\nAM\nJane Sample\n12 Example Road\nBalham\nSW17 0AA\nLGSR\nJB10024\nPM\nBob Test\n14 Sample Street\nTooting\nSW17 0AB\nRepair - leak on boiler', ['JB10023 | 12 Example Road, Balham, SW17 0AA | am | lgsr', 'JB10024 | 14 Sample Street, Tooting, SW17 0AB | pm | repair']],
     ['no postcodes, a named house', '12 Example Road\n14 Example Road\nFlat 2, 16 Example Road\nRose Cottage, Church Lane', ['- | 12 Example Road | any', '- | 14 Example Road | any', '- | Flat 2, 16 Example Road | any', '- | Rose Cottage, Church Lane | any']],
+    ['postcode at the top of each job, no gaps', 'SW17 0AA\n12 Example Road\nAM\nSW17 0AB\n14 Sample Street\nPM', ['- | SW17 0AA, 12 Example Road | am', '- | SW17 0AB, 14 Sample Street | pm']],
+    ['postcode at the top of each job, with gaps', 'SW17 0AA\n12 Example Road\nAM\n\nSW17 0AB\n14 Sample Street\nPM', ['- | SW17 0AA, 12 Example Road | am', '- | SW17 0AB, 14 Sample Street | pm']],
+    ['labels and bars on one line', 'Property: 12 Example Road, Balham, SW17 0AA | Job: LGSR | Slot: AM | Tenant: Jane Sample | Tel: 07700900123\nProperty: 14 Sample Street, Balham, SW17 0AB | Job: Repair | Slot: PM | Tenant: Bob Test | Tel: 07700900124', ['- | 12 Example Road, Balham, SW17 0AA | am | lgsr', '- | 14 Sample Street, Balham, SW17 0AB | pm | repair']],
+    ['written as a sentence', 'Gary can you do 12 Example Road SW17 0AA tomorrow morning and 14 Sample Street SW17 0AB in the afternoon please, tenant is Jane Sample 07700 900123', ['- | 12 Example Road SW17 0AA | am', '- | 14 Sample Street SW17 0AB | pm']],
     ['notes on the line', 'AM SLOT\n12 Example Road, Balham, SW17 0AA - LGSR + service (Mrs Sample 07700900123)\n\nPM SLOT\nFlat 3 Dr Johnson House, 9 Test Lane, SW17 0AD - CP12 - gate code 1234\nAny problems call the office on 020 7946 0999', ['- | 12 Example Road, Balham, SW17 0AA | am | service', '- | Flat 3 Dr Johnson House, 9 Test Lane, SW17 0AD | pm | lgsr']],
   ])('%s', (_n, text, want) => expect(short(text)).toEqual(want));
 
@@ -170,6 +174,10 @@ Church Lane, SW17 0AG, PM
 
   it('two postcodes on one job', () => {
     expect(codes('12 Example Road, SW17 0AA / SW17 0AB, AM')).toEqual(['two_postcodes']);
+  });
+
+  it('a cancelled job, and several flats in one block, are pointed out', () => {
+    expect(codes('12 Example Road SW17 0AA AM CANCELLED\n14 Sample Street\nSW17 0AB\nPM\nNow cancelled\n\nExample House SW17 0AD: flats 1, 4 and 7, AM')).toEqual(['cancelled', 'cancelled', 'several']);
   });
 
   it('a list with no AM or PM at all isn’t flagged line by line', () => {

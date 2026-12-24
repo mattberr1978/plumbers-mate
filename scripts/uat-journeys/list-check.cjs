@@ -1,6 +1,6 @@
 // LC: "Paste the message, get the day." The contractor's message goes in exactly as it came; "Check your list" shows
 // what was found with anything unsure on top; Plan my day opens the route. Names and phones never leave the phone.
-module.exports = async ({ BASE, b, g, check }) => {
+module.exports = async ({ BASE, g, check }) => {
   const wait = (loc, ms = 10000) => loc.waitFor({ timeout: ms }).then(() => true, () => false);
   await g.setViewportSize({ width: 390, height: 844 });
   const MESSAGE = `Morning Gary, jobs for you:
@@ -65,7 +65,7 @@ Thanks`;
   await unsure.getByTestId('job-row').filter({ hasText: 'Midmoor' }).getByRole('button', { name: 'Remove' }).click();
   const after = await unsure.innerText();
   check('LC3', 'Check your list: unsure jobs say why and are fixed in place – AM/PM in one tap, the address, Remove with Undo',
-    /3 TO CHECK/i.test(before) && /AM or PM/.test(before) && /No postcode/.test(before) && /same address twice/.test(before) && /^3 jobs/.test(gone) && /^4 jobs/.test(back) && /All checked/i.test(after) && /22 Nightingale Lane, Balham, SW12 8TB/.test(after) && !/Mrs/.test(after), after.replace(/\s+/g, ' '));
+    /3 TO CHECK/i.test(before) && /AM or PM/.test(before) && /No postcode/.test(before) && /same address twice/.test(before) && /^3 jobs/.test(gone) && /^4 jobs/.test(back) && /All checked/i.test(after) && /22 Nightingale Lane, Balham, SW12\s8TB/.test(after) && !/Mrs/.test(after), after.replace(/\s+/g, ' '));
 
   // LC4: the phone's back button returns to the message, still there.
   await g.goBack();

@@ -9,7 +9,7 @@
 import type { JobType, ParsedStop, Slot } from './route-day';
 import { extractPostcode, isFullPostcode } from './postcode';
 
-export type ReasonCode = 'no_postcode' | 'half_postcode' | 'two_postcodes' | 'no_slot' | 'both_slots' | 'name' | 'duplicate' | 'no_number' | 'several' | 'after_signoff';
+export type ReasonCode = 'no_postcode' | 'half_postcode' | 'two_postcodes' | 'no_slot' | 'both_slots' | 'name' | 'duplicate' | 'no_number' | 'several' | 'cancelled' | 'after_signoff';
 export interface Reason { code: ReasonCode; text: string }
 export interface ReadStop extends ParsedStop { reasons: Reason[] }
 export interface ListRead {
@@ -111,8 +111,8 @@ const SLOT_TAIL = '(?:\\s+(?:slot|window|appt|appointment|call|visit|only)\\b)?'
 const NOT_STREET = `(?!\\s+(?:${STREET}|${BUILDING})\\b)`;
 const ANY_WORDS = new RegExp(`\\b(?:all[ -]?day|am\\s*(?:/|or)\\s*pm)\\b${SLOT_TAIL}`, 'gi');
 const ANY_TIME = /\bany ?time\b/gi;
-const AM_WORDS = new RegExp(`(?<![\\w'’])(?:am|a\\.m\\.?|mornings?|first (?:thing|call|job))(?![\\w'’])${NOT_STREET}${SLOT_TAIL}`, 'gi');
-const PM_WORDS = new RegExp(`(?<![\\w'’])(?:pm|p\\.m\\.?|afternoons?|evenings?|last (?:call|job))(?![\\w'’])${NOT_STREET}${SLOT_TAIL}`, 'gi');
+const AM_WORDS = new RegExp(`(?<![\\w'’])(?:ams?|a\\.m\\.?|mornings?|first (?:thing|call|job))(?![\\w'’])${NOT_STREET}${SLOT_TAIL}`, 'gi');
+const PM_WORDS = new RegExp(`(?<![\\w'’])(?:pms?|p\\.m\\.?|afternoons?|evenings?|last (?:call|job))(?![\\w'’])${NOT_STREET}${SLOT_TAIL}`, 'gi');
 
 /** Takes AM / PM / "9-1" / "10:30" / "between 1 and 6" out of a line and says which it was. */
 export function takeSlot(text: string): { slot: Slot | null; both: boolean; rest: string } {
@@ -180,7 +180,7 @@ const knownName = (s: string) => {
   return FIRST_NAMES.has(w[0]) || (/^[a-z]$/.test(w[0]) && w.length > 1 && w[1].length > 2) || (w.length > 1 && FIRST_NAMES.has(w[w.length - 1]));
 };
 /** Two or three plain words that aren't obviously a place. */
-const nameLike = (s: string) => lettersOnly(s) && !/^[A-Z].*\s[a-z]+.*\s[a-z]+/.test(s.trim()) && s.trim().length > 2 && s.trim().split(/\s+/).length <= 4 && !/^(?:all|both|each|done|new|tbc|asap|confirmed|booked|only|first|last|and|with|then|urgent)\b/i.test(s.trim()) && !placeWord.test(s) && !NOTE.test(s);
+const nameLike = (s: string) => lettersOnly(s) && !/^[A-Z].*\s[a-z]+.*\s[a-z]+/.test(s.trim()) && s.trim().length > 2 && s.trim().split(/\s+/).length <= 4 && !/^(?:cancel+ed|all|both|each|done|new|tbc|asap|confirmed|booked|only|first|last|and|with|then|urgent)\b/i.test(s.trim()) && !placeWord.test(s) && !NOTE.test(s);
 
 /** "Mrs Jane Sample 12 Example Road" → "12 Example Road". "Dr Johnson House" and "Example Dr" are left alone. */
 function stripTitled(seg: string): { seg: string; removed: boolean; unsure: boolean } {
@@ -217,7 +217,7 @@ const LABEL_PHONE = /(?<![\w'’])(?:tel(?:ephone)?|phone|mobile|mob|contact|lan
 const LABEL_NOTE = /(?<![\w'’])(?:notes?|access|comments?|info|instructions?|details)\s*[:=][^\n]*/gi;
 
 /** "12 Example Road" + the words after it. Only where the street has clearly ended: "12 Park Dr Balham" is left whole. */
-const AFTER_STREET = /^(.*[a-z'’.]\s+(?:road|rd|street|st|lane|ln|avenue|ave|close|crescent|drive|(?<!\b(?:road|rd|street|st|lane|ln|avenue|ave|close|crescent|drive|terrace)\s)dr|terrace|gardens|grove|way|court|house|place|square|mews)|.*\d\s+(?:broadway|kingsway))\s+([a-zÀ-ɏ][a-zÀ-ɏ'’. -]*?)\s*$/i;
+const AFTER_STREET = /^(.*[a-z'’.]\s+(?:road|rd|street|st|lane|ln|avenue|ave|close|crescent|drive|(?<!\b(?:road|rd|street|st|lane|ln|avenue|ave|close|crescent|drive|terrace|way|court|house|place|square|mews)\s)dr|terrace|gardens|grove|way|court|house|place|square|mews)|.*\d\s+(?:broadway|kingsway))\s+([a-zÀ-ɏ][a-zÀ-ɏ'’. -]*?)\s*$/i;
 
 interface Cleaned { address: string; postcode: string | null; pcs: string[]; name: 'no' | 'sure' | 'maybe' }
 
@@ -392,9 +392,10 @@ function featuresOf(text: string): Features {
   };
 }
 
-interface Draft { ref: string | null; slot: Slot | null; both: boolean; saidAny: boolean; jobType: JobType | null; parts: string[]; pcs: string[]; strong: boolean; building: boolean; inlineSlot: boolean; after: boolean }
-const draft = (after: boolean): Draft => ({ ref: null, slot: null, both: false, saidAny: false, jobType: null, parts: [], pcs: [], strong: false, building: false, inlineSlot: false, after });
+interface Draft { ref: string | null; slot: Slot | null; both: boolean; saidAny: boolean; jobType: JobType | null; parts: string[]; pcs: string[]; strong: boolean; building: boolean; inlineSlot: boolean; after: boolean; cancelled: boolean }
+const draft = (after: boolean): Draft => ({ ref: null, slot: null, both: false, saidAny: false, jobType: null, parts: [], pcs: [], strong: false, building: false, inlineSlot: false, after, cancelled: false });
 
+const CANCELLED = /\b(?:cancel+ed|cancel|do not attend|don'?t attend|no longer (?:needed|required))\b/i;
 function readLines(text: string): { drafts: Draft[]; skipped: string[]; names: number } {
   const lines = toLines(text).flatMap(splitRunOn).filter((l) => !HEADERS.test(l.text));
   const skipped: string[] = [];
@@ -462,6 +463,8 @@ function readLines(text: string): { drafts: Draft[]; skipped: string[]; names: n
     if (it.greet && !isAddr(f)) { if (t) skip(it.original); else skipped.push(it.original); continue; }
     const d = cur as Draft | null;
     const address = isAddr(f);
+    const cancelled = CANCELLED.test(t);
+    if (cancelled && d && !address && !f.ref && !gap) { d.cancelled = true; continue; }
     if (!address && !f.ref) {
       // Not an address: a town line inside a job is kept; an AM/PM or job type said in passing still counts.
       const town = has(d) && !gap && !d.pcs.length && lettersOnly(f.rest) && !NOTE.test(f.rest) && f.rest.split(/\s+/).length <= 4 && !d.inlineSlot;
@@ -479,7 +482,7 @@ function readLines(text: string): { drafts: Draft[]; skipped: string[]; names: n
     const fresh = !d || it.numbered
       || (!!f.ref && (d.ref !== null || ((refsLead || gap) && has(d))))
       || (f.pcs.length > 0 && d.pcs.length > 0 && !(f.barePc && samePc))
-      || (!f.barePc && address && (d.pcs.length > 0 || (d.strong && (f.strong || (f.whole && !f.pcs.length))) || (gap && d.strong) || (gap && d.building && !f.pcs.length && f.strong && d.inlineSlot) || (d.building && d.inlineSlot && !f.pcs.length)));
+      || (!f.barePc && address && ((d.pcs.length > 0 && (d.strong || d.building)) || (d.strong && (f.strong || (f.whole && !f.pcs.length))) || (gap && d.strong) || (gap && d.building && !f.pcs.length && f.strong && d.inlineSlot) || (d.building && d.inlineSlot && !f.pcs.length)));
     if (fresh) open(after);
     const c = cur as unknown as Draft;
     gap = false;
@@ -490,6 +493,7 @@ function readLines(text: string): { drafts: Draft[]; skipped: string[]; names: n
     c.pcs.push(...f.pcs.filter((p) => !c.pcs.includes(p)));
     c.strong ||= f.strong;
     c.building ||= f.streety;
+    c.cancelled ||= cancelled;
   }
   close();
   return { drafts, skipped, names };
@@ -565,7 +569,8 @@ const TEXT: Record<ReasonCode, string> = {
   name: 'We left out some words that looked like a name',
   duplicate: 'Looks like the same address twice',
   no_number: 'No house number',
-  several: 'Might be more than one address',
+  several: 'Might be more than one job. If so, go back to the message and put each on its own line',
+  cancelled: 'Says it’s cancelled',
   after_signoff: 'After the sign-off – is it the sender’s address?',
 };
 const because = (code: ReasonCode, text = TEXT[code]): Reason => ({ code, text });
@@ -616,6 +621,9 @@ export function readList(text: string): ListRead {
     const address = c.address.replace(ANY_TIME, ' ').replace(/\s{2,}/g, ' ').replace(/(?:\s*,\s*)+/g, ', ').replace(/^[,\s]+|[,\s]+$/g, '');
     const reasons = addressReasons(address).filter((r) => !(noPostcodes && (r.code === 'no_postcode' || r.code === 'half_postcode')));
     if (c.pcs.length > 1) reasons.push(because('two_postcodes'));
+    if (d.cancelled) reasons.push(because('cancelled'));
+    // "Example House SW17 0AA: flats 1, 4 and 7"
+    if (/\bflats\s*:?\s*\d/i.test(d.parts.join(' ')) && !reasons.some((x) => x.code === 'several')) reasons.push(because('several'));
     if (d.both) reasons.push(because('both_slots'));
     else if (d.slot === null && !noSlots) reasons.push(because('no_slot'));
     if (c.name === 'maybe' && !namesUsual) reasons.push(because('name'));
