@@ -1,10 +1,10 @@
 # Plumbers Mate – context
 
-_Last updated 2 Dec 2026. Read this first in any new chat or agent session. This repo is public: business-private details (ownership, pricing, Gary's own business set-up) live in Matt's Claude project, not here._
+_Last updated 24 Dec 2026. Read this first in any new chat or agent session. This repo is public: business-private details (ownership, pricing, Gary's own business set-up) live in Matt's Claude project, not here._
 
 ## What it is
-**Plumbers Mate answers the calls one-man-band gas engineers can't, and does their paperwork.** Every missed call gets an instant text back and lands in the inbox read and sorted (gas smell, big job, no heat, vulnerable), so the engineer calls back first and books the job. The same app does the gas safety records and invoices the pilot engineer currently does in GasApp UK.
-Positioning: *"Every call answered, even when you're under a boiler – and the paperwork's done too."* Pipeline is why engineers sign up; paperwork is why they stay. **Current goal (MVP): the pilot engineer live on real phones** – see the "MVP" section at the top of `docs/backlog.md`.
+**Plumbers Mate gets one-man-band gas engineers through a housing contractor's list without losing their own customers.** He pastes the day's list and gets a route (AMs by 1pm, PMs to knock on the way past), taps Done / No access, and ends with a tally to copy into the contractor's portal. Meanwhile his own callers get a text back and land in the inbox sorted (gas smell, big job, no heat, vulnerable), so he knows who to ring. Private gas safety records and invoices are in the same app. We never invoice contract work or connect to a contractor's system.
+Positioning (24 Dec 2026): *"Get through your contract list without losing your own customers."* **Current goal (MVP): the pilot engineer live on real phones** – see the "MVP" section at the top of `docs/backlog.md`.
 
 ## People
 - **Matt** – builds and runs Plumbers Mate with Claude; reviews and merges everything.
