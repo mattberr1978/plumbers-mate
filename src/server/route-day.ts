@@ -191,7 +191,8 @@ export async function markStop(db: Db, p: Pick<Providers, 'files'>, eng: Enginee
   const payPence = contract ? stopPay(contract.rates, stop.jobType, input.status) : null;
   const [row] = await withTenant(db, eng.id, (tx) => tx.update(routeStops).set({
     payPence,
-    status: input.status, reason, note: input.note === undefined ? stop.note : input.note?.trim().slice(0, 500) || null, photoKeys: keys, finishedAt: finished ? clock.now() : null,
+    status: input.status, reason, note: input.note === undefined ? stop.note : input.note?.trim().slice(0, 500) || null, photoKeys: keys, // Adding a reason or photo later keeps the time he was at the door.
+    finishedAt: finished ? (stop.status === input.status && stop.finishedAt) || clock.now() : null,
   }).where(and(eq(routeStops.id, stopId), eq(routeStops.engineerId, eng.id))).returning());
   return row;
 }

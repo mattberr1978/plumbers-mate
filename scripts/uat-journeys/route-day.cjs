@@ -21,7 +21,9 @@ module.exports = async ({ BASE, g, check }) => {
   const status = await g.getByRole('status').innerText().catch(() => '');
   check('RT2', 'Route day: Done moves on to a different next stop and offers Undo', after && after !== firstAddress && /Done ✓/.test(status) && /Undo/.test(status), `${firstAddress} → ${after}`);
 
-  await g.getByTestId('next-stop').getByRole('link', { name: 'No access' }).click();
+  // One tap saves it; the reason is added afterwards from the strip.
+  await g.getByTestId('next-stop').getByRole('button', { name: 'No access' }).click();
+  await g.getByRole('link', { name: 'Add a reason or photo' }).click();
   const form = g.getByTestId('no-access-form');
   await wait(form);
   await form.getByText('Refused').click();
