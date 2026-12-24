@@ -16,7 +16,9 @@
     "build:demo-data": "tsx scripts/prepare-demo-data.ts",
     "start:live": "sh scripts/start-live.sh",
     "build:live-data": "tsx scripts/prepare-live-data.ts",
-    "add-engineer": "tsx scripts/add-engineer.ts"
+    "add-engineer": "tsx scripts/add-engineer.ts",
+    "backup:pull": "tsx scripts/backup-pull.ts",
+    "backup:restore": "tsx scripts/backup-restore.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

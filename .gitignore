@@ -49,3 +49,5 @@ next-env.d.ts
 /.next-build/
 /.demo-template/
 /.live-template/
+/.data-restore/
+*.pmbackup

@@ -33,7 +33,7 @@ export function inputFromArgs(argv: string[]): { url?: string; input: NewEnginee
   return { url: v.url, input };
 }
 
-async function askHidden(question: string): Promise<string> {
+export async function askHidden(question: string): Promise<string> {
   let muted = false;
   const out = new Writable({ write(chunk, _enc, cb) { if (!muted) process.stdout.write(chunk); cb(); } });
   const rl = createInterface({ input: process.stdin, output: out, terminal: true });

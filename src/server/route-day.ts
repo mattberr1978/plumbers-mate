@@ -18,6 +18,7 @@ import { roundsOf } from './rounds';
 import { isFeatureOn } from './features';
 import { PHOTO_EXT, validatePhotos, type Photo } from './install';
 import { tidyPostcode } from './customers';
+import { ADDRESS_REMOVED, ROUTE_STOP_RETENTION_DAYS } from '@/domain/retention';
 
 export class RouteDayError extends Error {}
 export const MAX_STOPS = 80;
@@ -205,7 +206,7 @@ export async function routeDayCsv(db: Db, eng: Engineer, dayId: string): Promise
   const found = await load(db, eng, dayId);
   if (!found) return null;
   const head = ['Ref', 'Address', 'Postcode', 'Slot', 'Job', 'Result', 'Reason', 'Note', 'Time', 'Photos'];
-  const rows = found.stops.map((s) => [s.ref, s.address, s.postcode, s.slot.toUpperCase(), JOB_TYPES.find(([t]) => t === s.jobType)?.[1] ?? '', RESULT[s.status], NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] ?? '', s.note, s.finishedAt ? `${londonDate(s.finishedAt)} ${String(Math.floor(londonParts(s.finishedAt).minutes / 60)).padStart(2, '0')}:${String(londonParts(s.finishedAt).minutes % 60).padStart(2, '0')}` : '', s.photoKeys.length]);
+  const rows = found.stops.map((s) => [s.ref, s.address, s.postcode, s.slot.toUpperCase(), JOB_TYPES.find(([t]) => t === s.jobType)?.[1] ?? '', RESULT[s.status], NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] ?? '', s.note, s.finishedAt ? `${londonDate(s.finishedAt)} ${String(Math.floor(londonParts(s.finishedAt).minutes / 60)).padStart(2, '0')}:${String(londonParts(s.finishedAt).minutes % 60).padStart(2, '0')}` : '', s.address === ADDRESS_REMOVED ? '' : s.photoKeys.length]);
   return { name: `route-${found.day.day}.csv`, csv: [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n' };
 }
 
@@ -214,6 +215,7 @@ export async function copyRouteDay(db: Db, eng: Engineer, dayId: string, clock: 
   mustBeOn(eng);
   const found = await load(db, eng, dayId);
   if (!found) throw new RouteDayError('List not found');
+  if (found.stops.some((s) => s.address === ADDRESS_REMOVED)) throw new RouteDayError(`The addresses on that list were removed after ${ROUTE_STOP_RETENTION_DAYS} days – paste the list in again.`);
   return withTenant(db, eng.id, async (tx) => {
     const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, contractId: found.day.contractId, day: londonDate(clock.now()), title: found.day.title, startPostcode: found.day.startPostcode, createdAt: clock.now() }).returning();
     await tx.insert(routeStops).values(found.stops.map((s) => ({ engineerId: eng.id, dayId: d.id, position: s.position, ref: s.ref, address: s.address, postcode: s.postcode, slot: s.slot, jobType: s.jobType })));
