@@ -3,42 +3,23 @@ import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { getProviders } from '@/providers';
 import { dayLabel } from '@/domain/booking';
-import { directionsLink } from '@/domain/phone-apps';
 import { JOB_TYPES, SLOT_HOURS, clockText } from '@/domain/route-day';
 import { money } from '@/domain/contract-pay';
 import { earlierNoAccess, getContract, nth } from '@/server/contracts';
 import { londonDate, systemClock } from '@/domain/time';
-import { NO_ACCESS_REASONS, runView, type RunStop } from '@/server/route-day';
+import { runView, type RunStop } from '@/server/route-day';
 import { requireEngineer } from '@/server/session';
-import { RoundMapLazy } from '@/components/inbox/round-map-lazy';
-import type { MapPin } from '@/components/inbox/round-map';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
-import { MapFold } from '@/components/inbox/map-fold';
-import { FoldRow, Group, Row, primaryBtn, secondaryBtn } from '@/components/ui/grouped';
-import { copyRouteDayAction, markStopAction } from '../actions';
+import { FoldRow, Group, Row, primaryBtn } from '@/components/ui/grouped';
+import { callersWaiting, movedOn, tallyOn } from '@/server/tally';
+import { copyRouteDayAction } from '../actions';
+import { COLOUR, Mark, RunMap, RunResults, SLOT_WORD, Slot, directions, until } from './bits';
+import { QuickRun } from './quick-run';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Route day' };
 
-const COLOUR = { am: '#2b63c6', pm: '#1f7a4a', any: '#1f2d36', done: '#9aa5ab', no_access: '#c62f25', here: '#c2410c' };
-const SLOT_BADGE = { am: 'bg-cold-soft text-cold-ink', pm: 'bg-[#e6f3ec] text-go', any: 'bg-enamel text-dim' } as const;
-const SLOT_WORD = { am: 'AM', pm: 'PM', any: 'Any' } as const;
 const big = 'flex min-h-[52px] items-center justify-center rounded-[12px] text-[17px] font-semibold';
-
-function Slot({ s }: { s: RunStop }) {
-  return <span className={`rounded px-1.5 py-0.5 text-[13px] font-bold ${SLOT_BADGE[s.slot]}`}>{SLOT_WORD[s.slot]}</span>;
-}
-
-function Mark({ s, status, label, className }: { s: RunStop; status: 'done' | 'later' | 'todo'; label: string; className: string }) {
-  return (
-    <form action={markStopAction.bind(null, s.id)} className="contents">
-      <input type="hidden" name="status" value={status} />
-      <button className={className}>{label}</button>
-    </form>
-  );
-}
-
-const until = (mins: number) => (mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60 ? `${mins % 60}m` : ''}`.trim() : `${mins} min`);
 
 /** RD: the day as Gary works it – the next stop, PMs worth a knock on the way, the rest in order, and what's done. */
 export default async function RouteDayPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ last?: string }> }) {
@@ -57,6 +38,10 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
   const today = londonDate(systemClock.now());
   const when = day.day === today ? 'Today' : dayLabel(day.day);
   const lastStop = last ? v.stops.find((s) => s.id === last && (s.status === 'done' || s.status === 'no_access')) : undefined;
+  if (tallyOn(eng)) {
+    const [callers, moved] = await Promise.all([callersWaiting(db, eng, systemClock), movedOn(db, eng, v.stops)]);
+    return <QuickRun eng={eng} v={v} when={when} past={day.day < today} contract={contract} earned={earned} tried={tried} lastStop={lastStop} callers={callers} moved={moved} />;
+  }
   const lateAms = v.order.filter((s) => s.slot === 'am' && s.plan?.late).length;
   const toOne = SLOT_HOURS.am.to - v.now;
 
@@ -66,12 +51,6 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
       <Mark s={s} status="done" label="Done" className="min-h-11 rounded-[12px] bg-go px-4 text-[17px] font-semibold text-white" />
     </li>
   );
-
-  const pins: MapPin[] = [
-    ...(v.here ? [{ point: v.here, label: '●', color: COLOUR.here, title: 'You are here' }] : []),
-    ...v.done.filter((s) => s.point).map((s) => ({ point: s.point!, label: s.status === 'done' ? '✓' : '✕', color: COLOUR[s.status as 'done' | 'no_access'], title: `${s.address} – ${s.status === 'done' ? 'done' : 'no access'}` })),
-    ...v.order.filter((s) => s.point).map((s) => ({ point: s.point!, label: String(s.n), color: s.id === next?.id ? '#e0a526' : COLOUR[s.slot], title: `${s.n}. ${s.address} (${SLOT_WORD[s.slot]})`, targetId: `stop-${s.id}` })),
-  ];
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
@@ -116,7 +95,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
           )}
           {next.plan?.early && <p className="mt-1 text-[15px] text-dim">A PM – you’re ahead, so knock and see if they’re in.</p>}
           {next.plan?.late && <p className="mt-1 font-semibold text-alarm">Running late for its {SLOT_WORD[next.slot]} slot.</p>}
-          <a href={directionsLink(next.address)} className={`${primaryBtn} mt-4`}>Directions</a>
+          <a href={directions(next)} className={`${primaryBtn} mt-4`}>Directions</a>
           <div className="mt-3 grid grid-cols-3 gap-2">
             <Mark s={next} status="done" label="Done ✓" className={`${big} bg-go px-1 text-white`} />
             <Link href={`/inbox/route/${day.id}/stop/${next.id}?na=1`} className={`${big} bg-alarm-soft px-1 text-alarm`}>No access</Link>
@@ -138,14 +117,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
         </Group>
       )}
 
-      {pins.length > 1 && (
-        <MapFold>
-          <RoundMapLazy pins={pins} line={v.line} height="40dvh" testId="route-map" />
-          <p className="px-4 py-2 text-[13px] text-dim">
-            <span style={{ color: COLOUR.am }}>●</span> AM 9–1 · <span style={{ color: COLOUR.pm }}>●</span> PM 1–6 · <span style={{ color: '#c8952a' }}>●</span> next · ✓ done · <span style={{ color: COLOUR.no_access }}>✕</span> no access. {v.estimated ? 'Drive times are estimates – straight line, no road data.' : 'Road times from OpenRouteService, with London traffic added.'}
-          </p>
-        </MapFold>
-      )}
+      <RunMap v={v} />
 
       {v.order.length > 1 && (
         <div id="then"><Group title="Then" testId="route-order-group">
@@ -161,23 +133,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
         </Group></div>
       )}
 
-      <Group>
-        <FoldRow testId="route-results" title="Results" sub={`${v.done.length} finished · download to send back`}>
-          {v.done.length > 0 && (
-            <ul data-testid="route-done" className="divide-y divide-steel/70">
-              {v.done.map((s) => (
-                <li key={s.id}>
-                  <Row href={`/inbox/route/${day.id}/stop/${s.id}`} lead={<span className={s.status === 'done' ? 'text-go' : 'text-alarm'}>{s.status === 'done' ? '✓' : '✕'}</span>}
-                    title={s.address.split(',')[0]} value={`${s.status === 'no_access' ? NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] : 'Done'}${s.photoKeys.length ? ` · ${s.photoKeys.length} 📷` : ''}`} />
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="p-4">
-            <a href={`/inbox/route/${day.id}/export`} className={secondaryBtn} data-testid="route-export">Download results (CSV)</a>
-          </div>
-        </FoldRow>
-      </Group>
+      <RunResults v={v} />
       <AppTabs eng={eng} active="jobs" />
     </main>
   );

@@ -8,6 +8,7 @@ import { systemClock } from '@/domain/time';
 import { photosFromForm } from '@/server/form-files';
 import type { JobType } from '@/domain/route-day';
 import { RouteDayError, copyRouteDay, createRouteDay, getStop, markStop } from '@/server/route-day';
+import { dropMovedCopy } from '@/server/tally';
 import { requireEngineer } from '@/server/session';
 
 const MAX_FILE = 512 * 1024;
@@ -62,6 +63,7 @@ export async function markStopAction(stopId: string, form: FormData) {
       status, reason: form.get('reason') ? String(form.get('reason')) : null,
       note: form.has('note') ? String(form.get('note')) : undefined, photos: await photosFromForm(form),
     }, systemClock);
+    if (status === 'done' || status === 'no_access') await dropMovedCopy(db, eng, stop);
   } catch (e) {
     if (e instanceof RouteDayError) redirect(`/inbox/route/${stop.dayId}/stop/${stopId}?error=${encodeURIComponent(e.message)}`);
     throw e;
