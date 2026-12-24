@@ -13,6 +13,8 @@ import { FlagBadges, whenLabel } from '@/components/inbox/bits';
 import StatusBar from '@/components/inbox/status-bar';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { Group, Row, StaticRow, plainBtn, primaryBtn, secondaryBtn } from '@/components/ui/grouped';
+import { DayJobRow, JobTag } from '@/components/inbox/day-job';
+import type { OneDayView } from '@/server/day-jobs';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Today', manifest: '/manifest.webmanifest' };
@@ -145,10 +147,79 @@ function Callers({ v }: { v: TodayView }) {
   // Everyone waiting has a gas smell: the red row on top already says so.
   if (!rows.length && v.gas.length) return null;
   return (
-    <Group title={`Your own customers${total ? ` · ${total} to call back` : ''}`} testId="today-callers">
+    <Group title={v.one ? `To ring back${total ? ` · ${total}` : ''}` : `Your own customers${total ? ` · ${total} to call back` : ''}`} testId="today-callers">
       {total === 0 && <StaticRow title="All caught up – kettle on." sub="Nobody waiting for a call back." />}
       {rows.map((r) => <CallerRow key={r.id} r={r} />)}
       {total > rows.length && <Link href="/inbox?all=1" data-testid="today-see-all" className="flex min-h-12 items-center justify-center text-[17px] font-semibold text-cold-ink active:bg-enamel">See all {total}</Link>}
+    </Group>
+  );
+}
+
+/** oneDay: the next job, whoever it's for – a contract address or his own customer – with the day's progress. */
+function NextJob({ one, tally }: { one: OneDayView; tally: boolean }) {
+  const { next, counts } = one;
+  const addJob = `/inbox/jobs/day/${one.date}/add`;
+  if (!counts.total) return (
+    <section className={card} aria-labelledby="next" data-testid="today-next-job" data-state="none">
+      <div className="p-4">
+        <h2 id="next" className="font-cond text-[26px] leading-tight font-bold">Nothing on today yet</h2>
+        <p className="mt-1 text-[17px] text-dim">Book a job, or paste the list your contractor sent and get it in the best order.</p>
+        <Link href={addJob} className={`${primaryBtn} mt-3`}>+ Add a job</Link>
+        <Link href={NEW_LIST} className={`${plainBtn} mt-1`} data-testid="paste-list">Paste a contractor’s list</Link>
+      </div>
+    </section>
+  );
+  const earned = one.contracts.reduce((n, c) => n + (c.earnedPence ?? 0), 0);
+  if (!next) return (
+    <section className={card} aria-labelledby="next" data-testid="today-next-job" data-state="finished">
+      <div className="p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="next" className="font-cond text-[30px] leading-tight font-bold text-go">Day done ✓</h2>
+          {earned > 0 && <p className="text-[15px] text-dim"><b className="font-cond text-[26px] text-go" data-testid="today-earned">{money(earned)}</b> earned</p>}
+        </div>
+        <p className="mt-0.5 text-[15px] text-dim">{counts.done} done{counts.noAccess ? ` · ${counts.noAccess} no access` : ''}</p>
+      </div>
+      {one.contracts.map((c) => <Row key={c.id} href={`/inbox/route/${c.id}${tally ? '/tally' : ''}`} testId="today-tally" title={`${c.name} – copy for the portal`} sub={`${c.done} of ${c.total} done`} value={c.earnedPence ? money(c.earnedPence) : undefined} />)}
+    </section>
+  );
+  const seen = counts.done + counts.noAccess;
+  const progress = [`${seen} of ${counts.total} done`, one.amLeft && `${plural(one.amLeft, 'AM')} left`].filter(Boolean).join(' · ');
+  return (
+    <section className={card} aria-labelledby="next" data-testid="today-next-job" data-state="going" data-kind={next.kind}>
+      <div className="p-4">
+        <div className="flex items-center gap-2">
+          <h2 id="next" className={small}>{seen ? 'Next job' : 'First job'}{next.driveMinutes !== null && ` · ${next.driveMinutes} min drive`}</h2>
+          {next.slot && next.slot !== 'any' && <span className={`rounded px-1.5 py-0.5 text-[13px] font-bold ${SLOT_BADGE[next.slot]}`}>{SLOT_WORD[next.slot]}</span>}
+          <JobTag tag={next.tag} testId="today-next-tag" />
+        </div>
+        <p className="mt-1 font-cond text-[30px] leading-tight font-bold" data-testid="today-next">{next.kind === 'contract' ? next.address : next.title}</p>
+        <p className="text-[15px] text-dim">{next.sub}</p>
+        <div aria-hidden className="mt-3 h-1.5 overflow-hidden rounded-full bg-enamel"><div className="h-full rounded-full bg-go" style={{ width: `${Math.round((seen / counts.total) * 100)}%` }} /></div>
+        <p className="mt-1.5 text-[15px] text-dim" data-testid="today-progress">{progress}{one.minutesToOne !== null && one.amLeft > 0 && <> · <b className="whitespace-nowrap text-van">{hoursMins(one.minutesToOne)} to 1pm</b></>}</p>
+        <div className="mt-3 grid grid-cols-[3fr_2fr] gap-2">
+          <Link href={next.href} className={primaryBtn} data-testid="open-next">Open the job</Link>
+          <a href={next.directionsUrl} target="_blank" rel="noreferrer" className={secondaryBtn}>Directions</a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Assumed: Today lists the next few jobs after the one on top; the whole day is a tap away. */
+const COMING_SHOWN = 4;
+
+/** oneDay: the rest of today's jobs, own and contract together, in order. */
+function DayJobs({ one }: { one: OneDayView }) {
+  const left = one.jobs.filter((j) => !j.done && !j.noAccess && j.key !== one.next?.key);
+  if (!one.next) return null;
+  return (
+    <Group title={left.length ? `Then · ${left.length}` : undefined} testId="today-day-jobs">
+      {left.length > 0 && <ol className="divide-y divide-steel/70">{left.slice(0, COMING_SHOWN).map((j) => <DayJobRow key={j.key} j={j} directions={false} />)}</ol>}
+      <Row href={`/inbox/jobs/day/${one.date}`} testId="today-whole-day" title={`All ${one.counts.total} of today’s jobs`} sub="In order, with the map" />
+      <div className="flex flex-wrap gap-x-4 px-4 py-1">
+        <Link href={`/inbox/jobs/day/${one.date}/add`} className={plainBtn}>+ Add a job</Link>
+        <Link href={NEW_LIST} className={plainBtn} data-testid="paste-list">Paste a contractor’s list</Link>
+      </div>
     </Group>
   );
 }
@@ -175,9 +246,19 @@ export default async function TodayPage() {
     <main className="mx-auto min-h-dvh max-w-lg pb-24">
       <AppHeader title="Today" sub={date} right={<StatusBar eng={eng} now={now} variant="compact" />} />
       <GasRow gas={v.gas} />
-      {v.contract && <ContractBlock c={v.contract} tally={isFeatureOn(eng, 'dayTally')} />}
-      <Callers v={v} />
-      {v.jobs && <Jobs jobs={v.jobs} />}
+      {v.one ? (
+        <>
+          <NextJob one={v.one} tally={isFeatureOn(eng, 'dayTally')} />
+          <DayJobs one={v.one} />
+          <Callers v={v} />
+        </>
+      ) : (
+        <>
+          {v.contract && <ContractBlock c={v.contract} tally={isFeatureOn(eng, 'dayTally')} />}
+          <Callers v={v} />
+          {v.jobs && <Jobs jobs={v.jobs} />}
+        </>
+      )}
       <AppTabs eng={eng} active="today" newCount={v.callers.newCount} />
     </main>
   );

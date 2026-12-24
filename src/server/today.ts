@@ -16,6 +16,7 @@ import { isFeatureOn } from './features';
 import { listInbox, type InboxRow } from './inbox';
 import { listJobs, type JobRow } from './jobs';
 import { listRouteDays, runView } from './route-day';
+import { oneDayOn, oneDayView, type OneDayView } from './day-jobs';
 
 /** On only with the five-tab layout, which it rearranges. */
 export const todayHomeOn = (eng: Pick<Engineer, 'settings'>) => isFeatureOn(eng, 'todayHome') && isFeatureOn(eng, 'appLayout');
@@ -57,12 +58,14 @@ export interface TodayView {
   contract: ContractToday | null;
   callers: { total: number; newCount: number; rows: TodayCaller[] };
   jobs: { day: string; count: number; next: JobRow | null } | null;
+  /** oneDay: today's own and contract jobs as one list. */
+  one: OneDayView | null;
 }
 
-export async function todayView(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, clock: Clock): Promise<TodayView> {
+export async function todayView(db: Db, p: Pick<Providers, 'geo' | 'postcodes'>, eng: Engineer, clock: Clock): Promise<TodayView> {
   const day = londonDate(clock.now());
-  const [contract, callers, jobs] = await Promise.all([contractToday(db, p, eng, day, clock), callersToday(db, eng, clock), jobsToday(db, eng, day, clock)]);
-  return { day, contract, ...callers, jobs };
+  const [contract, callers, jobs, one] = await Promise.all([contractToday(db, p, eng, day, clock), callersToday(db, eng, clock), jobsToday(db, eng, day, clock), oneDayOn(eng) ? oneDayView(db, p, eng, day, clock) : null]);
+  return { day, contract, ...callers, jobs, one };
 }
 
 async function contractToday(db: Db, p: Pick<Providers, 'geo'>, eng: Engineer, day: string, clock: Clock): Promise<ContractToday | null> {

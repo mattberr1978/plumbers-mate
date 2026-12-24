@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { JobTag } from '@/components/inbox/day-job';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
 import type { Engineer } from '@/db/schema';
@@ -143,6 +144,13 @@ function TodayRow({ j, phoneAppsOn }: { j: JobRow; phoneAppsOn: boolean }) {
 
 /** N4: a list of addresses (Route day) on a day, as one row. */
 function ListRow({ l }: { l: DiaryDay['lists'][number] }) {
+  // oneDay: a contractor's jobs read as jobs – how many, whose (the tag), how many to go – not as a separate list.
+  if (l.tag) return (
+    <Link href={`/inbox/route/${l.id}`} data-testid="day-list" className="flex min-h-11 items-center gap-3 px-4 py-1.5 active:bg-enamel">
+      <span className="min-w-0 flex-1 truncate text-[17px] font-semibold text-van">{l.total} {l.total === 1 ? 'job' : 'jobs'} <JobTag tag={l.tag} /></span>
+      <span className="shrink-0 text-[15px] text-dim">{l.left ? `${l.left} to go` : 'all done ✓'}</span>
+    </Link>
+  );
   return <Row href={`/inbox/route/${l.id}`} testId="day-list" title={`List${l.title ? ` · ${l.title}` : ''}`} value={l.left ? `${l.left} of ${l.total} to go` : 'all finished ✓'} />;
 }
 
@@ -156,9 +164,9 @@ const dayRow = 'flex min-h-11 items-center gap-3 px-4 py-1.5 active:bg-enamel';
 
 /** AP2: one coming day as a group – where it is in the heading, its first jobs as rows, then "+ N more". */
 function DayGroup({ d }: { d: DiaryDay }) {
-  const n = d.jobs.length;
+  const n = d.total ?? d.jobs.length;
   const full = n >= d.perDay;
-  const more = n - CARD_JOBS;
+  const more = d.jobs.length - CARD_JOBS;
   return (
     <Group
       testId="diary-day"
@@ -445,7 +453,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
                 <div id="diary-today" data-testid="jobs-today">
                   <Group
                     testId={plan ? 'day-plan' : undefined}
-                    title={`Today${todayJobs.length ? ` · ${todayJobs.length}` : ''}`}
+                    title={`Today${(todayDay?.total ?? todayJobs.length) ? ` · ${todayDay?.total ?? todayJobs.length}` : ''}`}
                     action={<Link href={`/inbox/jobs/day/${today}`} className="-my-3 inline-flex min-h-11 items-center text-[15px] font-semibold text-cold-ink" data-testid="open-today">Map &amp; day ›</Link>}
                     footer={planLine && <span data-testid="day-plan-total">{planLine}</span>}
                   >

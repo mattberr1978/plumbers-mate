@@ -74,6 +74,35 @@ export async function startRecord(db: Db, eng: Engineer, input: { customerId?: s
   return createDocument(db, eng, { type: typeFor(kind), customerName: name || 'To fill in', customerPhone: phone, customerEmail: email, propertyAddress: record.propertyAddress || null, content: { record, ...links } }, clock);
 }
 
+/** oneDay: a record started from a contractor's job carries whose job it was, so lists can tag it Contract. */
+export interface ContractMark { name: string; ref: string | null; stopId: string }
+export function contractOf(d: Pick<Document, 'content'>): ContractMark | null {
+  const c = (d.content as { contract?: ContractMark }).contract;
+  return c && typeof c.name === 'string' && typeof c.stopId === 'string' ? c : null;
+}
+
+/** The record already started from this contract job, if any – so "Start the record" opens it instead of making two. */
+export async function recordForStop(db: Db, engId: string, stopId: string): Promise<Document | null> {
+  return (await listRecords(db, engId)).find((d) => contractOf(d)?.stopId === stopId) ?? null;
+}
+
+/**
+ * oneDay: one tap from a contract job to its gas safety (or service) record, filled with the address and job number.
+ * The tenant's name is never on a contractor's job, so it isn't on the record either; the landlord is left to fill in.
+ */
+export async function startContractRecord(db: Db, eng: Engineer, input: { stopId: string; address: string; postcode: string | null; ref: string | null; contractName: string; kind: RecordKind }, clock: Clock): Promise<Document> {
+  mustBeOn(eng);
+  const already = await recordForStop(db, eng.id, input.stopId);
+  if (already) return already;
+  const today = londonDate(clock.now());
+  const record = blankRecord(today);
+  if (input.kind !== 'landlord') record.kind = input.kind;
+  if (input.kind === 'service') record.service = blankService();
+  record.propertyAddress = input.postcode && !input.address.toUpperCase().includes(input.postcode.toUpperCase()) ? `${input.address}, ${input.postcode}` : input.address;
+  const contract: ContractMark = { name: input.contractName, ref: input.ref, stopId: input.stopId };
+  return createDocument(db, eng, { type: typeFor(input.kind), customerName: input.contractName || 'Contract job', propertyAddress: record.propertyAddress, content: { record, contract } }, clock);
+}
+
 export interface RecordLinks { customerId?: string; propertyId?: string }
 /** The saved customer and property a record was started from (older records have none). */
 export function recordLinks(d: Document): RecordLinks {
