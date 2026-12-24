@@ -43,21 +43,23 @@ function GasRow({ gas }: { gas: InboxRow[] }) {
   );
 }
 
-const card = 'mx-4 mt-4 rounded-[12px] bg-white p-4';
+const card = 'mx-4 mt-4 divide-y divide-hairline overflow-hidden rounded-[12px] bg-white';
 const small = 'text-[13px] font-semibold tracking-[0.04em] text-dim uppercase';
 
-/** Another of today's lists, as a row under the one he's on. */
+/** Another of today's lists, as a row at the foot of the one he's on. */
 function ListRow({ l }: { l: ListSummary }) {
-  return <Row href={`/inbox/route/${l.id}`} testId="today-other-list" title={listName(l)} value={l.left ? `${l.left} of ${l.total} to go` : 'Done ✓'} tone={l.left ? 'normal' : 'go'} />;
+  return <Row href={`/inbox/route/${l.id}`} testId="today-other-list" title={l.title ? `Also today: ${l.title}` : 'Another list today'} value={l.left ? `${l.left} of ${l.total} to go` : 'Done ✓'} tone={l.left ? 'normal' : 'go'} />;
 }
 
 /** The contractor's list: paste one, the next stop, or done with what it earned. The biggest thing on the screen. */
 function ContractBlock({ c, tally }: { c: ContractToday; tally: boolean }) {
   if (c.state === 'none') return (
     <section className={card} aria-labelledby="contract" data-testid="today-list" data-state="none">
+      <div className="p-4">
       <h2 id="contract" className="font-cond text-[26px] leading-tight font-bold">Contract list</h2>
       <p className="mt-1 text-[17px] text-dim">Paste the addresses you were sent and get them in the best order.</p>
       <Link href={NEW_LIST} className={`${primaryBtn} mt-3 min-h-[64px] text-[20px]`}>Paste today’s list</Link>
+      </div>
     </section>
   );
 
@@ -69,24 +71,27 @@ function ContractBlock({ c, tally }: { c: ContractToday; tally: boolean }) {
     return (
       <>
         <section className={card} aria-labelledby="contract" data-testid="today-list" data-state="finished">
+          <div className="p-4">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="contract" className="font-cond text-[30px] leading-tight font-bold text-go">{one ? 'List done ✓' : 'All lists done ✓'}</h2>
             {earned > 0 && <p className="text-[15px] text-dim"><b className="font-cond text-[26px] text-go" data-testid="today-earned">{money(earned)}</b> earned</p>}
           </div>
-          <p className="mt-0.5 text-[17px] text-dim">{one && c.lists[0].title ? `${c.lists[0].title} · ` : ''}{visits({ ...c.lists[0], done: sum('done'), noAccess: sum('noAccess') })}</p>
+          <p className="mt-0.5 text-[15px] text-dim">{one && c.lists[0].title ? `${c.lists[0].title} · ` : ''}{visits({ ...c.lists[0], done: sum('done'), noAccess: sum('noAccess') })}</p>
           {one && <Link href={hrefOf(c.lists[0])} className={`${primaryBtn} mt-3`} data-testid="today-tally">{tally ? 'See the tally' : 'See the list'}</Link>}
+          </div>
+          {!one && c.lists.map((l) => <Row key={l.id} href={hrefOf(l)} testId="today-tally" title={listName(l)} sub={visits(l)} value={l.earnedPence ? money(l.earnedPence) : undefined} />)}
         </section>
-        {!one && <Group>{c.lists.map((l) => <Row key={l.id} href={hrefOf(l)} testId="today-tally" title={listName(l)} sub={visits(l)} value={l.earnedPence ? money(l.earnedPence) : undefined} />)}</Group>}
-        <p className="mx-4 px-4"><Link href={NEW_LIST} className={plainBtn}>Paste another list</Link></p>
+        <p className="mx-4 px-4"><Link href={NEW_LIST} className={`${plainBtn} -ml-1`}>Paste another list</Link></p>
       </>
     );
   }
 
   const seen = c.done + c.noAccess;
-  const progress = [`${c.done} of ${c.total} done`, c.noAccess && `${c.noAccess} no access`, c.amLeft && `${plural(c.amLeft, 'AM')} left`].filter(Boolean).join(' · ');
+  // One line on a phone: while the clock to 1pm is showing, the no-access count waits (it's on the list itself).
+  const progress = [`${c.done} of ${c.total} done`, c.minutesToOne === null && c.noAccess && `${c.noAccess} no access`, c.amLeft && `${plural(c.amLeft, 'AM')} left`].filter(Boolean).join(' · ');
   return (
-    <>
-      <section className={card} aria-labelledby="contract" data-testid="today-list" data-state="going">
+    <section className={card} aria-labelledby="contract" data-testid="today-list" data-state="going">
+      <div className="p-4">
         <div className="flex items-center gap-2">
           <h2 id="contract" className={small}>{seen ? 'Next stop' : 'First stop'}{c.driveMinutes !== null && ` · ${c.driveMinutes} min drive`}</h2>
           <span className={`rounded px-1.5 py-0.5 text-[13px] font-bold ${SLOT_BADGE[c.slot]}`}>{SLOT_WORD[c.slot]}</span>
@@ -96,9 +101,9 @@ function ContractBlock({ c, tally }: { c: ContractToday; tally: boolean }) {
         <p className="mt-1.5 text-[15px] text-dim" data-testid="today-progress">{progress}{c.minutesToOne !== null && <> · <b className="whitespace-nowrap text-van">{hoursMins(c.minutesToOne)} to 1pm</b></>}</p>
         <Link href={`/inbox/route/${c.id}`} className={`${primaryBtn} mt-3`}>Open next stop</Link>
         <a href={directionsLink(c.address)} target="_blank" rel="noreferrer" className={`${secondaryBtn} mt-2`}>Directions</a>
-      </section>
-      {c.others.length > 0 && <Group title="Other lists today">{c.others.map((l) => <ListRow key={l.id} l={l} />)}</Group>}
-    </>
+      </div>
+      {c.others.map((l) => <ListRow key={l.id} l={l} />)}
+    </section>
   );
 }
 

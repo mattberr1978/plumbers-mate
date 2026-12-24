@@ -122,6 +122,13 @@ describe('private callers on Today', () => {
     expect(v.callers.rows.map((r) => r.name)).toEqual(['Frail Fay', 'Cold Cara', 'Big Bill']);
   });
 
+  it('someone urgent he put off with Later is left out of the three, as they are out of the count', async () => {
+    await add({ customerName: 'Put-off Pru', flags: ['vulnerable'], status: 'snoozed', snoozedUntil: at('15:00', '2026-12-16').now() });
+    await add({ customerName: 'Plain Pat' });
+    const { total, rows } = (await todayView(db, p, eng, at('09:00'))).callers;
+    expect([total, rows.map((r) => r.name)]).toEqual([1, ['Plain Pat']]);
+  });
+
   it('a gas smell put off till later still shows', async () => {
     await add({ flags: ['gas_smell'], status: 'snoozed', snoozedUntil: at('15:00', '2026-12-16').now() });
     expect((await todayView(db, p, eng, at('09:00'))).gas).toHaveLength(1);

@@ -24,6 +24,7 @@ module.exports = async ({ BASE, b, sim, check, setCaller, setTime, text }) => {
   check('TD2', 'Today: the gas smell sits above the contract list and is on the first screen; the callers come after', gy > 0 && gy < ly && gy < 300 && ly < cy, JSON.stringify({ gy, ly, cy }));
 
   // TD3 – callers: at most three, in the Callers page's own order, and See all says how many there are.
+  // (Someone urgent he put off with Later still shows on Callers, not here or in the count, so allow for gaps between ours.)
   const names = await callers.getByTestId('today-caller').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   const total = Number((/(\d+) to call back/i.exec(await one(callers.locator('h2'))) || [])[1]);
   await g.getByTestId('today-see-all').click();
@@ -31,8 +32,8 @@ module.exports = async ({ BASE, b, sim, check, setCaller, setTime, text }) => {
   const h1 = await one(g.locator('h1').first());
   const inList = await g.getByTestId('inbox-list').locator('li').filter({ hasNotText: 'Gas smell' }).locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   const says = Number((/(\d+) to call back/.exec(await one(g.getByTestId('to-call-back'))) || [])[1]);
-  check('TD3', 'Today: three callers at most, the same ones that lead the Callers page, and "See all" opens Callers with the same count',
-    names.length === 3 && names.every((h, i) => h === inList[i]) && total === says && h1 === 'Callers', JSON.stringify({ names, first: inList.slice(0, 3), total, says, h1 }));
+  check('TD3', 'Today: three callers at most, in the Callers page’s order, and "See all" opens Callers with the same count',
+    names.length === 3 && names.every((h, i) => inList.includes(h) && (i === 0 || inList.indexOf(h) > inList.indexOf(names[i - 1]))) && total === says && h1 === 'Callers', JSON.stringify({ names, first: inList.slice(0, 3), total, says, h1 }));
 
   // TD4 – the next stop is the list's own next stop, one tap away.
   await g.goto(`${BASE}/inbox/today`);
