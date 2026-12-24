@@ -75,6 +75,10 @@ export async function markStopAction(stopId: string, form: FormData) {
 /** An old list, started again for today. */
 export async function copyRouteDayAction(dayId: string) {
   const eng = await requireEngineer();
-  const d = await copyRouteDay(await getDb(), eng, dayId, systemClock);
-  redirect(`/inbox/route/${d.id}`);
+  let id: string;
+  try { id = (await copyRouteDay(await getDb(), eng, dayId, systemClock)).id; } catch (e) {
+    if (e instanceof RouteDayError) redirect(`/inbox/route?error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  redirect(`/inbox/route/${id}`);
 }

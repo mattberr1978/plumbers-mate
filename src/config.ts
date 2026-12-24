@@ -17,6 +17,10 @@ const schema = z.object({
   /** SR3: OpenRouteService key and address. Set in Render's settings only – never in code. Without both, times are "about". */
   OPENROUTESERVICE_API_KEY: z.string().optional(),
   OPENROUTESERVICE_URL: z.string().optional(),
+  /** Locks the daily backup (16+ characters). Set in Render's settings only – never in code. Missing = no backups are made or served. */
+  BACKUP_PASSPHRASE: z.string().optional(),
+  /** Matt's mobile for "the app needs a look" texts. Set in Render's settings only. Missing = no alerts. */
+  ALERT_MOBILE: z.string().optional(),
 });
 
 export type Config = Omit<z.infer<typeof schema>, 'APP_URL'> & { APP_URL: string };

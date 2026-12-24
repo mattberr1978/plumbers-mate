@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { directionsLink } from '@/domain/phone-apps';
 import { SLOT_HOURS } from '@/domain/route-day';
+import { ADDRESS_REMOVED, ROUTE_STOP_RETENTION_DAYS } from '@/domain/retention';
 import { NO_ACCESS_REASONS, getStop } from '@/server/route-day';
 import { earlierNoAccess, nth } from '@/server/contracts';
 import { dayLabel } from '@/domain/booking';
@@ -41,14 +42,14 @@ export default async function StopPage({ params, searchParams }: { params: Promi
       <AppHeader title={shortAddress(s.address)} sub={`${SLOT_HOURS[s.slot].label}${s.ref ? ` · Job ${s.ref}` : ''} · ${STATUS[s.status]}`} back={{ href: `/inbox/route/${id}`, label: 'The list' }} />
       <div className="space-y-3 px-4 pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
-        <p className="rounded-[12px] bg-white p-4 text-[17px]" data-testid="stop-address">{s.address}</p>
+        <p className="rounded-[12px] bg-white p-4 text-[17px]" data-testid="stop-address">{s.address}{s.address === ADDRESS_REMOVED && ` after ${ROUTE_STOP_RETENTION_DAYS} days, with any note and photos.`}</p>
         {before.length > 0 && (
           <p className="rounded-[12px] bg-ochre-soft p-3 font-semibold text-ochre-ink" data-testid="stop-attempts">
-            {s.status === 'no_access' ? `No access – ${nth(before.length + 1)} attempt.` : `This would be the ${nth(before.length + 1)} attempt.`} No access before on {before.map((d) => dayLabel(d)).join(', ')}.
+            {s.status === 'no_access' ? `No access – ${nth(before.length + 1)} attempt in ${ROUTE_STOP_RETENTION_DAYS} days.` : `This would be the ${nth(before.length + 1)} attempt in ${ROUTE_STOP_RETENTION_DAYS} days.`} No access before on {before.map((d) => dayLabel(d)).join(', ')}.
           </p>
         )}
         {s.payPence !== null && <p className="text-dim" data-testid="stop-pay">{s.status === 'done' ? 'Earned' : 'Paid for no access'}: <b>{money(s.payPence)}</b></p>}
-        <a href={directionsLink(s.address)} className={primaryBtn}>Directions</a>
+        {s.address !== ADDRESS_REMOVED && <a href={directionsLink(s.address)} className={primaryBtn}>Directions</a>}
 
         {open ? (
           <>

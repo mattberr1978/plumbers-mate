@@ -6,6 +6,7 @@ import { dayLabel } from '@/domain/booking';
 import { JOB_TYPES, SLOT_HOURS, clockText } from '@/domain/route-day';
 import { money } from '@/domain/contract-pay';
 import { earlierNoAccess, getContract, nth } from '@/server/contracts';
+import { ADDRESS_REMOVED, ROUTE_STOP_RETENTION_DAYS } from '@/domain/retention';
 import { londonDate, systemClock } from '@/domain/time';
 import { runView, type RunStop } from '@/server/route-day';
 import { requireEngineer } from '@/server/session';
@@ -35,6 +36,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
   const tried = contract ? await earlierNoAccess(db, eng, v.stops) : new Map<string, string[]>();
   const earned = v.stops.reduce((sum, s) => sum + (s.payPence ?? 0), 0);
   const jobWord = (t: string) => JOB_TYPES.find(([k]) => k === t)?.[1] ?? '';
+  const cleared = v.stops.some((s) => s.address === ADDRESS_REMOVED);
   const today = londonDate(systemClock.now());
   const when = day.day === today ? 'Today' : dayLabel(day.day);
   const lastStop = last ? v.stops.find((s) => s.id === last && (s.status === 'done' || s.status === 'no_access')) : undefined;
@@ -57,7 +59,8 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
       <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={{ href: `/inbox/jobs/day/${day.day}`, label: when }}
         sub={<span data-testid="route-counts">{counts.left} to go · {counts.done} done · {counts.noAccess} no access{contract ? <> · <b data-testid="route-earned" className="font-cond text-[22px] text-go">{money(earned)}</b> earned</> : null}</span>} />
 
-      {day.day < today && (
+      {cleared && <p className="mx-4 mt-3 rounded-[12px] bg-white p-3 text-dim" data-testid="route-cleared">Addresses, notes and photos are removed after {ROUTE_STOP_RETENTION_DAYS} days. What you did and earned is kept.</p>}
+      {day.day < today && !cleared && (
         <form action={copyRouteDayAction.bind(null, day.id)} className="mx-4 mt-3 rounded-[12px] bg-white p-3" data-testid="route-again">
           <p className="text-dim">This list was for {dayLabel(day.day)}.</p>
           <button className="mt-2 min-h-12 w-full rounded-[12px] bg-van font-cond text-[20px] font-bold text-white">Start this list again today</button>
@@ -90,12 +93,12 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
           {(next.ref || contract) && <p className="text-dim">{[contract && jobWord(next.jobType), next.ref && `Job ${next.ref}`].filter(Boolean).join(' · ')}</p>}
           {tried.get(next.id) && (
             <p className="mt-1 rounded-[10px] bg-ochre-soft px-2.5 py-1.5 text-[15px] font-semibold text-ochre-ink" data-testid="tried-before">
-              {nth(tried.get(next.id)!.length + 1)} attempt – no access before on {tried.get(next.id)!.map((d) => dayLabel(d)).join(', ')}
+              {nth(tried.get(next.id)!.length + 1)} attempt in {ROUTE_STOP_RETENTION_DAYS} days – no access before on {tried.get(next.id)!.map((d) => dayLabel(d)).join(', ')}
             </p>
           )}
           {next.plan?.early && <p className="mt-1 text-[15px] text-dim">A PM – you’re ahead, so knock and see if they’re in.</p>}
           {next.plan?.late && <p className="mt-1 font-semibold text-alarm">Running late for its {SLOT_WORD[next.slot]} slot.</p>}
-          <a href={directions(next)} className={`${primaryBtn} mt-4`}>Directions</a>
+          {next.address !== ADDRESS_REMOVED && <a href={directions(next)} className={`${primaryBtn} mt-4`}>Directions</a>}
           <div className="mt-3 grid grid-cols-3 gap-2">
             <Mark s={next} status="done" label="Done ✓" className={`${big} bg-go px-1 text-white`} />
             <Link href={`/inbox/route/${day.id}/stop/${next.id}?na=1`} className={`${big} bg-alarm-soft px-1 text-alarm`}>No access</Link>

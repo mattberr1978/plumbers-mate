@@ -1,7 +1,8 @@
-import { and, eq, gt, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, lt, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
-import { engineers, enquiries } from '@/db/schema';
+import { engineers, enquiries, routeDays, routeStops } from '@/db/schema';
+import { ADDRESS_REMOVED, routeStopCutoff } from '@/domain/retention';
 import { isDigestDue, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { inboxLink, sendEngineerSms } from './enquiries';
@@ -57,4 +58,27 @@ export async function runRetention(db: Db, p: Providers, clock: Clock): Promise<
     }
   }
   return deleted;
+}
+
+/**
+ * Route day lists are addresses in tenants' homes. ROUTE_STOP_RETENTION_DAYS after the list's day each stop loses its
+ * address, postcode, note and photos; job number, status, reason, time and pay stay for the pay records.
+ * Works whether or not the feature is switched on. Returns stops cleared.
+ */
+export async function runRouteRetention(db: Db, p: Pick<Providers, 'files'>, clock: Clock): Promise<number> {
+  const cutoff = routeStopCutoff(clock.now());
+  let cleared = 0;
+  for (const eng of await db.select({ id: engineers.id }).from(engineers)) {
+    const old = await withTenant(db, eng.id, (tx) =>
+      tx.select({ id: routeStops.id, photoKeys: routeStops.photoKeys }).from(routeStops)
+        .innerJoin(routeDays, eq(routeStops.dayId, routeDays.id))
+        .where(and(lt(routeDays.day, cutoff), or(ne(routeStops.address, ADDRESS_REMOVED), sql`${routeStops.postcode} IS NOT NULL`, sql`${routeStops.note} IS NOT NULL`, sql`cardinality(${routeStops.photoKeys}) > 0`))),
+    );
+    for (const s of old) {
+      for (const key of s.photoKeys) await p.files.delete(key);
+      await withTenant(db, eng.id, (tx) => tx.update(routeStops).set({ address: ADDRESS_REMOVED, postcode: null, note: null, photoKeys: [] }).where(eq(routeStops.id, s.id)));
+      cleared++;
+    }
+  }
+  return cleared;
 }

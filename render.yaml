@@ -47,7 +47,7 @@ services:
     region: frankfurt
     schedule: "*/15 7-21 * * *"
     buildCommand: echo "Nothing to build – the timer script is plain Node"
-    startCommand: node scripts/run-cron.mjs digest booking-reminders reviews weekly-report
+    startCommand: node scripts/run-cron.mjs digest booking-reminders reviews weekly-report alerts
     envVars:
       - key: NODE_VERSION
         value: "22"
@@ -71,7 +71,7 @@ services:
     region: frankfurt
     schedule: "0 9 * * *"
     buildCommand: echo "Nothing to build – the timer script is plain Node"
-    startCommand: node scripts/run-cron.mjs invoice-reminders cert-reminders retention
+    startCommand: node scripts/run-cron.mjs invoice-reminders cert-reminders retention backup
     envVars:
       - key: NODE_VERSION
         value: "22"

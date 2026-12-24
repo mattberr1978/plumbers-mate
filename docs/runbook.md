@@ -68,8 +68,8 @@ The app does not keep its own clock running. Render **cron jobs** tap it on a sc
 
 | Cron job | When (Render uses UTC) | What it does |
 |---|---|---|
-| `…-timers` | every 15 min, 07:00–21:45 UTC | `digest` – the engineer's afternoon summary (3pm by default, his own time in Settings); `booking-reminders` – "see you tomorrow" texts at 6pm the day before; `reviews` – Google review texts at 10am the day after a job (only if switched on) |
-| `…-daily` | 09:00 UTC (9am winter, 10am summer) | `invoice-reminders` – overdue invoice nudges; `cert-reminders` – "your gas check is due" texts; `retention` – deletes recordings and photos older than the engineer's retention period |
+| `…-timers` | every 15 min, 07:00–21:45 UTC | `digest` – the engineer's afternoon summary (3pm by default, his own time in Settings); `booking-reminders` – "see you tomorrow" texts at 6pm the day before; `reviews` – Google review texts at 10am the day after a job (only if switched on); `alerts` – texts Matt if something needs a look (see **Backups and alerts**) |
+| `…-daily` | 09:00 UTC (9am winter, 10am summer) | `invoice-reminders` – overdue invoice nudges; `cert-reminders` – "your gas check is due" texts; `retention` – deletes recordings and photos older than the engineer's retention period, and addresses on route day lists after 90 days; `backup` – the daily backup |
 
 Customer texts only go out between 7am and about 11pm UK time, even if a run was missed.
 
@@ -84,6 +84,96 @@ APP_URL=https://<address> CRON_SECRET=<secret> node scripts/run-cron.mjs digest
 ```
 
 **Add a new timer:** add the `job === '…'` line in `src/app/api/cron/[job]/route.ts`, then add the job name to the `startCommand` of one of the cron jobs in **both** Blueprint files (a test fails until you do).
+
+## Backups and alerts
+
+Once a day the live copy makes one locked (encrypted) file holding the whole database and all uploaded photos and recordings, and keeps up to 7 on its own disk. That covers mistakes. It doesn't cover losing the disk or the Render account, so **you pull a copy to your Mac every week**.
+
+### Set up (once, before a real engineer's data goes in)
+
+1. Make up a **backup passphrase** in your password manager: four or more random words, at least 16 characters. **Without it no backup can ever be opened**, and nobody can reset it. Keep a second copy somewhere that isn't your Mac.
+2. Render → `plumbers-mate-live` → **Environment** → add:
+   - `BACKUP_PASSPHRASE` – that passphrase.
+   - `ALERT_MOBILE` – your own mobile, for alert texts.
+3. Render → `plumbers-mate-live-daily` → **Trigger Run**. The log should end `backup: Backup: …MB saved`. `backup: FAILED (HTTP 500)` with `Backups are not set up` in the app's own log means the passphrase is missing or under 16 characters.
+4. Pull your first copy and do the restore drill below. A backup you haven't opened isn't a backup yet.
+
+If you ever change the passphrase, older backups still need the **old** one. Keep both until the old copies are gone.
+
+### Every week: pull a copy
+
+```sh
+npm run backup:pull -- --url https://plumbers-mate-live.onrender.com
+```
+
+It asks for the live admin password, downloads the newest backup, checks nothing was lost on the way, and saves it in `PlumbersMateBackups` in your home folder (`--out <folder>` to change that). Put a weekly reminder in your calendar.
+
+Keep the newest 5 and delete older ones: they hold customers' details, and the privacy page says backups go within six weeks. Don't put them in a shared folder.
+
+### Restore drill (do it once now, then every three months)
+
+Opens a backup on your Mac without touching the live copy.
+
+```sh
+npm run backup:restore -- --file ~/PlumbersMateBackups/<file>.pmbackup --into .data-restore
+DATA_DIR=.data-restore PROVIDERS=fake npm run dev
+```
+
+It asks for the passphrase. The folder must be new or empty: a restore never writes over anything. Open `http://localhost:3000/login`, pick the engineer, and check yesterday's jobs and a photo are there. (`PROVIDERS=fake` means nothing you tap can text or ring a real customer.) Then stop the app and delete `.data-restore`.
+
+If it says **Wrong passphrase**, try the previous one. If it says **damaged or incomplete**, use another copy.
+
+### Restore the live copy for real
+
+Do the drill with the same file first, so you know it opens. Anything entered since that backup will be missing afterwards. This part has been tested on a normal computer, not yet on Render itself.
+
+1. Render → `plumbers-mate-live` → **Shell**. See the disk's own backups with `ls /var/data/backups`, then:
+
+   ```sh
+   cp /var/data/backups/<file>.pmbackup /var/data/restore-this.pmbackup
+   ```
+
+   To use one from your Mac instead, copy it up as `/var/data/restore-this.pmbackup` with `scp` (Render → **Connect → SSH** shows the address).
+2. Check `BACKUP_PASSPHRASE` in **Environment** is the one that backup was made with.
+3. Render → **Manual Deploy → Restart service**. The restore happens as the app starts, never while it's running. The log says `Putting the restored backup in place`. If it says `That backup could not be restored`, the app has started with the data it already had, and the line above says why.
+4. Check the app. What was there before is kept in `/var/data/before-restore-…`. Delete that folder once you're happy, and within a week: it takes up room and holds customers' details.
+5. **Trigger Run** on `plumbers-mate-live-daily`, so anything that should have been tidied away since the backup is removed again.
+
+After a big upgrade of the database engine (PGlite), old backups may only open with the app version that made them. Pull a fresh copy straight after any such upgrade.
+
+### Alert texts
+
+One text at most a day, between 8am and 9pm, listing everything that needs a look. It comes from the first engineer's business number, so there are none until an engineer is added.
+
+| The text says | What it means | What to do |
+|---|---|---|
+| `Last good backup was … ago` / `No backup has been made yet` | More than 36 hours without a good backup | `plumbers-mate-live-daily` → **Logs**. If it hasn't run, **Trigger Run**. If it says FAILED, look at the app's own log for the reason |
+| `Backups are not set up` | `BACKUP_PASSPHRASE` is missing or too short | Set-up, step 2 |
+| `Disk nearly full` | Under 200MB of the 1GB left. Backups stop before they could fill it | Delete old `before-restore-…` or `pg-unfinished-…` folders and any `restore-failed.pmbackup`; otherwise make the disk bigger in Render (it can't be made smaller again) |
+| `The 15-minute timers stopped` / `never started` | No reminders, summaries or review texts are going out | `plumbers-mate-live-timers` → **Logs**, then **Trigger Run**. `HTTP 401` = the secrets don't match |
+| `The daily timer stopped` / `never started` | No backups, invoice reminders or tidying up | Same, for `plumbers-mate-live-daily` |
+| `The database is not answering` | The app is up but its database isn't | Restart the service. If it doesn't come back, restore |
+
+**See everything at once:** `https://<live address>/api/health/detail` (admin password): database, disk, last backup, when each timer last ran, and a count of server errors by page. Error counts never include customers' details; the time of the last one helps you find it in Render's log.
+
+### Know when the whole app is down
+
+If the app is down it can't text you, so set up a free outside check by hand. Any uptime checker will do:
+
+1. Make an account with one (e.g. UptimeRobot or Better Stack; check what the free plan covers).
+2. Add an HTTPS check on `https://<live address>/api/health` every 5 minutes. It should expect status 200 and the text `"ok":true`.
+3. Send its alerts to your email or phone.
+
+Use `/api/health` only. It needs no password and gives nothing away. Don't point Render's or anyone's check at `/api/health/detail`.
+
+### Addresses on route day lists
+
+Those lists are other people's homes. **90 days** after a list's day, the daily `retention` job removes each stop's address, postcode, note and photos. The job number, job type, done / no access and reason, time and pay stay, so contract weeks and CIS totals don't change. Backups lose them as they are replaced.
+
+- "3rd attempt in 90 days" on a stop means just that: older no-access visits are no longer known.
+- A cleared list can't be started again; paste it in afresh.
+- **Download results** should be done before then: afterwards the addresses are gone for good.
+- To change it: `ROUTE_STOP_RETENTION_DAYS` in `src/domain/retention.ts`. The privacy page follows it.
 
 ## If something goes wrong
 
