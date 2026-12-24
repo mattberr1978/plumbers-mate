@@ -31,6 +31,24 @@ export async function createRouteDayAction(form: FormData) {
   redirect(`/inbox/route/${id}`);
 }
 
+/**
+ * LC: "Plan my day" from the checked list. The browser read the message, so only the addresses come here (never the
+ * raw text). Returns a message instead of redirecting on a problem, so nothing the engineer pasted or fixed is lost.
+ */
+export async function planListAction(input: { stops: unknown; day: string; start: string; contract: string; jobType: string; title: string }): Promise<{ id: string } | { error: string }> {
+  const eng = await requireEngineer();
+  try {
+    const d = await createRouteDay(await getDb(), eng, {
+      stops: input?.stops ?? [], startPostcode: String(input?.start ?? ''), day: String(input?.day ?? ''), title: String(input?.title ?? ''),
+      contractId: String(input?.contract ?? '') || null, jobType: (String(input?.jobType ?? '') || null) as JobType | null,
+    }, systemClock);
+    return { id: d.id };
+  } catch (e) {
+    if (e instanceof RouteDayError) return { error: e.message };
+    throw e;
+  }
+}
+
 /** Done / No access / Later / Back to do, from the run screen or the stop page. */
 export async function markStopAction(stopId: string, form: FormData) {
   const eng = await requireEngineer();
