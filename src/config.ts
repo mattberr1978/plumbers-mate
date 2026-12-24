@@ -25,8 +25,6 @@ const schema = z.object({
   OPENROUTESERVICE_URL: z.string().optional(),
   /** Locks the daily backup (16+ characters). Set in Render's settings only – never in code. Missing = no backups are made or served. */
   BACKUP_PASSPHRASE: z.string().optional(),
-  /** Matt's mobile for "the app needs a look" texts. Set in Render's settings only. Missing = no alerts. */
-  ALERT_MOBILE: z.string().optional(),
 });
 
 export type Config = Omit<z.infer<typeof schema>, 'APP_URL'> & { APP_URL: string };

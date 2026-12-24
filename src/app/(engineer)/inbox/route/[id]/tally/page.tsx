@@ -7,6 +7,7 @@ import { callLink } from '@/domain/phone-apps';
 import { finishedText, portalText } from '@/domain/tally';
 import { londonDate, systemClock } from '@/domain/time';
 import { requireEngineer } from '@/server/session';
+import { listHome } from '@/server/today';
 import { callersWaiting, getTally } from '@/server/tally';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { BusyButton } from '@/components/inbox/busy-button';
@@ -106,7 +107,7 @@ export default async function TallyPage({ params }: { params: Promise<{ id: stri
           {t.noAccess.map((s) => <Row key={s.id} href={`${stopHref(s.id)}?na=1`} title={short(s.address)} sub={[s.reason, s.ref && `Job ${s.ref}`].filter(Boolean).join(' · ')} value={finishedText(s.finishedAt, t.day)} />)}
         </Group>
       )}
-      <AppTabs eng={eng} active="jobs" />
+      <AppTabs eng={eng} active={listHome(eng, t.day, londonDate(systemClock.now()), when).tab} />
     </main>
   );
 }

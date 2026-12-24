@@ -2,7 +2,6 @@
  * End-of-day tally (feature dayTally): the day's totals, moving what wasn't reached to the next working day, and the
  * private callers still waiting. The original list always keeps its undone stops as not done; moving makes copies.
  */
-import { createHash } from 'node:crypto';
 import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
@@ -11,11 +10,13 @@ import { stopPay, weekStart } from '@/domain/contract-pay';
 import { groupInbox } from '@/domain/inbox-groups';
 import { BANK_HOLIDAYS, addDays } from '@/domain/rebook';
 import { buildTally, hasRates, type Tally } from '@/domain/tally';
+import { ADDRESS_REMOVED } from '@/domain/retention';
 import { londonDate, type Clock } from '@/domain/time';
 import type { EngineerSettings } from '@/domain/types';
 import { getContract } from './contracts';
 import { isFeatureOn } from './features';
 import { listInbox, type InboxRow } from './inbox';
+import { copyId } from './moved';
 import { MAX_STOPS, NO_ACCESS_REASONS, RouteDayError } from './route-day';
 
 export const tallyOn = (eng: Engineer) => isFeatureOn(eng, 'dayTally') && isFeatureOn(eng, 'routeDay');
@@ -29,15 +30,6 @@ async function load(tx: Tx, dayId: string): Promise<{ day: RouteDay; stops: Rout
 }
 
 const isOpen = (s: Pick<RouteStop, 'status'>) => s.status === 'todo' || s.status === 'later';
-
-/**
- * A copy's id is worked out from the stop it came from, so moving the same stop twice (a double tap, or two phones)
- * can't make two copies, and we can always find where a stop went.
- */
-function copyId(from: string): string {
-  const h = createHash('sha256').update(`moved:${from}`).digest('hex');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
 
 /** The next day he works after this list's day, never in the past: his workdays, not bank holidays, not while away. */
 export function nextWorkingDay(listDay: string, today: string, s: Pick<EngineerSettings, 'workdays' | 'away'>): string {
@@ -84,7 +76,7 @@ export async function getTally(db: Db, eng: Engineer, dayId: string, clock: Cloc
     day: day.day, title: day.title, contract,
     stops: stops.map((s) => ({ ...s, reason: s.status === 'no_access' ? NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] ?? null : null })),
   });
-  return { tally, day, contract, moved: summary(copies), toMove: tally.notDone.length - copies.size, moveTo: nextWorkingDay(day.day, londonDate(clock.now()), eng.settings) };
+  return { tally, day, contract, moved: summary(copies), toMove: stops.filter((s) => isOpen(s) && !copies.has(s.id) && s.address !== ADDRESS_REMOVED).length, moveTo: nextWorkingDay(day.day, londonDate(clock.now()), eng.settings) };
 }
 
 /**
@@ -100,7 +92,8 @@ export async function moveUndone(db: Db, eng: Engineer, dayId: string, clock: Cl
     const { day, stops } = found;
     const open = stops.filter(isOpen);
     const already = await copiesOf(tx, open);
-    const left = open.filter((s) => !already.has(s.id));
+    // Addresses cleared after 90 days can't be driven to, so those stops aren't moved.
+    const left = open.filter((s) => !already.has(s.id) && s.address !== ADDRESS_REMOVED);
     if (left.length) {
       const target = nextWorkingDay(day.day, londonDate(clock.now()), eng.settings);
       const same = await tx.select().from(routeDays).where(and(eq(routeDays.day, target),
@@ -168,7 +161,7 @@ export interface Waiting { count: number; gas: boolean; top: (InboxRow & { phone
 
 /** His own customers still to call back, in the Inbox's order (gas smell first), with numbers for the first few. */
 export async function callersWaiting(db: Db, eng: Engineer, clock: Clock, first = 0): Promise<Waiting> {
-  const rows = groupInbox(await listInbox(db, eng.id, clock, { withWaiting: true })).filter((g) => g.key !== 'waiting').flatMap((g) => g.items);
+  const rows = groupInbox(await listInbox(db, eng.id, clock, { withWaiting: true })).flatMap((g) => g.items).filter((r) => !r.waiting || r.flags.includes('gas_smell'));
   const top = rows.slice(0, first);
   const phones = top.length ? await withTenant(db, eng.id, (tx) => tx.select({ id: enquiries.id, phone: enquiries.customerPhone }).from(enquiries).where(inArray(enquiries.id, top.map((r) => r.id)))) : [];
   return { count: rows.length, gas: rows.some((r) => r.flags.includes('gas_smell')), top: top.map((r) => ({ ...r, phone: phones.find((p) => p.id === r.id)?.phone ?? null })) };

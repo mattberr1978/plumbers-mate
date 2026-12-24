@@ -10,6 +10,7 @@ import { ADDRESS_REMOVED, ROUTE_STOP_RETENTION_DAYS } from '@/domain/retention';
 import { londonDate, systemClock } from '@/domain/time';
 import { runView, type RunStop } from '@/server/route-day';
 import { requireEngineer } from '@/server/session';
+import { listHome } from '@/server/today';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { FoldRow, Group, Row, primaryBtn } from '@/components/ui/grouped';
 import { callersWaiting, movedOn, tallyOn } from '@/server/tally';
@@ -56,7 +57,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={{ href: `/inbox/jobs/day/${day.day}`, label: when }}
+      <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={listHome(eng, day.day, today, when).back}
         sub={<span data-testid="route-counts">{counts.left} to go · {counts.done} done · {counts.noAccess} no access{contract ? <> · <b data-testid="route-earned" className="font-cond text-[22px] text-go">{money(earned)}</b> earned</> : null}</span>} />
 
       {cleared && <p className="mx-4 mt-3 rounded-[12px] bg-white p-3 text-dim" data-testid="route-cleared">Addresses, notes and photos are removed after {ROUTE_STOP_RETENTION_DAYS} days. What you did and earned is kept.</p>}
@@ -137,7 +138,7 @@ export default async function RouteDayPage({ params, searchParams }: { params: P
       )}
 
       <RunResults v={v} />
-      <AppTabs eng={eng} active="jobs" />
+      <AppTabs eng={eng} active={listHome(eng, day.day, today, when).tab} />
     </main>
   );
 }

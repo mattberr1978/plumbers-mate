@@ -82,10 +82,10 @@ export async function healthDetailRequest(db: Db, req: Request): Promise<Respons
 
 /**
  * Text Matt when something needs a look: one text listing everything, at most one a day, between 8am and 9pm.
- * Does nothing without ALERT_MOBILE. Returns whether it sent.
+ * Does nothing without OWNER_ALERT_NUMBER. Returns whether it sent.
  */
 export async function runAlerts(db: Db, p: Pick<Providers, 'messenger'>, now = new Date()): Promise<boolean> {
-  const to = normalisePhone(config().ALERT_MOBILE ?? '');
+  const to = normalisePhone(config().OWNER_ALERT_NUMBER ?? '');
   const today = londonDate(now);
   const { minutes } = londonParts(now);
   if (!to || minutes < 8 * 60 || minutes >= 21 * 60 || opsState().lastAlertDay === today) return false;
@@ -113,7 +113,7 @@ const g = globalThis as unknown as { __pmLastAlertCheck?: number };
  * background, every 15 minutes at most. It never slows or fails the health answer.
  */
 export function checkAlertsSoon(run: () => Promise<unknown>, now = Date.now()): void {
-  if (!config().ALERT_MOBILE || now - (g.__pmLastAlertCheck ?? 0) < 15 * 60 * 1000) return;
+  if (!config().OWNER_ALERT_NUMBER || now - (g.__pmLastAlertCheck ?? 0) < 15 * 60 * 1000) return;
   // The first tap after a start only starts the clock: the timers may be about to catch up.
   const first = g.__pmLastAlertCheck === undefined;
   g.__pmLastAlertCheck = now;

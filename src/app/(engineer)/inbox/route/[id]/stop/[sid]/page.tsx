@@ -4,12 +4,14 @@ import { getDb } from '@/db/client';
 import { directionsLink } from '@/domain/phone-apps';
 import { SLOT_HOURS } from '@/domain/route-day';
 import { ADDRESS_REMOVED, ROUTE_STOP_RETENTION_DAYS } from '@/domain/retention';
-import { NO_ACCESS_REASONS, getStop } from '@/server/route-day';
+import { NO_ACCESS_REASONS, getStop, stopDay } from '@/server/route-day';
 import { earlierNoAccess, nth } from '@/server/contracts';
 import { dayLabel } from '@/domain/booking';
 import { money } from '@/domain/contract-pay';
 import { tallyOn } from '@/server/tally';
 import { requireEngineer } from '@/server/session';
+import { listHome } from '@/server/today';
+import { londonDate, systemClock } from '@/domain/time';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { FoldRow, primaryBtn } from '@/components/ui/grouped';
 import { markStopAction } from '../../../actions';
@@ -103,7 +105,7 @@ export default async function StopPage({ params, searchParams }: { params: Promi
           </div>
         )}
       </div>
-      <AppTabs eng={eng} active="jobs" />
+      <AppTabs eng={eng} active={listHome(eng, (await stopDay(db, eng, s.id)) ?? '', londonDate(systemClock.now()), '').tab} />
     </main>
   );
 }

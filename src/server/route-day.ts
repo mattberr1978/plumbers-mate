@@ -3,7 +3,7 @@
  * The list comes in pasted or as a CSV / text file; each stop ends Done, No access (reason, note, photos) or Later.
  * The order is worked out again after every stop, from where Gary is (the last stop he finished).
  */
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { routeDays, routeStops, type Engineer, type RouteDay, type RouteStop } from '@/db/schema';
@@ -11,6 +11,7 @@ import { cleanRef, cleanStops, cleanTitle, readList, tidyAddress } from '@/domai
 import { JOB_TYPES, SLOT_HOURS, chanceIt, planRest, type JobType, type PlannedStop, type PlanStop } from '@/domain/route-day';
 import { stopPay } from '@/domain/contract-pay';
 import { getContract } from './contracts';
+import { copyId } from './moved';
 import { DEFAULT_TRAFFIC_FACTOR, estimateMinutesAt, isLondon, trafficMinutes, type Point } from '@/domain/route';
 import { londonDate, londonParts, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
@@ -55,7 +56,11 @@ export async function listRouteDays(db: Db, eng: Engineer, limit = 10): Promise<
   return withTenant(db, eng.id, async (tx) => {
     const days = await tx.select().from(routeDays).orderBy(desc(routeDays.day), desc(routeDays.createdAt)).limit(limit);
     const counts = await tx.select({ dayId: routeStops.dayId, n: sql<number>`count(*)::int`, left: sql<number>`count(*) filter (where ${routeStops.status} in ('todo','later'))::int` }).from(routeStops).groupBy(routeStops.dayId);
-    return days.map((d) => ({ ...d, stops: counts.find((c) => c.dayId === d.id)?.n ?? 0, left: counts.find((c) => c.dayId === d.id)?.left ?? 0 }));
+    // Stops moved to a later day with "Finish early" aren't still to go on this one.
+    const undone = days.length ? await tx.select({ id: routeStops.id, dayId: routeStops.dayId }).from(routeStops).where(and(inArray(routeStops.dayId, days.map((d) => d.id)), inArray(routeStops.status, ['todo', 'later']))) : [];
+    const copies = undone.length ? new Set((await tx.select({ id: routeStops.id }).from(routeStops).where(inArray(routeStops.id, undone.map((s) => copyId(s.id))))).map((r) => r.id)) : new Set<string>();
+    const movedFrom = (dayId: string) => undone.filter((s) => s.dayId === dayId && copies.has(copyId(s.id))).length;
+    return days.map((d) => ({ ...d, stops: counts.find((c) => c.dayId === d.id)?.n ?? 0, left: (counts.find((c) => c.dayId === d.id)?.left ?? 0) - movedFrom(d.id) }));
   });
 }
 
@@ -170,6 +175,12 @@ export async function getStop(db: Db, eng: Engineer, stopId: string): Promise<Ro
   if (!UUID.test(stopId) || !isFeatureOn(eng, 'routeDay')) return null;
   const [s] = await withTenant(db, eng.id, (tx) => tx.select().from(routeStops).where(eq(routeStops.id, stopId)));
   return s ?? null;
+}
+
+/** The day the list this stop is on is for. */
+export async function stopDay(db: Db, eng: Engineer, stopId: string): Promise<string | null> {
+  const [r] = await withTenant(db, eng.id, (tx) => tx.select({ day: routeDays.day }).from(routeStops).innerJoin(routeDays, eq(routeStops.dayId, routeDays.id)).where(eq(routeStops.id, stopId)));
+  return r?.day ?? null;
 }
 
 /** Finish a stop: done, no access (reason, note, photos) or later. `todo` puts it back. */

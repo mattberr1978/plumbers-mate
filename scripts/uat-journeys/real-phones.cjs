@@ -9,10 +9,10 @@ module.exports = async ({ BASE, g, check, setCaller, setTime, call, hang, text, 
   check('RP1', 'Demo: no "My calls" and no divert codes anyone could dial by mistake', row === 0 && res.status() === 404 && codes === 0, `rows ${row}, status ${res.status()}, codes ${codes}`);
 
   await setTime('2026-12-02T10:00');
-  await setCaller('07700 900961');
+  await setCaller('07700 900985');
   await call(); await hang();
   await call(); await hang();
-  let t = await textsTo('+447700900961');
+  let t = await textsTo('+447700900985');
   check('RP2', 'Hang up twice without a message → one "Sorry we missed you" text', t.length === 1 && /Sorry we missed you/.test(t[0]), `${t.length} texts`);
 
   await setCaller('020 7946 0961');
@@ -20,9 +20,9 @@ module.exports = async ({ BASE, g, check, setCaller, setTime, call, hang, text, 
   t = await textsTo('+442079460961');
   check('RP3', 'A landline that hangs up gets no text', t.length === 0, `${t.length} texts`);
 
-  await setCaller('07700 900962');
+  await setCaller('07700 900986');
   await text('STOP');
   await call(); await hang();
-  t = await textsTo('+447700900962');
+  t = await textsTo('+447700900986');
   check('RP4', 'Someone who texted STOP gets no missed-call text', t.length === 0, `${t.length} texts`);
 };

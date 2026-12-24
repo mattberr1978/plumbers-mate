@@ -99,11 +99,24 @@ function ContractBlock({ c, tally }: { c: ContractToday; tally: boolean }) {
         <p className="mt-1 font-cond text-[30px] leading-tight font-bold" data-testid="today-next">{c.address}</p>
         <div aria-hidden className="mt-3 h-1.5 overflow-hidden rounded-full bg-enamel"><div className="h-full rounded-full bg-go" style={{ width: `${Math.round((seen / c.total) * 100)}%` }} /></div>
         <p className="mt-1.5 text-[15px] text-dim" data-testid="today-progress">{progress}{c.minutesToOne !== null && <> · <b className="whitespace-nowrap text-van">{hoursMins(c.minutesToOne)} to 1pm</b></>}</p>
-        <Link href={`/inbox/route/${c.id}`} className={`${primaryBtn} mt-3`}>Open next stop</Link>
-        <a href={directionsLink(c.address)} target="_blank" rel="noreferrer" className={`${secondaryBtn} mt-2`}>Directions</a>
+        <div className="mt-3 grid grid-cols-[3fr_2fr] gap-2">
+          <Link href={`/inbox/route/${c.id}`} className={primaryBtn}>Open next stop</Link>
+          <a href={directionsLink(c.address)} target="_blank" rel="noreferrer" className={secondaryBtn}>Directions</a>
+        </div>
       </div>
-      {c.others.map((l) => <ListRow key={l.id} l={l} />)}
+      <OtherLists lists={c.others} />
     </section>
+  );
+}
+
+/** Open lists each get a row; two or more finished ones share one, so they don't push his customers off the screen. */
+function OtherLists({ lists }: { lists: ListSummary[] }) {
+  const done = lists.filter((l) => !l.left);
+  return (
+    <>
+      {lists.filter((l) => l.left || done.length < 2).map((l) => <ListRow key={l.id} l={l} />)}
+      {done.length > 1 && <Row href="/inbox/route" testId="today-other-lists-done" title={`${done.length} other lists today`} value="Done ✓" tone="go" />}
+    </>
   );
 }
 

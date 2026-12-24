@@ -23,11 +23,10 @@ module.exports = async ({ BASE, g, check }) => {
 
   // DT3: a list of three for the contract – one tap No access moves on, with Undo and "Add a reason or photo".
   const day = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10);
-  await g.goto(`${BASE}/inbox/route`);
-  if (!(await g.locator('textarea[name=list]').isVisible())) await g.getByTestId('new-list-fold').locator('summary').click();
+  await g.goto(`${BASE}/inbox/route?day=${day}`);
   await g.locator('textarea[name=list]').fill('DT9001, 101 Ravenslea Road, SW12 8RT, AM\nDT9002, 102 Ravenslea Road, SW12 8RT, AM, repair\nDT9003, 103 Ravenslea Road, SW12 8RT, PM');
-  await g.locator('input[name=day]').fill(day);
-  await g.getByRole('button', { name: /Plan my day|Check/ }).first().click();
+  await g.getByTestId('check-list').click();
+  await g.getByTestId('plan-day').click();
   await wait(next);
   const list = g.url().split('?')[0];
   const first = await next.locator('a').first().innerText();

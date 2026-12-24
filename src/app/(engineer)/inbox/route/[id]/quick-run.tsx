@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import type { Contract, Engineer } from '@/db/schema';
 import { dayLabel } from '@/domain/booking';
+import { ADDRESS_REMOVED } from '@/domain/retention';
+import { londonDate, systemClock } from '@/domain/time';
 import { money } from '@/domain/contract-pay';
 import { JOB_TYPES, SLOT_HOURS, clockText } from '@/domain/route-day';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
@@ -9,6 +11,7 @@ import { FoldRow, Group, Row, primaryBtn } from '@/components/ui/grouped';
 import { nth } from '@/server/contracts';
 import type { RunStop, RunView } from '@/server/route-day';
 import type { Moved, Waiting } from '@/server/tally';
+import { listHome } from '@/server/today';
 import { copyRouteDayAction } from '../actions';
 import { COLOUR, Mark, RunMap, RunResults, SLOT_WORD, Slot, directions, until } from './bits';
 import { undoMoveAction } from './tally/actions';
@@ -42,6 +45,8 @@ export function QuickRun({ eng, v, when, past, contract, earned, tried, lastStop
   const { day, counts } = v;
   const tally = `/inbox/route/${day.id}/tally`;
   // Everything left has been moved to another day: this list is finished with.
+  const home = listHome(eng, day.day, londonDate(systemClock.now()), when);
+  const cleared = v.stops.some((s) => s.address === ADDRESS_REMOVED);
   const early = !!moved && moved.count === counts.left;
   const next = early ? null : v.next;
   const late = early ? null : lateNote(v);
@@ -51,10 +56,10 @@ export function QuickRun({ eng, v, when, past, contract, earned, tried, lastStop
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={{ href: `/inbox/jobs/day/${day.day}`, label: when }}
+      <AppHeader title={`${when}${day.title ? ` · ${day.title}` : ''}`} back={home.back}
         sub={<span data-testid="route-counts">{counts.left} to go · {counts.done} done · {counts.noAccess} no access{contract && earned > 0 ? <> · <b data-testid="route-earned" className="font-cond text-[22px] text-go">{money(earned)}</b> earned</> : null}</span>} />
 
-      {past && !early && counts.left > 0 && (
+      {past && !early && !cleared && counts.left > 0 && (
         <form action={copyRouteDayAction.bind(null, day.id)} className="mx-4 mt-3 rounded-[12px] bg-white p-3" data-testid="route-again">
           <p className="text-dim">This list was for {dayLabel(day.day)}.</p>
           <BusyButton className="mt-2 min-h-12 w-full rounded-[12px] bg-van font-cond text-[20px] font-bold text-white">Start this list again today</BusyButton>
@@ -80,7 +85,7 @@ export function QuickRun({ eng, v, when, past, contract, earned, tried, lastStop
             </p>
           )}
           {next.plan?.early && <p className="mt-1 text-[15px] text-dim">A PM – you’re ahead, so knock and see if they’re in.</p>}
-          <a href={directions(next)} className={`${primaryBtn} mt-3 min-h-[56px]`}>Directions</a>
+          {next.address !== ADDRESS_REMOVED && <a href={directions(next)} className={`${primaryBtn} mt-3 min-h-[56px]`}>Directions</a>}
           <div className="mt-3 grid grid-cols-2 gap-3">
             <Mark s={next} status="done" label="Done ✓" once className={`${big} min-h-[76px] bg-go text-[22px] text-white`} />
             <Mark s={next} status="no_access" label="No access" once className={`${big} min-h-[76px] bg-alarm-soft text-[22px] text-alarm`} />
@@ -147,7 +152,7 @@ export function QuickRun({ eng, v, when, past, contract, earned, tried, lastStop
       <RunMap v={v} />
       {v.fromNine && next && <p className="mx-4 mt-3 px-4 text-[13px] text-dim" data-testid="from-nine">Times are planned as if you start at 9am.</p>}
       <RunResults v={v} />
-      <AppTabs eng={eng} active="jobs" />
+      <AppTabs eng={eng} active={home.tab} />
     </main>
   );
 }

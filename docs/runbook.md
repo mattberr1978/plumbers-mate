@@ -172,7 +172,7 @@ Once a day the live copy makes one locked (encrypted) file holding the whole dat
 1. Make up a **backup passphrase** in your password manager: four or more random words, at least 16 characters. **Without it no backup can ever be opened**, and nobody can reset it. Keep a second copy somewhere that isn't your Mac.
 2. Render → `plumbers-mate-live` → **Environment** → add:
    - `BACKUP_PASSPHRASE` – that passphrase.
-   - `ALERT_MOBILE` – your own mobile, for alert texts.
+   - `OWNER_ALERT_NUMBER` – your own mobile (the same setting the phones use), for alert texts.
 3. Render → `plumbers-mate-live-daily` → **Trigger Run**. The log should end `backup: Backup: …MB saved`. `backup: FAILED (HTTP 500)` with `Backups are not set up` in the app's own log means the passphrase is missing or under 16 characters.
 4. Pull your first copy and do the restore drill below. A backup you haven't opened isn't a backup yet.
 

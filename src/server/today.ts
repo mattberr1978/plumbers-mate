@@ -23,6 +23,11 @@ export const todayHomeOn = (eng: Pick<Engineer, 'settings'>) => isFeatureOn(eng,
 /** Where the app opens after logging in. */
 export const appHome = (eng: Pick<Engineer, 'settings'> | null) => (eng && todayHomeOn(eng) ? '/inbox/today' : '/inbox');
 
+/** Where a contract list's screens hang from: Today for today's list (todayHome), otherwise that Diary day. */
+export function listHome(eng: Pick<Engineer, 'settings'>, day: string, today: string, label: string): { back: { href: string; label: string }; tab: 'today' | 'jobs' } {
+  return todayHomeOn(eng) && day === today ? { back: { href: '/inbox/today', label: 'Today' }, tab: 'today' } : { back: { href: `/inbox/jobs/day/${day}`, label }, tab: 'jobs' };
+}
+
 /** Callers shown before "See all". */
 export const FIRST_CALLERS = 3;
 
@@ -98,7 +103,8 @@ async function callersToday(db: Db, eng: Engineer, clock: Clock): Promise<Pick<T
   const acked = shown.length
     ? await withTenant(db, eng.id, (tx) => tx.select({ id: enquiries.id, ackSentAt: enquiries.ackSentAt }).from(enquiries).where(inArray(enquiries.id, shown.map((r) => r.id))))
     : [];
-  const open = rows.filter((r) => !r.waiting);
+  // Counted the same way as on the list and the tally (callersWaiting).
+  const open = rows.filter((r) => !r.waiting || isGas(r));
   return {
     gas: ordered.filter(isGas),
     callers: { total: open.length, newCount: open.filter((r) => r.isNew).length, rows: shown.map((r) => ({ ...r, textedBack: !!acked.find((a) => a.id === r.id)?.ackSentAt })) },

@@ -26,13 +26,13 @@ beforeAll(() => { root = mkdtempSync(path.join(tmpdir(), 'pm-ops-')); });
 beforeEach(async () => {
   process.env.DATA_DIR = path.join(root, String(n++));
   mkdirSync(process.env.DATA_DIR, { recursive: true });
-  process.env.ALERT_MOBILE = '07700 900999';
+  process.env.OWNER_ALERT_NUMBER = '07700 900999';
   db = await createTestDb();
   await insertEngineer(db, { businessNumber: '+447700900100' });
   sent = [];
   await updateOps((s) => { s.since = hoursAgo(1000).toISOString(); });
 });
-afterAll(() => { process.env.DATA_DIR = saved; delete process.env.ALERT_MOBILE; rmSync(root, { recursive: true, force: true }); });
+afterAll(() => { process.env.DATA_DIR = saved; delete process.env.OWNER_ALERT_NUMBER; rmSync(root, { recursive: true, force: true }); });
 
 describe('alerts to Matt', () => {
   it('says nothing when all is well', async () => {
@@ -72,7 +72,7 @@ describe('alerts to Matt', () => {
   });
   it('waits for the morning, and needs a number', async () => {
     expect(await runAlerts(db, { messenger }, new Date('2026-12-10T03:00:00Z'))).toBe(false);
-    delete process.env.ALERT_MOBILE;
+    delete process.env.OWNER_ALERT_NUMBER;
     expect(await runAlerts(db, { messenger }, NOW)).toBe(false);
     expect(sent).toEqual([]);
   });
