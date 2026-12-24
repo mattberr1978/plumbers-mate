@@ -17,6 +17,9 @@ import { FoldRow, Group, plainBtn, primaryBtn, Row, secondaryBtn, StaticRow } fr
 import type { MapPin } from '@/components/inbox/round-map';
 import { fillDayAction, tidyOrderAction } from './actions';
 import { MapFold } from './map-fold';
+import { oneDayOn, oneDayView } from '@/server/day-jobs';
+import { DayJobRow } from '@/components/inbox/day-job';
+import { money } from '@/domain/contract-pay';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Day' };
@@ -42,17 +45,23 @@ export default async function DayPage({ params, searchParams }: { params: Promis
   const n = day.stops.length;
   const where = day.title.split(' · ').slice(1).join(' · ');
   const lists = isFeatureOn(eng, 'routeDay') ? (await listRouteDays(db, eng, 60)).filter((l) => l.day === date) : [];
+  // oneDay: own jobs and contract jobs as one list, each tagged Private or with the contractor's name.
+  const one = oneDayOn(eng) ? await oneDayView(db, getProviders(db), eng, date, systemClock) : null;
   const today = londonDate(systemClock.now());
   const label = date === today ? 'Today' : dayLabel(date);
   const past = date < today;
-  const done = day.stops.filter((s) => s.done).length;
+  const done = one ? one.counts.done : day.stops.filter((s) => s.done).length;
+  const total = one ? one.counts.total : n;
   // AP2: one line – "6 jobs · about 38 min driving · home by 4:30pm"; a past day says how many were done instead.
-  const sub = n === 0 ? 'Nothing booked yet'
-    : past ? `${n} ${n === 1 ? 'job' : 'jobs'}${done === n ? ' · all done ✓' : done ? ` · ${done} done ✓` : ''}`
+  const sub = total === 0 ? 'Nothing booked yet'
+    : past ? `${total} ${total === 1 ? 'job' : 'jobs'}${done === total ? ' · all done ✓' : done ? ` · ${done} done ✓` : ''}`
+    : one && one.contracts.length ? [`${total} jobs`, done && `${done} done`, one.counts.noAccess && `${one.counts.noAccess} no access`].filter(Boolean).join(' · ')
     : [`${n} ${n === 1 ? 'job' : 'jobs'}`, `${day.complete ? '' : 'at least '}${mins(day.totalMinutes, about)} driving`, day.homeBy && `home by ${day.homeBy}`].filter(Boolean).join(' · ');
   const pins: MapPin[] = [
     ...(day.base.point ? [{ point: day.base.point, label: '⌂', title: 'Home', color: '#c2410c' }] : []),
-    ...day.stops.flatMap((s) => (s.point ? [{ point: s.point, label: String(s.n), title: `${s.n} ${s.name}`, targetId: `stop-${s.n}` }] : [])),
+    ...(one
+      ? one.jobs.flatMap((j, i) => (j.point ? [{ point: j.point, label: String(i + 1), title: `${i + 1} ${j.title}`, targetId: `stop-${i + 1}` }] : []))
+      : day.stops.flatMap((s) => (s.point ? [{ point: s.point, label: String(s.n), title: `${s.n} ${s.name}`, targetId: `stop-${s.n}` }] : []))),
   ];
 
   const status = (text: string, testId?: string) => <p role="status" className="mx-4 mt-3 text-[15px] font-semibold text-go" data-testid={testId}>{text}</p>;
@@ -67,7 +76,8 @@ export default async function DayPage({ params, searchParams }: { params: Promis
       {where && <p className="px-8 pt-6 text-[13px] font-semibold tracking-[0.04em] text-dim uppercase" data-testid="day-kind">{where}</p>}
       <div className="mx-4 mt-1.5 overflow-hidden rounded-[12px] bg-white first:mt-4">
         <ol className="divide-y divide-steel/70" data-testid="round-stops">
-          {day.stops.map((s) => (
+          {one && one.jobs.map((j, i) => <DayJobRow key={j.key} j={j} n={i + 1} directions={!past} leg={past || j.done || j.noAccess ? undefined : j.point === null ? 'no map point' : j.driveMinutes === null ? '' : `${mins(j.driveMinutes, about)} drive`} />)}
+          {!one && day.stops.map((s) => (
             <li key={s.bookingId} id={`stop-${s.n}`} data-testid="round-stop" className="flex items-center pr-4">
               <Link href={s.href} className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 active:bg-enamel">
                 <span className="min-w-0 flex-1">
@@ -83,7 +93,7 @@ export default async function DayPage({ params, searchParams }: { params: Promis
             </li>
           ))}
         </ol>
-        {n === 0 && <StaticRow title={`Nothing booked on ${label === 'Today' ? 'today' : label} yet`} sub="Free to book" />}
+        {total === 0 && <StaticRow title={`Nothing booked on ${label === 'Today' ? 'today' : label} yet`} sub="Free to book" />}
         {pins.length > 1 && (
           <div className="border-t border-steel/70">
             <MapFold pins={pins} line={day.line} note={day.line && !day.line.road ? 'Straight line – no road data' : undefined} />
@@ -129,14 +139,19 @@ export default async function DayPage({ params, searchParams }: { params: Promis
           )}
         </Group>
       )}
-      {lists.length > 0 && (
+      {one && one.contracts.length > 0 && (
+        <Group title="For the contractor" footer="Your day’s results, ready to copy into their portal.">
+          {one.contracts.map((c) => <Row key={c.id} href={`/inbox/route/${c.id}${isFeatureOn(eng, 'dayTally') ? '/tally' : ''}`} testId="day-contract" title={c.name} sub={`${c.done} of ${c.total} done${c.noAccess ? ` · ${c.noAccess} no access` : ''}`} value={c.earnedPence ? money(c.earnedPence) : undefined} />)}
+        </Group>
+      )}
+      {!one && lists.length > 0 && (
         <Group title="Lists of addresses">
           {lists.map((l) => <Row key={l.id} href={`/inbox/route/${l.id}`} testId="day-list" title={l.title || 'List'} sub={`${l.stops} addresses · ${l.left ? `${l.left} to go` : 'all finished ✓'}`} />)}
         </Group>
       )}
       <div className="space-y-2 px-4 pt-6" data-testid="day-add">
         <Link href={`/inbox/jobs/day/${date}/add`} className={primaryBtn}>+ Add a job</Link>
-        {isFeatureOn(eng, 'routeDay') && <Link href={`/inbox/route?day=${date}`} className={plainBtn}>+ Add a list of addresses</Link>}
+        {isFeatureOn(eng, 'routeDay') && <Link href={`/inbox/route?day=${date}`} className={plainBtn} data-testid="paste-list">{one ? 'Paste jobs from a contractor’s list' : '+ Add a list of addresses'}</Link>}
       </div>
       <AppTabs eng={eng} active="jobs" />
     </main>
