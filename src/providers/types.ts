@@ -1,16 +1,25 @@
 import type { ReadSurvey } from '@/domain/survey';
 import type { Point } from '@/domain/route';
 
-export interface SmsMessage { from: string; to: string; body: string }
+/** `kind` lets the live spend guard give log-in codes and gas alerts their own limits. */
+export interface SmsMessage { from: string; to: string; body: string; kind?: string }
 export interface Messenger { send(msg: SmsMessage): Promise<{ sid: string }> }
 
 export interface EmailMessage { to: string; subject: string; body: string }
-export interface Emailer { send(msg: EmailMessage): Promise<{ id: string }> }
+/** `available: false` = not set up (live copy): screens hide the email button. */
+export interface Emailer { available?: boolean; send(msg: EmailMessage): Promise<{ id: string }> }
 
-export interface BridgeRequest { engineerMobile: string; customer: string; callerId: string; enquiryId: string }
-export interface Telephony { startBridgedCall(p: BridgeRequest): Promise<{ callSid: string }> }
+export interface BridgeRequest { engineerMobile: string; customer: string; callerId: string; enquiryId: string; engineerId?: string }
+export interface Telephony {
+  startBridgedCall(p: BridgeRequest): Promise<{ callSid: string }>;
+  /** Real phone calls (Twilio), not the simulator: turns on loop checks, the British voice and later transcripts. */
+  real?: boolean;
+  /** Real calls: how long to wait after a hang-up for a voicemail to turn up before calling it a missed call. */
+  recordingGraceMs?: number;
+}
 
-export interface Transcriber { transcribe(recordingUrl: string): Promise<string | null> }
+/** `later: true` = the words come by themselves to /api/voice/transcription; transcribe() then gives null. */
+export interface Transcriber { later?: boolean; transcribe(recordingUrl: string): Promise<string | null> }
 
 export interface TravelTime {
   minutesFrom(baseOutcode: string, destPostcode: string): Promise<number | null>;
@@ -42,7 +51,7 @@ export interface PostcodeLookup { lookup(pc: string): Promise<PostcodeInfo | nul
 /** One house or flat at a postcode, already split into the four address boxes. */
 export interface FoundAddress { line1: string; line2: string; town: string; postcode: string }
 /** Finds the houses at a postcode (Royal Mail PAF data in real life). postcodes.io can't do this – it has no house numbers. */
-export interface AddressFinder { find(postcode: string): Promise<FoundAddress[]> }
+export interface AddressFinder { available?: boolean; find(postcode: string): Promise<FoundAddress[]> }
 
 export interface StoredFile { data: Uint8Array; contentType: string }
 export interface FileStore {

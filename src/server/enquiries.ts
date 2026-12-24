@@ -10,6 +10,7 @@ import { extractPostcode, isFullPostcode, outcodeOf } from '@/domain/postcode';
 import { ackPhrase, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { config } from '@/config';
+import { safeError } from '@/lib/safe-error';
 import { render } from './templates';
 import { isFeatureOn } from './features';
 import { isBoilerJob } from '@/domain/boiler-photos';
@@ -159,10 +160,15 @@ export async function isOptedOut(db: Db, engId: string, phone: string): Promise<
   return rows.length > 0;
 }
 
+/** Keep a sent text in the history. The text has already gone, so a problem here must never look like a failed send (it would go twice). */
 export async function recordOutbound(db: Db, eng: Engineer, enquiryId: string | null, kind: MessageKind, to: string, body: string, sid: string) {
-  await withTenant(db, eng.id, (tx) =>
-    tx.insert(messages).values({ engineerId: eng.id, enquiryId, direction: 'out', kind, toNumber: to, fromNumber: eng.businessNumber, body, providerSid: sid }),
-  );
+  try {
+    await withTenant(db, eng.id, (tx) =>
+      tx.insert(messages).values({ engineerId: eng.id, enquiryId, direction: 'out', kind, toNumber: to, fromNumber: eng.businessNumber, body, providerSid: sid }),
+    );
+  } catch (e) {
+    console.error(`Sent text not saved in the history (${kind}):`, safeError(e));
+  }
 }
 
 /** Text the customer from the business number. Only UK mobiles that haven't opted out. */
@@ -171,7 +177,7 @@ export async function sendCustomerSms(db: Db, p: Providers, eng: Engineer, enqui
   if (await isOptedOut(db, eng.id, enquiry.customerPhone)) return false;
   let sid: string;
   try {
-    ({ sid } = await p.messenger.send({ from: eng.businessNumber, to: enquiry.customerPhone, body }));
+    ({ sid } = await p.messenger.send({ from: eng.businessNumber, to: enquiry.customerPhone, body, kind }));
   } catch (e) {
     // A rejected text (bad number, carrier opt-out) must not lose the enquiry or fail the webhook.
     console.error(`SMS to customer failed (${kind}):`, (e as Error).message);
@@ -185,12 +191,13 @@ export async function sendCustomerSms(db: Db, p: Providers, eng: Engineer, enqui
 export async function sendEngineerSms(db: Db, p: Providers, eng: Engineer, kind: MessageKind, body: string, enquiryId: string | null = null): Promise<boolean> {
   let sid: string;
   try {
-    ({ sid } = await p.messenger.send({ from: eng.businessNumber, to: eng.mobileNumber, body }));
+    ({ sid } = await p.messenger.send({ from: eng.businessNumber, to: eng.mobileNumber, body, kind }));
   } catch (e) {
     console.error(`SMS to engineer failed (${kind}):`, (e as Error).message);
     return false;
   }
-  await recordOutbound(db, eng, enquiryId, kind, eng.mobileNumber, body, sid);
+  // Log-in codes are secrets: the history says one was sent, not what it was.
+  await recordOutbound(db, eng, enquiryId, kind, eng.mobileNumber, kind === 'login_code' ? 'Log-in code' : body, sid);
   return true;
 }
 
@@ -201,14 +208,20 @@ async function hasMessage(db: Db, engId: string, enquiryId: string, kind: Messag
   return rows.length > 0;
 }
 
-async function ackedRecently(db: Db, engId: string, phone: string, now: Date): Promise<boolean> {
-  const rows = await withTenant(db, engId, (tx) =>
-    tx
+/**
+ * Take this caller's one thank-you text for the day. Checked and marked in one go, before sending, so a repeated
+ * webhook or two calls at once can't send two. False = they've already had it.
+ */
+async function claimAck(db: Db, engId: string, enquiryId: string, phone: string, now: Date): Promise<boolean> {
+  return withTenant(db, engId, async (tx) => {
+    const recent = await tx
       .select({ id: enquiries.id })
       .from(enquiries)
-      .where(and(eq(enquiries.customerPhone, phone), isNotNull(enquiries.ackSentAt), gte(enquiries.ackSentAt, new Date(now.getTime() - DAY_MS)))),
-  );
-  return rows.length > 0;
+      .where(and(eq(enquiries.customerPhone, phone), isNotNull(enquiries.ackSentAt), gte(enquiries.ackSentAt, new Date(now.getTime() - DAY_MS))));
+    if (recent.length) return false;
+    await tx.update(enquiries).set({ ackSentAt: now }).where(eq(enquiries.id, enquiryId));
+    return true;
+  });
 }
 
 export function inboxLink(enquiryId?: string) {
@@ -250,7 +263,7 @@ export async function acknowledge(
     : enquiry.jobType === 'install' && !enquiry.installAnswers && !(await hasMessage(db, eng.id, enquiry.id, 'install_link'));
   const photoText = () => render(eng, boilerPhotos ? 'photoLink' : 'installLink', { link: installLink(enquiry.installToken) });
 
-  if (!(await ackedRecently(db, eng.id, enquiry.customerPhone, now))) {
+  if (await claimAck(db, eng.id, enquiry.id, enquiry.customerPhone, now)) {
     // One text, not three: the thanks, plus the postcode request and photo link when needed.
     const parts = [render(eng, variant, { ackPhrase: ackPhrase(now, eng.settings) })];
     if (askPostcode) parts.push(render(eng, 'postcodeRequest'));
@@ -260,7 +273,6 @@ export async function acknowledge(
     const sent = await sendCustomerSms(db, p, eng, enquiry, variant === 'ack' ? 'ack' : 'missed_call', parts.join(' '));
     if (sent) {
       await withTenant(db, eng.id, async (tx) => {
-        await tx.update(enquiries).set({ ackSentAt: now }).where(eq(enquiries.id, enquiry.id));
         // Note what the combined text covered, so it isn't sent again on its own.
         const included = [...(askPostcode ? ['postcode_request' as const] : []), ...(sendPhotoLink ? ['install_link' as const] : [])];
         for (const kind of included) {
@@ -269,6 +281,8 @@ export async function acknowledge(
       });
       return;
     }
+    // Nothing went (rejected, or they've asked for no texts): put it back as it was.
+    await withTenant(db, eng.id, (tx) => tx.update(enquiries).set({ ackSentAt: enquiry.ackSentAt }).where(eq(enquiries.id, enquiry.id)));
   }
 
   // Already thanked recently: don't pester them again – only a newly needed photo link goes out.

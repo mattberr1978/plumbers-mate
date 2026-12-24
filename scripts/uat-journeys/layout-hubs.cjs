@@ -35,7 +35,8 @@ module.exports = async ({ BASE, g, check }) => {
   await g.locator('[name=prop_postcode]').fill('SE13 5AA');
   await g.getByRole('button', { name: 'Save property' }).click();
   await wait(g.getByText('7 Pipe Lane'));
-  await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Customers' }).click();
+  await g.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Paperwork' }).click();
+  await g.getByTestId('pw-customers').getByRole('link').click(); // todayHome: customers are a row on Paperwork
   const tab = await wait(g.getByRole('heading', { level: 1, name: 'Customers', exact: true }));
   if (await g.getByTestId('customers-landlords').getByTestId('customers-show-all').count()) await g.getByTestId('customers-landlords').getByTestId('customers-show-all').click();
   const inLandlords = await wait(g.getByTestId('customers-landlords').getByText('Lyle Layout'));
@@ -52,7 +53,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByTestId('start-gas-record').click();
   await g.waitForURL(/\/inbox\/certificates\/[0-9a-f-]{36}$/, { timeout: 10000 }).catch(() => {});
   const step1 = await g.locator('a', { hasText: '1 · Landlord, property and date' }).innerText().catch(() => '');
-  check('LY5', 'Customers tab: landlords grouped first; open a landlord, Call / Text / Directions on top; Start gas record on their property opens the record with the landlord and address filled',
+  check('LY5', 'Paperwork → Customers: landlords grouped first; open a landlord, Call / Text / Directions on top; Start gas record on their property opens the record with the landlord and address filled',
     tab && inLandlords && landlordFirst === 'customers-landlords' && actions[0] === 'Call' && /Lyle Layout/.test(step1) && /7 Pipe Lane/.test(step1),
     JSON.stringify({ tab, inLandlords, landlordFirst, actions, step1 }));
 

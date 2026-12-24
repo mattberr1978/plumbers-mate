@@ -1,7 +1,8 @@
 {
   "name": "Plumbers Mate Inbox",
   "short_name": "Inbox",
-  "start_url": "/inbox",
+  "id": "/inbox",
+  "start_url": "/inbox/today",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#0f172a",

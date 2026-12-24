@@ -7,6 +7,16 @@ export default function StatusBar({ eng, now, variant = 'header' }: { eng: Engin
   const { text, tone } = statusLabel(now, eng.settings);
   const { answerphoneOn, nextMode } = answerphoneToggle(now, eng.settings);
   const away = tone === 'away';
+  // T1: his own phone sends missed calls here, so there's nothing to switch: the app never rings him for a customer.
+  if (eng.settings.divertCalls && !away) {
+    if (variant === 'compact') return <p aria-label="Your calls" className="max-w-[110px] text-right text-[13px] leading-tight font-semibold text-dim">Missed calls get a text</p>;
+    return (
+      <section aria-label="Your calls" className={`rounded-[12px] bg-white ${variant === 'card' ? 'p-4' : 'mt-3 px-4 py-3'}`}>
+        <p className="text-[17px] font-bold">Calls ring your mobile</p>
+        <p className="mt-1 text-[15px] text-dim" data-testid="call-status">{text}</p>
+      </section>
+    );
+  }
   if (variant === 'compact') {
     // N2: just the switch and a word, on the right of the Inbox header (no separate card).
     return (

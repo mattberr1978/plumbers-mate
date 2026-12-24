@@ -5,6 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { getDb } from '@/db/client';
 import { pounds, type ContractRates } from '@/domain/contract-pay';
 import { ContractError, getContract, recordPayment, removePayment, saveContract } from '@/server/contracts';
+import { hasRates } from '@/domain/tally';
+import { priceFinished } from '@/server/tally';
 import { requireEngineer } from '@/server/session';
 
 const RATE_KEYS: (keyof ContractRates)[] = ['lgsr', 'service', 'repair', 'other', 'noAccess'];
@@ -20,7 +22,10 @@ export async function saveContractAction(id: string | null, form: FormData) {
   }
   let saved;
   try {
-    saved = await saveContract(await getDb(), eng, { id, name: String(form.get('name') ?? ''), cisRate: Number(form.get('cis')), rates, active: form.get('active') !== 'no' });
+    const db = await getDb();
+    const before = await getContract(db, eng, id);
+    saved = await saveContract(db, eng, { id, name: String(form.get('name') ?? ''), cisRate: Number(form.get('cis')), rates, active: form.get('active') !== 'no' });
+    if (before && !hasRates(before.rates)) await priceFinished(db, eng, saved);
   } catch (e) {
     if (!(e instanceof ContractError)) throw e;
     redirect(`${id ? `/inbox/contracts/${id}` : '/inbox/contracts'}?error=${encodeURIComponent(e.message)}`);

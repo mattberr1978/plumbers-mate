@@ -208,11 +208,24 @@ export const callLogs = pgTable('call_logs', {
   kind: text('kind').$type<'inbound' | 'bridge'>().notNull(),
   answeredLive: boolean('answered_live').notNull().default(false),
   recordStarted: boolean('record_started').notNull().default(false),
+  /** T1: set only while the app is ringing the engineer (real phones), to spot his phone diverting the call back. */
+  caller: text('caller'),
+  ringingSince: timestamp('ringing_since', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const processedEvents = pgTable('processed_events', {
   sid: text('sid').primaryKey(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** T1: one row per text sent today, for the daily limits. Kept a week. No bodies. sender = engineer id or 'platform'. */
+export const smsLog = pgTable('sms_log', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sender: text('sender').notNull(),
+  day: text('day').notNull(),
+  lane: text('lane').$type<'normal' | 'login' | 'urgent'>().notNull(),
+  toPhone: text('to_phone').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

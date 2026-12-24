@@ -88,6 +88,7 @@ describe('config', () => {
     vi.stubEnv('SESSION_SECRET', 'a-real-session-secret-of-some-length');
     vi.stubEnv('ADMIN_PASSWORD', 'real'); vi.stubEnv('CRON_SECRET', 'real-cron');
     vi.stubEnv('PROVIDERS', 'twilio'); vi.stubEnv('TWILIO_AUTH_TOKEN', '');
+    vi.stubEnv('TWILIO_ACCOUNT_SID', `AC${'a'.repeat(32)}`); vi.stubEnv('TWILIO_NUMBER', '+447700900800'); vi.stubEnv('OWNER_ALERT_NUMBER', '+447700900900'); vi.stubEnv('APP_URL', 'https://live.example');
     expect(() => config()).toThrow(/TWILIO_AUTH_TOKEN/);
     vi.stubEnv('TWILIO_AUTH_TOKEN', 'set-in-render');
     expect(() => config()).not.toThrow();

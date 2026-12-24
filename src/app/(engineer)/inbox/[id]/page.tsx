@@ -11,6 +11,7 @@ import { HEARD_ABOUT_LABELS } from '@/domain/heard-about';
 import { installCylinderNote, type InstallAnswersLike } from '@/domain/install-summary';
 import { photoLabel } from '@/domain/boiler-photos';
 import { isFeatureOn } from '@/server/features';
+import { todayHomeOn } from '@/server/today';
 import { seenBefore } from '@/server/repeat';
 import { seenBeforeNote } from '@/domain/repeat';
 import { getEnquiry } from '@/server/enquiries';
@@ -208,6 +209,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
   const place = [e.address, e.postcode ?? 'Postcode not given'].filter(Boolean).join(', ') + (e.areaName && !e.address ? ` ${e.areaName}` : '');
   const showBook = bookItOn && !booking && !closed;
 
+  const callersOn = todayHomeOn(eng);
   if (layoutOn(eng)) {
     // ---------- AP3: the job page, calm and clear – who, what and where; one big button; everything else folded below ----------
     const now = new Date();
@@ -259,7 +261,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         <header className="px-4 pt-2">
           {booking && !closed
             ? <Link href={`/inbox/jobs/day/${booking.bookedDate}`} className={plainBtn} aria-label="Back to the diary" data-testid="back-to-day">‹ {booking.bookedDate === londonDate(now) ? 'Today' : dayLabel(booking.bookedDate)}</Link>
-            : <Link href="/inbox" className={plainBtn} aria-label="Back to inbox">‹ Inbox</Link>}
+            : <Link href="/inbox" className={plainBtn} aria-label={`Back to ${callersOn ? 'callers' : 'inbox'}`}>‹ {callersOn ? 'Callers' : 'Inbox'}</Link>}
         </header>
 
         <div data-testid="job-flow" data-stage={stage}>

@@ -4,9 +4,9 @@ import type { Emailer, Messenger, Telephony } from '../types';
 
 export function fakeMessenger(db: Db): Messenger {
   return {
-    async send(msg) {
+    async send({ from, to, body }) {
       const sid = `SMfake_${crypto.randomUUID()}`;
-      await db.insert(simOutbox).values({ kind: 'sms', payload: { ...msg, sid } });
+      await db.insert(simOutbox).values({ kind: 'sms', payload: { from, to, body, sid } });
       return { sid };
     },
   };
@@ -14,9 +14,9 @@ export function fakeMessenger(db: Db): Messenger {
 
 export function fakeTelephony(db: Db): Telephony {
   return {
-    async startBridgedCall(p) {
+    async startBridgedCall({ engineerMobile, customer, callerId, enquiryId }) {
       const callSid = `CAfake_${crypto.randomUUID()}`;
-      await db.insert(simOutbox).values({ kind: 'call', payload: { ...p, callSid } });
+      await db.insert(simOutbox).values({ kind: 'call', payload: { engineerMobile, customer, callerId, enquiryId, callSid } });
       return { callSid };
     },
   };

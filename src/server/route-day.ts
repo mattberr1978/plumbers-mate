@@ -3,13 +3,15 @@
  * The list comes in pasted or as a CSV / text file; each stop ends Done, No access (reason, note, photos) or Later.
  * The order is worked out again after every stop, from where Gary is (the last stop he finished).
  */
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
 import { routeDays, routeStops, type Engineer, type RouteDay, type RouteStop } from '@/db/schema';
-import { JOB_TYPES, SLOT_HOURS, chanceIt, parseList, planRest, type JobType, type PlannedStop, type PlanStop } from '@/domain/route-day';
+import { cleanRef, cleanStops, cleanTitle, readList, tidyAddress } from '@/domain/list-reader';
+import { JOB_TYPES, SLOT_HOURS, chanceIt, planRest, type JobType, type PlannedStop, type PlanStop } from '@/domain/route-day';
 import { stopPay } from '@/domain/contract-pay';
 import { getContract } from './contracts';
+import { copyId } from './moved';
 import { DEFAULT_TRAFFIC_FACTOR, estimateMinutesAt, isLondon, trafficMinutes, type Point } from '@/domain/route';
 import { londonDate, londonParts, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
@@ -18,6 +20,7 @@ import { roundsOf } from './rounds';
 import { isFeatureOn } from './features';
 import { PHOTO_EXT, validatePhotos, type Photo } from './install';
 import { tidyPostcode } from './customers';
+import { ADDRESS_REMOVED, ROUTE_STOP_RETENTION_DAYS } from '@/domain/retention';
 
 export class RouteDayError extends Error {}
 export const MAX_STOPS = 80;
@@ -27,11 +30,14 @@ export type NoAccessReason = (typeof NO_ACCESS_REASONS)[number][0];
 const UUID = /^[0-9a-f-]{36}$/i;
 const mustBeOn = (eng: Engineer) => { if (!isFeatureOn(eng, 'routeDay')) throw new RouteDayError('Route day is switched off'); };
 
-/** Save a new route day from a pasted list or file. Returns it, or throws with a message for Gary. */
-export async function createRouteDay(db: Db, eng: Engineer, input: { text: string; startPostcode?: string | null; day?: string | null; title?: string | null; contractId?: string | null; jobType?: JobType | null }, clock: Clock): Promise<RouteDay> {
+/**
+ * Save a new route day from a pasted list or file (`text`), or from the checked list the browser read (`stops`, which
+ * is cleaned again here). Tenants' names and phone numbers are never saved. Returns it, or throws with a message for Gary.
+ */
+export async function createRouteDay(db: Db, eng: Engineer, input: { text?: string; stops?: unknown; startPostcode?: string | null; day?: string | null; title?: string | null; contractId?: string | null; jobType?: JobType | null }, clock: Clock): Promise<RouteDay> {
   mustBeOn(eng);
-  const stops = parseList(input.text);
-  if (!stops.length) throw new RouteDayError('No addresses found – paste one address per line, or pick a CSV or text file.');
+  const stops = input.stops !== undefined ? cleanStops(input.stops) : readList(input.text ?? '').stops;
+  if (!stops.length) throw new RouteDayError('No addresses found – paste the message with the addresses in, or pick a CSV or text file.');
   if (stops.length > MAX_STOPS) throw new RouteDayError(`That’s ${stops.length} addresses – the most for one day is ${MAX_STOPS}.`);
   const day = /^\d{4}-\d{2}-\d{2}$/.test(input.day ?? '') ? input.day! : londonDate(clock.now());
   const start = tidyPostcode(input.startPostcode) ?? tidyPostcode(eng.basePostcode) ?? eng.basePostcode;
@@ -39,7 +45,7 @@ export async function createRouteDay(db: Db, eng: Engineer, input: { text: strin
   if (input.contractId && !contract) throw new RouteDayError('That contract isn’t there any more – pick another');
   const fallback: JobType = JOB_TYPES.some(([t]) => t === input.jobType) ? input.jobType! : 'lgsr';
   return withTenant(db, eng.id, async (tx) => {
-    const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, contractId: contract?.id ?? null, day, title: input.title?.trim().slice(0, 80) || contract?.name || '', startPostcode: start, createdAt: clock.now() }).returning();
+    const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, contractId: contract?.id ?? null, day, title: cleanTitle(input.title) || contract?.name || '', startPostcode: start, createdAt: clock.now() }).returning();
     await tx.insert(routeStops).values(stops.map((s, i) => ({ engineerId: eng.id, dayId: d.id, position: i, ref: s.ref?.slice(0, 40) ?? null, address: s.address.slice(0, 200), postcode: s.postcode, slot: s.slot, jobType: s.jobType ?? fallback })));
     return d;
   });
@@ -50,7 +56,11 @@ export async function listRouteDays(db: Db, eng: Engineer, limit = 10): Promise<
   return withTenant(db, eng.id, async (tx) => {
     const days = await tx.select().from(routeDays).orderBy(desc(routeDays.day), desc(routeDays.createdAt)).limit(limit);
     const counts = await tx.select({ dayId: routeStops.dayId, n: sql<number>`count(*)::int`, left: sql<number>`count(*) filter (where ${routeStops.status} in ('todo','later'))::int` }).from(routeStops).groupBy(routeStops.dayId);
-    return days.map((d) => ({ ...d, stops: counts.find((c) => c.dayId === d.id)?.n ?? 0, left: counts.find((c) => c.dayId === d.id)?.left ?? 0 }));
+    // Stops moved to a later day with "Finish early" aren't still to go on this one.
+    const undone = days.length ? await tx.select({ id: routeStops.id, dayId: routeStops.dayId }).from(routeStops).where(and(inArray(routeStops.dayId, days.map((d) => d.id)), inArray(routeStops.status, ['todo', 'later']))) : [];
+    const copies = undone.length ? new Set((await tx.select({ id: routeStops.id }).from(routeStops).where(inArray(routeStops.id, undone.map((s) => copyId(s.id))))).map((r) => r.id)) : new Set<string>();
+    const movedFrom = (dayId: string) => undone.filter((s) => s.dayId === dayId && copies.has(copyId(s.id))).length;
+    return days.map((d) => ({ ...d, stops: counts.find((c) => c.dayId === d.id)?.n ?? 0, left: (counts.find((c) => c.dayId === d.id)?.left ?? 0) - movedFrom(d.id) }));
   });
 }
 
@@ -167,6 +177,12 @@ export async function getStop(db: Db, eng: Engineer, stopId: string): Promise<Ro
   return s ?? null;
 }
 
+/** The day the list this stop is on is for. */
+export async function stopDay(db: Db, eng: Engineer, stopId: string): Promise<string | null> {
+  const [r] = await withTenant(db, eng.id, (tx) => tx.select({ day: routeDays.day }).from(routeStops).innerJoin(routeDays, eq(routeStops.dayId, routeDays.id)).where(eq(routeStops.id, stopId)));
+  return r?.day ?? null;
+}
+
 /** Finish a stop: done, no access (reason, note, photos) or later. `todo` puts it back. */
 export async function markStop(db: Db, p: Pick<Providers, 'files'>, eng: Engineer, stopId: string, input: { status: RouteStop['status']; reason?: string | null; note?: string | null; photos?: Photo[] }, clock: Clock): Promise<RouteStop> {
   mustBeOn(eng);
@@ -191,7 +207,8 @@ export async function markStop(db: Db, p: Pick<Providers, 'files'>, eng: Enginee
   const payPence = contract ? stopPay(contract.rates, stop.jobType, input.status) : null;
   const [row] = await withTenant(db, eng.id, (tx) => tx.update(routeStops).set({
     payPence,
-    status: input.status, reason, note: input.note === undefined ? stop.note : input.note?.trim().slice(0, 500) || null, photoKeys: keys, finishedAt: finished ? clock.now() : null,
+    status: input.status, reason, note: input.note === undefined ? stop.note : input.note?.trim().slice(0, 500) || null, photoKeys: keys, // Adding a reason or photo later keeps the time he was at the door.
+    finishedAt: finished ? (stop.status === input.status && stop.finishedAt) || clock.now() : null,
   }).where(and(eq(routeStops.id, stopId), eq(routeStops.engineerId, eng.id))).returning());
   return row;
 }
@@ -205,7 +222,7 @@ export async function routeDayCsv(db: Db, eng: Engineer, dayId: string): Promise
   const found = await load(db, eng, dayId);
   if (!found) return null;
   const head = ['Ref', 'Address', 'Postcode', 'Slot', 'Job', 'Result', 'Reason', 'Note', 'Time', 'Photos'];
-  const rows = found.stops.map((s) => [s.ref, s.address, s.postcode, s.slot.toUpperCase(), JOB_TYPES.find(([t]) => t === s.jobType)?.[1] ?? '', RESULT[s.status], NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] ?? '', s.note, s.finishedAt ? `${londonDate(s.finishedAt)} ${String(Math.floor(londonParts(s.finishedAt).minutes / 60)).padStart(2, '0')}:${String(londonParts(s.finishedAt).minutes % 60).padStart(2, '0')}` : '', s.photoKeys.length]);
+  const rows = found.stops.map((s) => [s.ref, s.address, s.postcode, s.slot.toUpperCase(), JOB_TYPES.find(([t]) => t === s.jobType)?.[1] ?? '', RESULT[s.status], NO_ACCESS_REASONS.find(([k]) => k === s.reason)?.[1] ?? '', s.note, s.finishedAt ? `${londonDate(s.finishedAt)} ${String(Math.floor(londonParts(s.finishedAt).minutes / 60)).padStart(2, '0')}:${String(londonParts(s.finishedAt).minutes % 60).padStart(2, '0')}` : '', s.address === ADDRESS_REMOVED ? '' : s.photoKeys.length]);
   return { name: `route-${found.day.day}.csv`, csv: [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n' };
 }
 
@@ -214,9 +231,12 @@ export async function copyRouteDay(db: Db, eng: Engineer, dayId: string, clock: 
   mustBeOn(eng);
   const found = await load(db, eng, dayId);
   if (!found) throw new RouteDayError('List not found');
+  if (found.stops.some((s) => s.address === ADDRESS_REMOVED)) throw new RouteDayError(`The addresses on that list were removed after ${ROUTE_STOP_RETENTION_DAYS} days – paste the list in again.`);
+  // Lists saved before names were left out: don't carry a name into the new copy.
+  const all = found.stops.map((s) => s.address);
   return withTenant(db, eng.id, async (tx) => {
     const [d] = await tx.insert(routeDays).values({ engineerId: eng.id, contractId: found.day.contractId, day: londonDate(clock.now()), title: found.day.title, startPostcode: found.day.startPostcode, createdAt: clock.now() }).returning();
-    await tx.insert(routeStops).values(found.stops.map((s) => ({ engineerId: eng.id, dayId: d.id, position: s.position, ref: s.ref, address: s.address, postcode: s.postcode, slot: s.slot, jobType: s.jobType })));
+    await tx.insert(routeStops).values(found.stops.map((s) => ({ engineerId: eng.id, dayId: d.id, position: s.position, ref: cleanRef(s.ref), address: tidyAddress(s.address, all).address || s.postcode || s.address, postcode: s.postcode, slot: s.slot, jobType: s.jobType })));
     return d;
   });
 }

@@ -96,3 +96,36 @@ describe('route day', () => {
     await expect(createRouteDay(db, off, { text: '1 High St, SW12 0EN' }, at('08:00'))).rejects.toThrow(/switched off/);
   });
 });
+
+describe('tenants’ details are never saved (whatever the flags say)', () => {
+  const MESSAGE = 'Hi Gary, jobs for tomorrow:\n\nJB10023\nMrs Jane Sample\n12 Example Road\nSW17 0AA\n07700 900123\nAM\n\nBob Test, 14 Sample Street, SW17 0AB, 07700 900124, PM\n\nThanks';
+  for (const listCheck of [true, false]) {
+    it(`listCheck ${listCheck ? 'on' : 'off'}: a pasted message saves 2 stops with no name or phone in any column`, async () => {
+      const e = await insertEngineer(db, { basePostcode: 'SE12 8AA', settings: { features: { routeDay: true, listCheck } } });
+      const d = await createRouteDay(db, e, { text: MESSAGE, title: 'Mrs Sample 07700 900123' }, at('08:00'));
+      const rows = await db.select().from(routeStops);
+      expect(rows.map((r) => [r.ref, r.address, r.postcode, r.slot])).toEqual([['JB10023', '12 Example Road, SW17 0AA', 'SW17 0AA', 'am'], [null, '14 Sample Street, SW17 0AB', 'SW17 0AB', 'pm']]);
+      expect(JSON.stringify([d, rows])).not.toMatch(/Jane|Sample 0|Mrs|Bob|07700/);
+    });
+  }
+
+  it('the checked list from the browser is cleaned and validated again', async () => {
+    await createRouteDay(db, eng, { stops: [
+      { ref: 'Jane Sample', address: 'Mrs Jane Sample, 12 Example Road, SW17 0AA, 07700 900123', slot: 'pm', jobType: 'repair' },
+      { ref: 'JB2', address: '14 Sample Street, SW17 0AB', slot: 'nonsense', jobType: 'nonsense' },
+    ] }, at('08:00'));
+    const rows = await db.select().from(routeStops);
+    expect(rows.map((r) => [r.ref, r.address, r.postcode, r.slot, r.jobType])).toEqual([[null, '12 Example Road, SW17 0AA', 'SW17 0AA', 'pm', 'repair'], ['JB2', '14 Sample Street, SW17 0AB', 'SW17 0AB', 'any', 'lgsr']]);
+    await expect(createRouteDay(db, eng, { stops: [] }, at('08:00'))).rejects.toThrow(/No addresses/);
+    await expect(createRouteDay(db, eng, { stops: 'x' }, at('08:00'))).rejects.toThrow(/No addresses/);
+    await expect(createRouteDay(db, eng, { stops: Array.from({ length: 81 }, (_, i) => ({ address: `${i + 1} Example Road, SW17 0AA` })) }, at('08:00'))).rejects.toThrow(/81 addresses/);
+  });
+
+  it('starting an old list again leaves out a name saved before this was fixed', async () => {
+    const d = await createRouteDay(db, eng, { text: '12 Example Road, SW17 0AA, AM' }, at('08:00'));
+    await db.update(routeStops).set({ address: 'Mrs Jane Sample, 12 Example Road, SW17 0AA', ref: 'Jane Sample' });
+    const c = await copyRouteDay(db, eng, d.id, at('08:00', '2026-12-16'));
+    const [row] = (await db.select().from(routeStops)).filter((r) => r.dayId === c.id);
+    expect(row).toMatchObject({ ref: null, address: '12 Example Road, SW17 0AA' });
+  });
+});
