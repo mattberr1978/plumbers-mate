@@ -6,6 +6,7 @@ import type { Customer } from '@/db/schema';
 import { Group, Row, primaryBtn } from '@/components/ui/grouped';
 import { LETTERS, landingPropertyId, letterBar, letterOf } from '@/domain/customer-hub';
 import { KIND_NAMES, formatPhone } from '@/domain/customer';
+import { todayHomeOn } from '@/server/today';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs, layoutOn } from '@/components/inbox/tabs';
@@ -24,8 +25,8 @@ const FIRST = 5;
 /** AP4: the people you dealt with last. */
 const RECENT = 4;
 
-export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; all?: string; letter?: string }> }) {
-  const { q, all, letter: letterParam } = await searchParams;
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ from?: string; q?: string; all?: string; letter?: string }> }) {
+  const { from, q, all, letter: letterParam } = await searchParams;
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'paperwork')) notFound();
   const db = await getDb();
@@ -52,7 +53,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     };
     return (
       <main className="mx-auto min-h-dvh max-w-lg pb-28">
-        <AppHeader title="Customers" />
+        {/* todayHome: reached from Paperwork or More, not a tab of its own. */}
+        <AppHeader title="Customers" back={!todayHomeOn(eng) ? undefined : from === 'more' ? { href: '/inbox/more', label: 'More' } : { href: '/inbox/paperwork', label: 'Paperwork' }} />
         <div className="space-y-3 px-4 pt-3">
           <CustomerSearchBox q={q} />
           <Link href="/inbox/customers/new" className={primaryBtn} data-testid={list.length === 0 && !q?.trim() ? 'empty-action' : undefined}>Add a customer</Link>
@@ -84,7 +86,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             </Group>
           )}
         </div>
-        <AppTabs eng={eng} active="customers" />
+        <AppTabs eng={eng} active={todayHomeOn(eng) && from === 'more' ? 'more' : 'customers'} />
       </main>
     );
   }

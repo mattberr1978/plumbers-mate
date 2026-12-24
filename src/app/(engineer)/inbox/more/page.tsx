@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { getDb } from '@/db/client';
 import { PRESETS, currentPreset } from '@/domain/availability';
 import { getBusinessDetails } from '@/server/business';
+import { todayHomeOn } from '@/server/today';
 import { isFeatureOn } from '@/server/features';
 import { rebookOn } from '@/server/rebook';
 import { requireEngineer } from '@/server/session';
@@ -50,6 +51,8 @@ export default async function SettingsHubPage() {
     return (
       <main className="mx-auto min-h-dvh max-w-lg pb-28">
         <AppHeader title="More" />
+        {/* todayHome: Customers gave its tab to Today, so it's the first row here. */}
+        {paperwork && todayHomeOn(eng) && <Group testId="more-customers"><GRow href="/inbox/customers?from=more" title="Customers" /></Group>}
         <Group title="Your business" footer="Your hours decide when calls ring you. Any other time the answerphone takes a message.">
           {paperwork && <GRow href="/inbox/settings/business" title="Business details" value={biz ? 'Complete ✓' : 'Not filled in'} tone={biz ? 'normal' : 'alarm'} />}
           {days && <GRow href="/inbox/settings/rounds" title="Your days" value={`${days.perDay} a day from ${hourLabel(days.start)}`} />}

@@ -50,6 +50,10 @@ test('a missed call becomes a boiler quote Gary can call back', async ({ browser
   await gary.goto('/login');
   await gary.getByRole('button', { name: 'Open Gary Gas’s inbox' }).click();
 
+  // The app opens on Today; the bar's Callers tab is the inbox.
+  await expect(gary).toHaveURL(/\/inbox\/today$/);
+  await gary.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Callers' }).click();
+
   // 6. The enquiry is in the inbox with area and travel time.
   const row = gary.getByTestId('inbox-list').locator('a', { hasText: 'Nadia Brooks' });
   await expect(row).toContainText('Nadia Brooks');
