@@ -27,7 +27,7 @@ module.exports = async ({ BASE, g, check }) => {
 
   await g.goto(`${BASE}/inbox`);
   const inbox = await look();
-  check('AP1a', 'Look: Inbox has the phone’s own font, a light header, a fixed translucent tab bar with Inbox current', ok(inbox, 'Inbox'), JSON.stringify(inbox));
+  check('AP1a', 'Look: Callers has the phone’s own font, a light header, a fixed translucent tab bar with Callers current', ok(inbox, 'Callers'), JSON.stringify(inbox));
 
   await g.goto(`${BASE}/inbox/jobs`);
   const diary = await look();
@@ -37,5 +37,5 @@ module.exports = async ({ BASE, g, check }) => {
   const first = await g.locator('main a[href^="/inbox/customers/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')).find((h) => /^\/inbox\/customers\/(?!new)[^/?]+$/.test(h)));
   if (first) await g.goto(`${BASE}${first}`);
   const cust = await look();
-  check('AP1c', 'Look: a customer page has the phone’s own font, a light header, a fixed translucent tab bar with Customers current', !!first && ok(cust, 'Customers'), JSON.stringify({ first, ...cust }));
+  check('AP1c', 'Look: a customer page has the phone’s own font, a light header, a fixed translucent tab bar with Paperwork current (customers live there now)', !!first && ok(cust, 'Paperwork'), JSON.stringify({ first, ...cust }));
 };

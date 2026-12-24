@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { CalendarDays, FileText, Inbox, Menu, Settings as Cog, Users } from 'lucide-react';
+import { CalendarDays, FileText, Inbox, Menu, Phone, Settings as Cog, Sun, Users } from 'lucide-react';
 import type { Engineer } from '@/db/schema';
 import { isFeatureOn } from '@/server/features';
+import { todayHomeOn } from '@/server/today';
 
-export type AppTab = 'inbox' | 'jobs' | 'customers' | 'paperwork' | 'more';
+export type AppTab = 'today' | 'inbox' | 'jobs' | 'customers' | 'paperwork' | 'more';
 
 /** N2: the app laid out around Gary's day (five tabs, grouped Inbox, the job as a flow). */
 export const layoutOn = (eng: Pick<Engineer, 'settings'>) => isFeatureOn(eng, 'appLayout');
@@ -14,15 +15,18 @@ export const moreHub = (eng: Pick<Engineer, 'settings'>) => ({ href: '/inbox/mor
 /**
  * Bottom tab bar at thumb height. New layout: Inbox · Diary (N4, was Jobs) · Customers · Paperwork · More. Before it: Inbox · Jobs · Paperwork ·
  * Settings, with customers inside Paperwork. Jobs only with Book it on; Customers and Paperwork only with paperwork on.
+ * With todayHome: Today · Callers (the Inbox) · Diary · Paperwork · More; customers are reached from Paperwork and More, and light Paperwork.
  */
 export function AppTabs({ eng, active, newCount = 0 }: { eng: Engineer; active: AppTab; newCount?: number }) {
   const five = layoutOn(eng);
   const paperwork = isFeatureOn(eng, 'paperwork');
-  const lit = !five && active === 'customers' ? 'paperwork' : active;
+  const today = todayHomeOn(eng);
+  const lit = (!five || today) && active === 'customers' ? 'paperwork' : active;
   const tabs = [
-    { key: 'inbox', href: '/inbox', label: 'Inbox', Icon: Inbox, show: true },
+    { key: 'today', href: '/inbox/today', label: 'Today', Icon: Sun, show: today },
+    { key: 'inbox', href: '/inbox', label: today ? 'Callers' : 'Inbox', Icon: today ? Phone : Inbox, show: true },
     { key: 'jobs', href: '/inbox/jobs', label: five ? 'Diary' : 'Jobs', Icon: CalendarDays, show: isFeatureOn(eng, 'bookIt') || (isFeatureOn(eng, 'certReminders') && isFeatureOn(eng, 'certificates') && paperwork) },
-    { key: 'customers', href: '/inbox/customers', label: 'Customers', Icon: Users, show: five && paperwork },
+    { key: 'customers', href: '/inbox/customers', label: 'Customers', Icon: Users, show: five && !today && paperwork },
     { key: 'paperwork', href: '/inbox/paperwork', label: 'Paperwork', Icon: FileText, show: paperwork },
     { key: 'more', href: '/inbox/more', label: five ? 'More' : 'Settings', Icon: five ? Menu : Cog, show: true },
   ].filter((t) => t.show);
