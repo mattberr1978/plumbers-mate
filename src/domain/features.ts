@@ -213,6 +213,24 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  todayHome: {
+    label: 'Today, first',
+    description: 'The app opens on Today: the contract list (next stop, or paste today\u2019s list), private callers waiting, and today\u2019s own bookings on one screen. Tabs become Today, Callers, Diary, Paperwork, More; Customers moves into More and Paperwork.',
+    demo: true,
+    live: false,
+  },
+  listCheck: {
+    label: 'Check the list before it\u2019s planned',
+    description: 'Paste the contractor\u2019s message as it came. Gary sees each job it found, fixes anything unsure, then plans the day. Tenant names and phone numbers are left out. Needs Route day.',
+    demo: true,
+    live: false,
+  },
+  dayTally: {
+    label: 'End-of-day tally',
+    description: 'When a contract list is finished Gary gets one page: jobs done, no access, what it should pay, ready to copy into the contractor\u2019s portal, then the private callers to ring back. Needs Route day.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;
