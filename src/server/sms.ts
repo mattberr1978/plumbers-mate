@@ -1,5 +1,6 @@
 import type { Db } from '@/db/client';
 import { withTenant } from '@/db/client';
+import { eq } from 'drizzle-orm';
 import { messages, optOuts, type Engineer } from '@/db/schema';
 import { storedPhone } from '@/domain/phone';
 import type { Clock } from '@/domain/time';
@@ -15,7 +16,8 @@ import { longDate } from '@/domain/gsr';
 import { isFeatureOn } from './features';
 import { answerRoundOffer } from './round-offers';
 
-const STOP_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT']);
+const STOP_WORDS = new Set(['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'REVOKE', 'OPTOUT']); // the same words Twilio acts on
+const START_WORDS = new Set(['START', 'UNSTOP']);
 
 export async function handleInboundSms(db: Db, p: Providers, form: URLSearchParams, clock: Clock): Promise<string> {
   const empty = response();
@@ -42,6 +44,12 @@ async function processSms(db: Db, p: Providers, eng: Engineer, form: URLSearchPa
       await tx.insert(messages).values({ engineerId: eng.id, direction: 'in', kind: 'customer_reply', toNumber: eng.businessNumber, fromNumber: from, body, providerSid: sid, createdAt: now });
     });
     return;
+  }
+
+  // Someone who had said STOP texts START: Twilio lets them back in, so we do too.
+  if (START_WORDS.has(body.toUpperCase().replace(/[^A-Z]/g, ''))) {
+    const back = await withTenant(db, eng.id, (tx) => tx.delete(optOuts).where(eq(optOuts.phone, from)).returning());
+    if (back.length) return;
   }
 
   // SR2: a reply to a round offer (YES, OTHER, 1/2, CALL) is dealt with there; anything else carries on as before.

@@ -7,6 +7,7 @@ import {
 import { phoneKind, storedPhone } from '@/domain/phone';
 import type { Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
+import { config } from '@/config';
 import { isOptedOut, findEngineerBySlug } from './enquiries';
 import { isFeatureOn } from './features';
 
@@ -58,7 +59,7 @@ export async function captureLead(db: Db, p: Providers, input: LeadInput, clock:
   if (!recentText && !optedOut) {
     const first = name.split(/\s+/)[0];
     try {
-      await p.messenger.send({ from: PLATFORM_NUMBER, to: phone, body: `Thanks ${first} – Matt from Plumbers Mate will be in touch. Reply STOP any time.` });
+      await p.messenger.send({ from: config().TWILIO_NUMBER || PLATFORM_NUMBER, to: phone, body: `Thanks ${first} – Matt from Plumbers Mate will be in touch. Reply STOP any time.` });
       await db.update(referralLeads).set({ textedAt: now }).where(eq(referralLeads.id, lead.id));
     } catch (e) {
       console.error('Referral confirmation text failed:', (e as Error).message);

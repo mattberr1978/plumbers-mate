@@ -35,8 +35,15 @@ services:
         sync: false          # a NEW password, different from the demo's
       - key: APP_URL
         sync: false          # e.g. https://plumbers-mate-live.onrender.com
+      # Real phones: the app refuses to start without all four, and says which is missing.
+      - key: TWILIO_ACCOUNT_SID
+        sync: false          # from the Twilio console, starts AC
       - key: TWILIO_AUTH_TOKEN
-        sync: false          # from the Twilio console (T1); the app refuses to start without it
+        sync: false          # from the Twilio console; also checks that webhooks really come from Twilio
+      - key: TWILIO_NUMBER
+        sync: false          # like +447..., no spaces. For the pilot, the engineer's business number
+      - key: OWNER_ALERT_NUMBER
+        sync: false          # Matt's mobile, like +447..., for "daily text limit hit" alerts
 
   # S7 · Real timers for the live copy. Render cron schedules are in UTC (London is UTC in winter, UTC+1 in summer).
   # Each run just taps /api/cron/<job> on the app; the app decides what is actually due, so a late or

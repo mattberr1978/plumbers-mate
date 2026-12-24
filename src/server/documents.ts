@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { TextHeldBack } from '@/providers/twilio/guard';
 import { isDemo } from './demo';
 import { and, desc, eq, like } from 'drizzle-orm';
 import type { Db } from '@/db/client';
@@ -187,7 +188,7 @@ export async function sendDocument(db: Db, p: Providers, eng: Engineer, id: stri
     }
   } catch (e) {
     console.error('Sending a document failed:', (e as Error).message);
-    return { ok: false, error: 'It didn’t send. Please try again.' };
+    return { ok: false, error: e instanceof TextHeldBack ? e.message : 'It didn’t send. Please try again.' };
   }
   await withTenant(db, eng.id, (tx) => tx.update(documents).set({ shareToken: token, status: d.status === 'paid' ? 'paid' : 'sent', sentAt: clock.now() }).where(eq(documents.id, d.id)));
   return { ok: true };
