@@ -10,6 +10,12 @@ const schema = z.object({
   CRON_SECRET: z.string().default('dev-cron-secret'),
   /** Checks webhooks really come from Twilio. Set in Render's settings only – never in code. */
   TWILIO_AUTH_TOKEN: z.string().optional(),
+  /** T1: real phones (PROVIDERS=twilio). All four are needed then; set in Render's settings only – never in code. */
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  /** The Twilio number Matt's alerts and his own texts come from (for the pilot, the same as the engineer's business number). */
+  TWILIO_NUMBER: z.string().optional(),
+  /** Matt's mobile: gets one text when a daily text limit is hit. */
+  OWNER_ALERT_NUMBER: z.string().optional(),
   /** SR3: "live" = real map points (postcodes.io) and road times (OpenRouteService, if its key is set). Anything else = the demo's fake. */
   GEO: z.string().default('fake'),
   /** Front page on the live copy: where "Have a look round the demo" goes (the demo site). Missing = no demo button. */
@@ -33,10 +39,22 @@ export function config(): Config {
   const c: Config = { ...parsed, APP_URL: parsed.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000' };
   if (process.env.NODE_ENV === 'production') {
     const weak: string[] = (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).filter((k) => !process.env[k] || c[k] === DEFAULTS[k]);
-    if (c.PROVIDERS !== 'fake' && !c.TWILIO_AUTH_TOKEN) weak.push('TWILIO_AUTH_TOKEN');
+    if (c.PROVIDERS !== 'fake') weak.push(...missingLiveSettings(c));
     if (weak.length) throw new Error(`Set real values for ${weak.join(', ')} before running in production`);
   }
   return c;
+}
+
+/** Settings real phones can't work without, as plain names (never values). A wrong shape counts as missing. */
+export function missingLiveSettings(c: Config): string[] {
+  const phone = (v?: string) => /^\+447\d{9}$/.test(v ?? '');
+  const out: string[] = [];
+  if (!/^AC[0-9a-f]{32}$/i.test(c.TWILIO_ACCOUNT_SID ?? '')) out.push('TWILIO_ACCOUNT_SID (starts AC)');
+  if (!c.TWILIO_AUTH_TOKEN) out.push('TWILIO_AUTH_TOKEN');
+  if (!phone(c.TWILIO_NUMBER)) out.push('TWILIO_NUMBER (like +447…, no spaces)');
+  if (!phone(c.OWNER_ALERT_NUMBER)) out.push('OWNER_ALERT_NUMBER (like +447…, no spaces)');
+  if (!/^https:\/\//.test(c.APP_URL)) out.push('APP_URL (starts https://)');
+  return out;
 }
 
 /** Where demo data lives. An absolute DATA_DIR (e.g. a mounted disk) is used as-is; a relative one sits in the app folder. */

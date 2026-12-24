@@ -17,6 +17,8 @@ export function isFeatureOn<R extends Record<string, FeatureDef> = typeof FEATUR
   key: keyof R & string,
   registry: R = FEATURES as unknown as R,
 ): boolean {
+  // T1: no real address finder on the live copy yet, so the plain address boxes show even if it's switched on.
+  if (key === 'addressFinder' && !isDemo()) return false;
   return featureOn(key, contextFor(eng), registry);
 }
 

@@ -66,6 +66,6 @@ describe('fake providers', () => {
   });
 
   it('refuses unknown provider modes', () => {
-    expect(() => resolveProviders(db, 'twilio')).toThrow(/not supported/);
+    expect(() => resolveProviders(db, 'carrier-pigeon')).toThrow(/not supported/);
   });
 });

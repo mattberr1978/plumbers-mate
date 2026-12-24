@@ -9,27 +9,105 @@ Steps Matt follows by hand. Never paste real values (passwords, tokens, phone nu
 | Render service | `plumbers-mate` | `plumbers-mate-live` |
 | Blueprint file | `render.yaml` | `render-live.yaml` |
 | Who uses it | anyone trying the product | real engineers (Gary first) |
-| `PROVIDERS` | `fake` (phone simulator) | `twilio` (real phones, T1) |
+| `PROVIDERS` | `fake` (phone simulator) | `twilio` (real phones) |
 | Log in | tap an inbox | 6-digit code texted to the engineer's mobile |
 | Data | sample Gary Gas data, reset when the sample data changes | **real customers – never reset** |
 | Disk | `demo-data` | `live-data` (its own) |
 
 Both deploy from GitHub `main` on every merge, from the same code.
 
+## Set up real phones (once, before the live copy)
+
+Do these in order. Twilio menu names move about; if one isn't where this says, use the search box in the Twilio console.
+
+1. **Twilio account.** Sign up at twilio.com with a work email, turn on two-step log-in, then upgrade from trial (a trial account can only text and ring numbers you've verified). Top up a small amount, e.g. £20.
+2. **Spend cap.** Twilio has no hard daily limit, so the cap is the balance:
+   - Billing → **auto recharge: off**. When the balance runs out, texts and calls stop. Put a low-balance email reminder on.
+   - Monitor → **Usage triggers**: email yourself when the daily total price passes an amount you'd want to know about.
+   - Messaging → **Geo permissions**: United Kingdom only. Voice → **Geo permissions**: United Kingdom **low-risk** numbers only, everything else off.
+   - On top of that the app has its own daily limits (see **Text limits** below).
+3. **UK regulatory bundle.** Phone Numbers → Regulatory Compliance → Bundles → new, **United Kingdom, Mobile**. Ofcom rules mean you can't buy a number until Twilio approves it, so start this early.
+   - Not a registered company: choose **Individual** – name and photo ID or passport, address, a real mobile number (not a Twilio one), email.
+   - Registered company: company name and number, website, address, and a senior person's name, mobile and work email.
+   - It asks if you're a direct customer or use Twilio in something you sell. The number is for Gary's business, so answer that truthfully; ask Twilio support if unsure whose details go in.
+4. **Buy the number.** Phone Numbers → Buy a number → United Kingdom → **Mobile** (starts +447), with **both Voice and SMS**. Landline numbers can't text. This is the engineer's *business number*.
+5. **Write down** (in your password manager, never in the repo): the Account SID (starts AC), the Auth Token, and the number written like `+447…` with no spaces.
+
+Now set up the live copy (next section), then come back for the last two:
+
+6. **Webhooks.** Phone Numbers → Active numbers → the number. All **HTTP POST**. Swap in the live address, and keep the part after `#` (it makes Twilio try again if the app is restarting; the app never sends twice because of it):
+
+   | Setting | Address |
+   |---|---|
+   | A call comes in → Webhook | `https://<live address>/api/voice/incoming#rc=2&rp=ct,5xx` |
+   | Call status changes | `https://<live address>/api/voice/status#rc=3&rp=ct,5xx` |
+   | A message comes in → Webhook | `https://<live address>/api/sms/incoming#rc=3&rp=ct,5xx` |
+
+   **Call status changes matters most**: without it, someone who just hangs up gets no text. The other webhooks (voicemail, transcript, call back) are set by the app itself. Leave the number out of any Messaging Service.
+   Every webhook is checked against Twilio's signature. "Rejected webhook with a bad or missing Twilio signature" in the Render log means `TWILIO_AUTH_TOKEN` or `APP_URL` is wrong.
+7. **First live test** – the checklist below. Do it with your own phones before Gary's.
+
 ## Set up the live copy (once)
 
-Do this after **T1 · Real phones** is merged – until then the live copy has no way to send texts, so nobody can log in, and it won't start without Twilio settings.
+You need the Twilio values from the section above first. The app won't start without them, and the log says which one is missing.
 
 1. Render dashboard → **New → Blueprint** → pick this repo → set **Blueprint path** to `render-live.yaml`.
    This creates the paid `plumbers-mate-live` service (starter plan + 1 GB disk) – check the price Render shows before confirming.
 2. Render asks for the values marked `sync: false`:
    - `ADMIN_PASSWORD` – a **new** long password, not the demo's one. Keep it in your password manager.
-   - `APP_URL` – the service address Render gives it, e.g. `https://plumbers-mate-live.onrender.com`.
-   - `TWILIO_AUTH_TOKEN` (and the other Twilio values T1 adds) – from the Twilio console.
+   - `APP_URL` – the service address Render gives it, e.g. `https://plumbers-mate-live.onrender.com`. It must be exact and start `https://`.
+   - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` – from the Twilio console.
+   - `TWILIO_NUMBER` – the number your own alerts come from, like `+447…` with no spaces. For the pilot, the same number as Gary's.
+   - `OWNER_ALERT_NUMBER` – your own mobile, like `+447…`. You get one text when a daily limit is hit.
    `SESSION_SECRET` and `CRON_SECRET` are made up by Render automatically.
 3. Wait for the first deploy. The log should say `First start: installing an empty live database`. Later deploys say `Using the existing live database` – the start script never replaces or resets it.
 4. Check it: open the address. The front page shows only **Engineer login** – no Gary Gas demo site, no phone simulator. `/login` asks for a mobile number (no demo inbox buttons). `/api/health` says `{"ok":true}`.
 5. The same Blueprint also creates the live copy's two timers, `plumbers-mate-live-timers` and `plumbers-mate-live-daily` (see **Timers** below). They pick up the live `APP_URL` and `CRON_SECRET` by themselves – nothing to type. Check the price Render shows for them too.
+6. Add the engineer (next section) with the Twilio number as his **business number**, then do steps 6 and 7 above.
+
+## First live test
+
+Use two phones that aren't the engineer's, called A and B here. Each caller gets one automatic text a day, so don't test twice from the same phone and expect a second one.
+
+- [ ] **Log in.** `/login` with the engineer's mobile: a code arrives within a few seconds and works.
+- [ ] **Ring and hang up** (phone A). Ring the business number, hear the greeting, hang up. A gets a "Sorry we missed you" text and is in the inbox. Listen to **0800 111 999**: it must be read out clearly.
+- [ ] **Leave a message** (phone B). Ring, press 1, say a name, postcode and problem, hang up. B gets a "Thanks" text. The message plays in the inbox straight away; the written version follows in a minute or two.
+- [ ] **Text it** (phone A). Text a question to the business number. It joins A's enquiry. No second automatic text.
+- [ ] **Say STOP** (phone A), then ring and hang up. No text. Then text START.
+- [ ] **Call back.** In the inbox tap Call back on B. The engineer's phone rings from the business number, says "Press any key", and B then rings **showing the business number**.
+- [ ] **Withheld and landline.** Ring with 141 in front, and from a landline. Both reach the inbox, neither gets a text.
+- [ ] **Check Twilio.** Monitor → Logs → Errors is empty, and the cost looks right.
+
+Then on **the engineer's own phone** (Gary is on O2):
+
+- [ ] More → **My calls** → **Turn it on**, then dial the three codes. Each should answer with something like "Setting activation succeeded".
+- [ ] From phone A, ring his **mobile** and let it ring out. You should hear the Plumbers Mate greeting, **not** O2 voicemail. Do it again while he's on a call, and with his phone switched off.
+- [ ] The enquiry shows **A's number**, not his and not "withheld". If the network hides it, the message still comes in but no text can go back – tell Claude before going further.
+- [ ] Turn it off with the three `##` codes, then ring 1750 for O2 voicemail, and check that works too.
+
+**These codes must be tested on his actual phone.** `**61*` (no answer), `**67*` (busy) and `**62*` (off or no signal) are the UK standard: checked against [Vodafone's help page](https://www.vodafone.co.uk/business/help/mobile-services/manage-call-diverts) and [O2's community guide](https://community.o2.co.uk/t5/Pay-Monthly/Call-diversion/m-p/1429077); 1750 is from [O2's voicemail page](https://www.o2.co.uk/help/phones-and-devices/calls-and-messaging/voicemail). O2 may charge diverted calls, or block diverts on some tariffs. iPhones refuse to dial codes from a link ([Apple](https://developer.apple.com/library/safari/featuredarticles/iPhoneURLScheme_Reference/PhoneLinks/PhoneLinks.html)), so there the page copies the code to paste into the keypad.
+
+## Text limits
+
+| Texts | Most in a day |
+|---|---|
+| Everything ordinary, per engineer | 60 |
+| To any one caller | 3 |
+| Log-in codes, per engineer | 10 (and 3 every 15 minutes) |
+| Gas-smell alerts to the engineer | 20 |
+
+You get one text per engineer per day for each limit that's hit. They reset at midnight. The 3 to one caller includes texts the engineer sends himself (booking, on my way, an invoice). The numbers are at the top of `src/providers/twilio/guard.ts`.
+
+## What isn't available on the live copy
+
+- **Email.** The "Email it" button is hidden. Text it, or use **Share** to send from the engineer's own mail app.
+- **Address finder.** It needs a paid Royal Mail licence. It stays off even if switched on in `/admin/features`; he types the address.
+- **Road times**, unless `OPENROUTESERVICE_API_KEY` and `OPENROUTESERVICE_URL` are set. Without them driving times are estimates from the distance.
+- **Good transcripts.** Twilio's are US English only, so expect wrong names and postcodes from a London accent. That's why callers are asked to text their postcode. The recording is always there. A better service can be swapped in behind `Transcriber`.
+- **Knowing a text was delivered.** The app knows Twilio took it, not that it reached the phone. If Twilio doesn't answer, the app doesn't try again (so nobody gets it twice); the log says "A text wasn't confirmed by Twilio".
+- **The phone simulator, demo log-in and sample data.**
+
+**Privacy:** Twilio handles callers' numbers, texts, recordings and transcripts, including in the US. The privacy notice and ICO registration need to cover that before real customers ring. When the app deletes an old recording it deletes Twilio's copy too; texts and transcripts stay in Twilio until deleted there.
 
 ## Add a real engineer
 
@@ -178,5 +256,6 @@ Those lists are other people's homes. **90 days** after a list's day, the daily 
 ## If something goes wrong
 
 - **"refusing to start the live copy on it"** in the log: the live service is pointing at a disk with demo data. Check the disk name is `live-data`.
-- **"Set real values for …"**: a secret is missing or still the default – add it in the service's Environment settings.
+- **"Set real values for …"** or **"Plumbers Mate can't start"**: a setting is missing, still the default, or the wrong shape – add it in the service's Environment settings.
+- **Nobody is getting texts**: check the Twilio balance first, then the log for "Daily text limit reached" or "Twilio said no" (look the error number up at twilio.com/docs/api/errors).
 - **`pg-unfinished-…` folder on the disk**: an earlier first boot failed half way. The start script moved it aside rather than deleting it; once the live copy works it can be removed from the Render shell.

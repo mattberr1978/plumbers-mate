@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { getDb } from '@/db/client';
 import { PRESETS, currentPreset } from '@/domain/availability';
 import { getBusinessDetails } from '@/server/business';
+import { isDemo } from '@/server/demo';
 import { todayHomeOn } from '@/server/today';
 import { isFeatureOn } from '@/server/features';
 import { rebookOn } from '@/server/rebook';
@@ -56,6 +57,7 @@ export default async function SettingsHubPage() {
         <Group title="Your business" footer="Your hours decide when calls ring you. Any other time the answerphone takes a message.">
           {paperwork && <GRow href="/inbox/settings/business" title="Business details" value={biz ? 'Complete ✓' : 'Not filled in'} tone={biz ? 'normal' : 'alarm'} />}
           {days && <GRow href="/inbox/settings/rounds" title="Your days" value={`${days.perDay} a day from ${hourLabel(days.start)}`} />}
+          {!isDemo() && <GRow href="/inbox/settings/calls" title="My calls" value={eng.settings.divertCalls ? 'Missed calls come here' : 'Not set up'} />}
           <GRow href="/inbox/settings" title="Working hours" value={preset === 'weekdays' ? 'Weekdays, 3–7pm' : preset ? 'Weekdays and Sat' : 'Your own'} />
           <GRow href="/inbox/settings?away=1" title="Going away" value={away ? `Until ${awayLabel(away)}` : 'Off'} tone={away ? 'alarm' : 'normal'} />
           <GRow href="/inbox/settings/alerts" title="Alerts and texts" />
@@ -87,6 +89,7 @@ export default async function SettingsHubPage() {
           <h2 className="mb-1.5 font-cond text-[22px] font-semibold">Your calls</h2>
           {/* U3: the answerphone switch lives on the Inbox header only. */}
           <div className="overflow-hidden rounded-[12px]">
+            {!isDemo() && <Row href="/inbox/settings/calls" title="My calls" sub={eng.settings.divertCalls ? 'Calls you miss come here' : 'Send calls you miss to Plumbers Mate'} />}
             <Row href="/inbox/settings" title="Working hours" sub={hours} />
             <Row href="/inbox/settings?away=1" title="Going away" sub={away ? `Away until ${awayLabel(away)}` : (five ? 'Holiday or day off' : 'Holiday or day off – tell customers when you’re back')} alert={!!away} />
             <Row href="/inbox/settings/alerts" title="Alerts and texts" sub={five ? 'Ring time, daily summary, alerts' : 'How long it rings, your daily summary, urgent alerts'} />

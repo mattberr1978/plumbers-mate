@@ -67,12 +67,14 @@ function firstDayWithHours(from: string, s: EngineerSettings): { date: string; w
   return null;
 }
 
-export type CallReason = 'away' | 'busy' | 'free' | 'off' | 'hours' | 'outside';
+export type CallReason = 'away' | 'divert' | 'busy' | 'free' | 'off' | 'hours' | 'outside';
 
 export function callStatus(now: Date, s: EngineerSettings): { ringThrough: boolean; reason: CallReason; window: Window | null } {
   const l = london(now);
   const window = windowFor(l.day, s);
   if (isAway(now, s)) return { ringThrough: false, reason: 'away', window };
+  // T1: these calls already rang him. Ringing again would divert straight back here, round and round.
+  if (s.divertCalls) return { ringThrough: false, reason: 'divert', window };
   const o = activeOverride(now, s);
   if (o) return { ringThrough: o.mode === 'free', reason: o.mode, window };
   if (!s.ringThrough) return { ringThrough: false, reason: 'off', window };
@@ -142,6 +144,8 @@ export function statusLabel(now: Date, s: EngineerSettings): { text: string; ton
       const [, m, d] = s.away!.until.split('-').map(Number);
       return { text: `Away until ${SHORT_DAYS[dayOf(s.away!.until)]} ${d} ${SHORT_MONTHS[m - 1]}`, tone: 'away' };
     }
+    case 'divert':
+      return answerphone('Calls you miss get a text back');
     case 'busy':
       return answerphone('Until midnight – you turned it on');
     case 'free':
