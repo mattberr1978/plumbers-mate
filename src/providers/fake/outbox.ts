@@ -4,9 +4,10 @@ import type { Emailer, Messenger, Telephony } from '../types';
 
 export function fakeMessenger(db: Db): Messenger {
   return {
-    async send({ from, to, body }) {
+    async send({ from, to, body, channel }) {
       const sid = `SMfake_${crypto.randomUUID()}`;
-      await db.insert(simOutbox).values({ kind: 'sms', payload: { from, to, body, sid } });
+      // F1: a WhatsApp reply is marked so the outbox shows it as WhatsApp; ordinary texts have no channel.
+      await db.insert(simOutbox).values({ kind: 'sms', payload: { from, to, body, sid, ...(channel ? { channel } : {}) } });
       return { sid };
     },
   };
