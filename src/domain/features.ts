@@ -231,6 +231,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  travelPrices: {
+    label: 'Prices that depend on travel',
+    description: 'On a new invoice the usual items have no fixed price: the price box is empty and shows what Gary charged last time for that item (for that customer if he has charged them before). He can still set a usual price for an item in Invoice numbers and prices.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

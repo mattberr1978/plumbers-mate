@@ -20,6 +20,7 @@ module.exports = async ({ BASE, g, check }) => {
   await g.getByRole('link', { name: 'New invoice' }).click();
   const lines = g.getByTestId('invoice-lines');
   await lines.getByLabel('How many').nth(1).fill('1'); // Boiler service
+  await lines.getByLabel('Price each (£)').nth(1).fill('75'); // no fixed prices when travelPrices (I4) is on
   await lines.getByLabel('How many').nth(4).fill('2'); // Parts
   await lines.getByLabel('Price each (£)').nth(4).fill('12.50');
   await g.getByRole('button', { name: 'Make the invoice' }).click();
