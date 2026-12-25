@@ -7,6 +7,7 @@ import { CONTACT_WAYS, JOB_KINDS, jobKind, kindLength } from '@/domain/new-job';
 import { systemClock } from '@/domain/time';
 import { billingAddress, getCustomer, listProperties, pickList, propertyAddress, tidyPostcode } from '@/server/customers';
 import { isFeatureOn } from '@/server/features';
+import { todayHomeOn } from '@/server/today';
 import { bookedTimes } from '@/server/new-job';
 import { surveysOn } from '@/server/surveys';
 import { requireEngineer } from '@/server/session';
@@ -66,7 +67,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   const range = bookingRange(now);
   const booked = bookOn ? await bookedTimes(db, eng, systemClock) : [];
   const dayJobs = bookOn ? await jobsByDate(db, eng, systemClock) : {};
-  const back = pickedDay ? { href: `/inbox/jobs/day/${pickedDay}/add`, label: 'Add a job' } : from === 'inbox' ? { href: '/inbox', label: 'Inbox' } : { href: '/inbox/jobs', label: 'Jobs' };
+  const back = pickedDay ? { href: `/inbox/jobs/day/${pickedDay}/add`, label: 'Add a job' } : from === 'inbox' ? { href: '/inbox', label: todayHomeOn(eng) ? 'Callers' : 'Inbox' } : { href: '/inbox/jobs', label: 'Jobs' };
   const keep: Record<string, string> = from ? { from } : {};
   const dayName = pickedDay ? (pickedDay === today.value ? 'Today' : pickedDay === tomorrow.value ? 'Tomorrow' : dayLabel(pickedDay)) : null;
   const typedName = q?.trim() && !/\d/.test(q) ? q.trim() : '';

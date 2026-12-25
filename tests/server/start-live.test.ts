@@ -50,3 +50,28 @@ describe('starting the live copy', () => {
     expect(existsSync(path.join(data, 'pg'))).toBe(false);
   });
 });
+
+describe('putting a restored backup in place', () => {
+  const ready = (marker = true) => {
+    mkdirSync(path.join(data, 'pg'), { recursive: true });
+    writeFileSync(path.join(data, 'pg', 'PG_VERSION'), '17\n');
+    writeFileSync(path.join(data, 'pg', 'marker'), 'before');
+    mkdirSync(path.join(data, 'restore-ready', 'pg'), { recursive: true });
+    writeFileSync(path.join(data, 'restore-ready', 'pg', 'PG_VERSION'), '17\n');
+    writeFileSync(path.join(data, 'restore-ready', 'pg', 'marker'), 'restored');
+    if (marker) writeFileSync(path.join(data, 'restore-ready', '.restore-complete'), '');
+  };
+  it('swaps it in and keeps the old data to one side', () => {
+    ready();
+    expect(run().status).toBe(0);
+    expect(readFileSync(path.join(data, 'pg', 'marker'), 'utf8')).toBe('restored');
+    const aside = readdirSync(data).find((f) => f.startsWith('before-restore-'))!;
+    expect(readFileSync(path.join(data, aside, 'pg', 'marker'), 'utf8')).toBe('before');
+    expect(existsSync(path.join(data, 'restore-ready'))).toBe(false);
+  });
+  it('ignores a restore that never finished', () => {
+    ready(false);
+    expect(run().status).toBe(0);
+    expect(readFileSync(path.join(data, 'pg', 'marker'), 'utf8')).toBe('before');
+  });
+});

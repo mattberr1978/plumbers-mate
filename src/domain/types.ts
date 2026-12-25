@@ -44,6 +44,8 @@ export interface EngineerSettings {
   templates: Partial<Record<TemplateKey, string>>;
   /** Ring the engineer's mobile during their hours before the answerphone. */
   ringThrough: boolean;
+  /** T1: his own network sends the calls he misses to the business number, so the app never rings his mobile for a customer. */
+  divertCalls?: boolean;
   /** Today-only override: free = ring all day, busy = answerphone all day. `until` is an ISO instant (next London midnight). */
   override: { mode: 'free' | 'busy'; until: string } | null;
   /** Away (holiday / days off) until this London date (YYYY-MM-DD), exclusive. */

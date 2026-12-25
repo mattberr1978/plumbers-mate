@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { dayLabel } from '@/domain/booking';
@@ -5,6 +6,7 @@ import { money, weekStart } from '@/domain/contract-pay';
 import { longDate } from '@/domain/gsr';
 import { londonDate, systemClock } from '@/domain/time';
 import { cisMonths, contractsOn, getContract, payWeeks } from '@/server/contracts';
+import { listsByWeek } from '@/server/tally';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { ContractForm } from '../form';
@@ -19,15 +21,16 @@ const box = 'mt-1 block min-h-12 w-full rounded-[12px] border-2 border-steel bg-
  * CW: one contract – each week's visits, gross, CIS and what should arrive; log what did arrive and see a short
  * payment straight away. CIS by tax month, to check the contractor's monthly statement. Rates and CIS below.
  */
-export default async function ContractPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string; paid?: string }> }) {
+export default async function ContractPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string; paid?: string; rates?: string }> }) {
   const { id } = await params;
-  const { error, saved, paid } = await searchParams;
+  const { error, saved, paid, rates } = await searchParams;
   const eng = await requireEngineer();
   if (!contractsOn(eng)) notFound();
   const db = await getDb();
   const c = await getContract(db, eng, id);
   if (!c) notFound();
   const weeks = await payWeeks(db, eng, c);
+  const lists = await listsByWeek(db, eng, c.id);
   const months = cisMonths(weeks, c.cisRate);
   const today = londonDate(systemClock.now());
   const lastWeek = weekStart(new Date(Date.parse(`${today}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10));
@@ -60,6 +63,11 @@ export default async function ContractPage({ params, searchParams }: { params: P
                   <span className="text-[15px] text-dim">{w.done} done{w.noAccess ? ` · ${w.noAccess} no access` : ''}</span>
                 </p>
                 <p className="text-[15px] text-van-2">{money(w.gross)} gross{c.cisRate ? ` − ${money(w.cis)} CIS` : ''} = <b>{money(w.net)} to come</b></p>
+                {lists.has(w.weekStart) && (
+                  <p className="flex flex-wrap gap-x-4 text-[15px]" data-testid="week-days">
+                    {lists.get(w.weekStart)!.map((d) => <Link key={d.id} href={`/inbox/route/${d.id}/tally`} className="inline-flex min-h-11 items-center font-semibold text-cold-ink" aria-label={`Tally for ${dayLabel(d.day)}`}>{dayLabel(d.day)} ›</Link>)}
+                  </p>
+                )}
                 {w.payments.map((p) => (
                   <form key={p.id} action={removePaymentAction.bind(null, c.id, p.id)} className="mt-1 flex items-center justify-between gap-2 text-[15px]">
                     <span>Received {money(p.amount)} on {longDate(p.receivedOn)}{p.note ? ` · ${p.note}` : ''}</span>
@@ -108,7 +116,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
         </section>
       )}
 
-      <details className="group mx-[18px] mt-3 rounded-[12px] bg-white" open={Boolean(saved)}>
+      <details className="group mx-[18px] mt-3 rounded-[12px] bg-white" open={Boolean(saved || rates)} id="rates">
         <summary className="flex min-h-[60px] cursor-pointer list-none items-center gap-3 px-4 [&::-webkit-details-marker]:hidden" data-testid="rates-open">
           <span className="flex-1"><b className="block text-[17px]">Rates and CIS</b><span className="text-[14.5px] text-dim">{c.cisRate ? `CIS ${c.cisRate}%` : 'Gross'} · gas safety check £{(c.rates.lgsr / 100).toFixed(2)} · repair £{(c.rates.repair / 100).toFixed(2)}</span></span>
           <span aria-hidden className="text-dim transition-transform group-open:rotate-90">›</span>

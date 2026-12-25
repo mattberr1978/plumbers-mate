@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
+import { getProviders } from '@/providers';
 import { DOCUMENT_TYPES, type DocumentType } from '@/domain/documents';
 import { londonDate, systemClock } from '@/domain/time';
 import { getDocument, shareUrl } from '@/server/documents';
@@ -129,7 +130,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               </label>
             )}
             <button formAction={sendAction.bind(null, d.id, 'sms')} className={`${btn} bg-van text-white`}>{d.status === 'sent' ? 'Text it again' : 'Text it to the customer'}</button>
-            <button formAction={sendAction.bind(null, d.id, 'email')} className={`${btn} bg-white text-van`}>{d.status === 'sent' ? 'Email it again' : 'Email it to the customer'}</button>
+            {getProviders(await getDb()).email.available !== false && <button formAction={sendAction.bind(null, d.id, 'email')} className={`${btn} bg-white text-van`}>{d.status === 'sent' ? 'Email it again' : 'Email it to the customer'}</button>}
           </form>
         )}
         {share && <ShareButton id={d.id} fileName={share.fileName} title={share.title} text={share.text} email={d.customerEmail} done={shareDoneAction} />}

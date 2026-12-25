@@ -9,6 +9,7 @@ import { listCustomers } from '@/server/customers';
 import { listInvoices } from '@/server/invoices';
 import { listDueSoon } from '@/server/reminders';
 import { getBusinessDetails } from '@/server/business';
+import { todayHomeOn } from '@/server/today';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { countNewSurveys, surveysOn } from '@/server/surveys';
@@ -60,7 +61,7 @@ export default async function PaperworkPage({ searchParams }: { searchParams: Pr
     // finishing happen inside each list ("To finish" first), so the hub stays short.
     const todo = await unfinishedRecords(db, eng);
     const docs = (await listDocuments(db, eng.id)).filter((d) => d.type !== 'invoice' ? certs : invoices);
-    const recent = docs.slice(0, 5);
+    const recent = docs.slice(0, todayHomeOn(eng) ? 4 : 5); // one fewer makes room for the Customers row
     const recordsToFinish = todo.length;
     const invoicesToFinish = money?.drafts.length ?? 0;
     return (
@@ -72,6 +73,7 @@ export default async function PaperworkPage({ searchParams }: { searchParams: Pr
             Your company name, Gas Safe number and bank details go on every record and invoice.
           </Link>
         )}
+        {todayHomeOn(eng) && <Group testId="pw-customers"><GRow href="/inbox/customers" title="Customers" value={customers.length ? plural(customers.length, 'person', 'people') : 'Add your first'} /></Group>}
         <Group testId="pw-find" footer={recordsToFinish + invoicesToFinish === 0 ? 'All finished – nothing half-done. Nice.' : undefined}>
           {certs && <GRow href="/inbox/certificates" testId="pw-records" title="Gas safety records" value={recordsToFinish ? <span className="font-semibold text-alarm">{recordsToFinish} to finish</span> : plural(records.length, 'record')} />}
           {invoices && money && <GRow href="/inbox/invoices" testId="pw-invoices" title="Invoices" value={money.overdue.length ? <span className="font-semibold text-alarm">{formatMoney(money.owedPence)} owed</span> : money.owedPence ? `${formatMoney(money.owedPence)} owed` : invoicesToFinish ? `${invoicesToFinish} to finish` : 'Nothing owed'} />}

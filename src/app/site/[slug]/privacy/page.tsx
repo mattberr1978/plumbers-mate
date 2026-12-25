@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { engineerForSite } from '@/server/site-data';
+import { backupPassphrase } from '@/server/backup';
+import { ROUTE_STOP_RETENTION_DAYS } from '@/domain/retention';
+import { isFeatureOn } from '@/server/features';
 import { dataProcessors } from '@/server/site';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +22,8 @@ export default async function Privacy({ params }: { params: Promise<{ slug: stri
       <p>When we can’t answer, calls go to voicemail. Your message is recorded and turned into text so we can call you back. We send texts to confirm your enquiry. Reply STOP to stop texts.</p>
       <h2 className="text-xl font-bold text-slate-900">How long we keep it</h2>
       <p>Voicemail recordings and photos are deleted after {days} days. Basic enquiry records are kept as needed for our business records.</p>
+      {isFeatureOn(eng, 'routeDay') && <p>If a landlord or contractor sends us your address on a list of visits, we remove the address, our notes and any photos {ROUTE_STOP_RETENTION_DAYS} days after the visit. We keep the job number, the date, what was done and what we were paid.</p>}
+      {backupPassphrase() && <p>Locked backup copies, kept in case something goes wrong, can last up to six weeks longer.</p>}
       <h2 className="text-xl font-bold text-slate-900">Who we share it with</h2>
       <p>These service providers process your details on our behalf:</p>
       <ul className="list-disc pl-6">{dataProcessors(!!process.env.ANTHROPIC_API_KEY).map((d) => <li key={d}>{d}</li>)}</ul>

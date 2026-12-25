@@ -5,8 +5,9 @@ import { isFeatureOn } from '@/server/features';
 import { missedCallStats } from '@/server/metrics';
 import { seenBeforeNote } from '@/domain/repeat';
 import { listInbox, markSeen, type InboxRow } from '@/server/inbox';
+import { todayHomeOn } from '@/server/today';
 import { groupInbox } from '@/domain/inbox-groups';
-import { requireEngineer } from '@/server/session';
+import { getSessionEngineer, requireEngineer } from '@/server/session';
 import { FlagBadges, PIPE_BG, TravelMinutes, pipeTone, whenLabel } from '@/components/inbox/bits';
 import { logoutAction } from '../login/actions';
 import StatusBar from '@/components/inbox/status-bar';
@@ -17,7 +18,8 @@ import { NewJobButton } from '@/components/inbox/new-job-button';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
-  return { title: 'Inbox', manifest: '/manifest.webmanifest' };
+  const eng = await getSessionEngineer();
+  return { title: eng && todayHomeOn(eng) ? 'Callers' : 'Inbox', manifest: '/manifest.webmanifest' };
 }
 
 const ROW_FLAGS = ['gas_smell', 'vulnerable', 'no_heat', 'big_job'];
@@ -117,7 +119,7 @@ function GroupedInbox({ eng, rows, week, newCount, all }: { eng: Awaited<ReturnT
   const stick = '[&>section]:mt-2 [&>section>div:first-child]:contents [&_h2]:sticky [&_h2]:top-0 [&_h2]:z-10 [&_h2]:-mx-4 [&_h2]:block [&_h2]:bg-cream [&_h2]:px-8 [&_h2]:pt-1 [&_h2]:pb-1.5 [&>[data-testid=group-urgent]_h2]:text-alarm';
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={eng.businessName}
+      <AppHeader title={todayHomeOn(eng) ? 'Callers' : eng.businessName}
         sub={<p data-testid="to-call-back"><b>{toCall} to call back</b>{newCount > 0 && <span>, {newCount} new</span>}</p>}
         right={<div className="flex shrink-0 flex-col items-end gap-2"><NewJobButton from="inbox" /><StatusBar eng={eng} now={new Date()} variant="compact" /></div>} />
       {week && <WeekCard week={week} />}

@@ -8,6 +8,7 @@ import { systemClock } from '@/domain/time';
 import { photosFromForm } from '@/server/form-files';
 import type { JobType } from '@/domain/route-day';
 import { RouteDayError, copyRouteDay, createRouteDay, getStop, markStop } from '@/server/route-day';
+import { dropMovedCopy } from '@/server/tally';
 import { requireEngineer } from '@/server/session';
 
 const MAX_FILE = 512 * 1024;
@@ -31,6 +32,24 @@ export async function createRouteDayAction(form: FormData) {
   redirect(`/inbox/route/${id}`);
 }
 
+/**
+ * LC: "Plan my day" from the checked list. The browser read the message, so only the addresses come here (never the
+ * raw text). Returns a message instead of redirecting on a problem, so nothing the engineer pasted or fixed is lost.
+ */
+export async function planListAction(input: { stops: unknown; day: string; start: string; contract: string; jobType: string; title: string }): Promise<{ id: string } | { error: string }> {
+  const eng = await requireEngineer();
+  try {
+    const d = await createRouteDay(await getDb(), eng, {
+      stops: input?.stops ?? [], startPostcode: String(input?.start ?? ''), day: String(input?.day ?? ''), title: String(input?.title ?? ''),
+      contractId: String(input?.contract ?? '') || null, jobType: (String(input?.jobType ?? '') || null) as JobType | null,
+    }, systemClock);
+    return { id: d.id };
+  } catch (e) {
+    if (e instanceof RouteDayError) return { error: e.message };
+    throw e;
+  }
+}
+
 /** Done / No access / Later / Back to do, from the run screen or the stop page. */
 export async function markStopAction(stopId: string, form: FormData) {
   const eng = await requireEngineer();
@@ -44,6 +63,7 @@ export async function markStopAction(stopId: string, form: FormData) {
       status, reason: form.get('reason') ? String(form.get('reason')) : null,
       note: form.has('note') ? String(form.get('note')) : undefined, photos: await photosFromForm(form),
     }, systemClock);
+    if (status === 'done' || status === 'no_access') await dropMovedCopy(db, eng, stop);
   } catch (e) {
     if (e instanceof RouteDayError) redirect(`/inbox/route/${stop.dayId}/stop/${stopId}?error=${encodeURIComponent(e.message)}`);
     throw e;
@@ -55,6 +75,10 @@ export async function markStopAction(stopId: string, form: FormData) {
 /** An old list, started again for today. */
 export async function copyRouteDayAction(dayId: string) {
   const eng = await requireEngineer();
-  const d = await copyRouteDay(await getDb(), eng, dayId, systemClock);
-  redirect(`/inbox/route/${d.id}`);
+  let id: string;
+  try { id = (await copyRouteDay(await getDb(), eng, dayId, systemClock)).id; } catch (e) {
+    if (e instanceof RouteDayError) redirect(`/inbox/route?error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  redirect(`/inbox/route/${id}`);
 }

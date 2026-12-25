@@ -21,7 +21,9 @@ module.exports = async ({ BASE, g, check }) => {
   const status = await g.getByRole('status').innerText().catch(() => '');
   check('RT2', 'Route day: Done moves on to a different next stop and offers Undo', after && after !== firstAddress && /Done ✓/.test(status) && /Undo/.test(status), `${firstAddress} → ${after}`);
 
-  await g.getByTestId('next-stop').getByRole('link', { name: 'No access' }).click();
+  // One tap saves it; the reason is added afterwards from the strip.
+  await g.getByTestId('next-stop').getByRole('button', { name: 'No access' }).click();
+  await g.getByRole('link', { name: 'Add a reason or photo' }).click();
   const form = g.getByTestId('no-access-form');
   await wait(form);
   await form.getByText('Refused').click();
@@ -37,6 +39,8 @@ module.exports = async ({ BASE, g, check }) => {
   await g.goto(`${BASE}/inbox/route`);
   if (!(await g.locator('textarea[name=list]').isVisible())) await g.getByTestId('new-list-fold').locator('summary').click();
   await g.locator('textarea[name=list]').fill('JN1, 14 Midmoor Road, SW12 0EN, AM\nJN2, 3 Ramsden Road, SW12 8QX, PM\n22 Nightingale Lane SW12 8TB 9-1');
+  // LC: with "check the list" on there's one step in between.
+  if (await g.getByTestId('check-list').count()) await g.getByTestId('check-list').click();
   await g.getByRole('button', { name: 'Plan my day' }).click();
   const made = await wait(g.getByTestId('next-stop'));
   const counts = made ? await g.getByTestId('route-counts').innerText() : '';

@@ -1,24 +1,31 @@
 import { notFound } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { dayLabel } from '@/domain/booking';
-import { londonDate, systemClock } from '@/domain/time';
+import { addDays } from '@/domain/rebook';
+import { londonDate, londonParts, systemClock } from '@/domain/time';
 import { isFeatureOn } from '@/server/features';
 import { listRouteDays } from '@/server/route-day';
 import { listContracts } from '@/server/contracts';
 import { JOB_TYPES } from '@/domain/route-day';
 import { requireEngineer } from '@/server/session';
+import { listHome } from '@/server/today';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
 import { FoldRow, Group, Row, primaryBtn } from '@/components/ui/grouped';
 import { createRouteDayAction } from './actions';
+import ListMaker from './list-maker';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Route day' };
 
 const field = 'mt-1 block min-h-12 w-full rounded-[12px] border-2 border-steel bg-white px-3 text-base';
 
+function DayRow({ d, today }: { d: Awaited<ReturnType<typeof listRouteDays>>[number]; today: string }) {
+  return <Row href={`/inbox/route/${d.id}`} title={`${d.day === today ? 'Today' : dayLabel(d.day)}${d.title ? ` · ${d.title}` : ''}`} sub={`${d.stops} stops`} value={d.left ? `${d.left} to go` : 'all finished ✓'} tone={d.left ? 'normal' : 'go'} />;
+}
+
 /** RD: Route day – today's (or any day's) list of addresses, and a new list in. */
-export default async function RouteDaysPage({ searchParams }: { searchParams: Promise<{ error?: string; day?: string }> }) {
-  const { error, day: askedDay } = await searchParams;
+export default async function RouteDaysPage({ searchParams }: { searchParams: Promise<{ error?: string; day?: string; new?: string }> }) {
+  const { error, day: askedDay, new: isNew } = await searchParams;
   const eng = await requireEngineer();
   if (!isFeatureOn(eng, 'routeDay')) notFound();
   const db = await getDb();
@@ -26,10 +33,37 @@ export default async function RouteDaysPage({ searchParams }: { searchParams: Pr
   const contracts = await listContracts(db, eng);
   const today = londonDate(systemClock.now());
   const forDay = askedDay && /^\d{4}-\d{2}-\d{2}$/.test(askedDay) ? askedDay : today;
+  const onDay = listHome(eng, forDay, today, forDay === today ? 'Today' : dayLabel(forDay));
+  const home = askedDay || onDay.tab === 'today' ? onDay : { back: { href: '/inbox/jobs', label: 'Diary' }, tab: 'jobs' as const };
+
+  if (isFeatureOn(eng, 'listCheck')) {
+    const now = systemClock.now();
+    // The contract on the last list is most likely the one for this list too.
+    const usual = contracts.find((c) => c.id === days[0]?.contractId) ?? contracts[0];
+    return (
+      <main className="mx-auto min-h-dvh max-w-lg pb-28">
+        <ListMaker
+          error={error} focus={isNew === '1'} today={today} tomorrow={addDays(today, 1)} asked={forDay === askedDay ? forDay : null}
+          afterNoon={londonParts(now).minutes >= 12 * 60} start={eng.basePostcode} contracts={contracts.map((c) => ({ id: c.id, name: c.name }))} contract={usual?.id ?? ''}
+          back={home.back}
+        >
+          {days.length > 0 && (
+            <Group title="Recent lists" testId="route-days-group">
+              <ul data-testid="route-days" className="divide-y divide-hairline">
+                {days.slice(0, 3).map((d) => <li key={d.id}><DayRow d={d} today={today} /></li>)}
+              </ul>
+              {days.length > 3 && <FoldRow title="Older lists" count={days.length - 3}><ul className="divide-y divide-hairline">{days.slice(3).map((d) => <li key={d.id}><DayRow d={d} today={today} /></li>)}</ul></FoldRow>}
+            </Group>
+          )}
+        </ListMaker>
+        <AppTabs eng={eng} active={home.tab} />
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title="Add a list of addresses" sub="A contractor’s list for one day, put in a sensible order" back={askedDay ? { href: `/inbox/jobs/day/${forDay}`, label: forDay === today ? 'Today' : dayLabel(forDay) } : { href: '/inbox/jobs', label: 'Diary' }} />
+      <AppHeader title="Add a list of addresses" sub="A contractor’s list for one day, put in a sensible order" back={home.back} />
       {error && <p role="alert" className="mx-4 mt-4 rounded-[12px] bg-alarm-soft p-3 font-bold text-alarm">{error}</p>}
 
       {days.length > 0 && (
@@ -37,7 +71,7 @@ export default async function RouteDaysPage({ searchParams }: { searchParams: Pr
           <ul data-testid="route-days" className="divide-y divide-steel/70">
             {days.map((d) => (
               <li key={d.id}>
-                <Row href={`/inbox/route/${d.id}`} title={`${d.day === today ? 'Today' : dayLabel(d.day)}${d.title ? ` · ${d.title}` : ''}`} sub={`${d.stops} stops`} value={d.left ? `${d.left} to go` : 'all finished ✓'} tone={d.left ? 'normal' : 'go'} />
+                <DayRow d={d} today={today} />
               </li>
             ))}
           </ul>
@@ -45,7 +79,7 @@ export default async function RouteDaysPage({ searchParams }: { searchParams: Pr
       )}
 
       <Group>
-        <FoldRow testId="new-list-fold" title={`New list for ${forDay === today ? 'today' : dayLabel(forDay)}`} sub="Paste the addresses or pick a file" open={days.length === 0 || !!error}>
+        <FoldRow testId="new-list-fold" title={`New list for ${forDay === today ? 'today' : dayLabel(forDay)}`} sub="Paste the addresses or pick a file" open={days.length === 0 || !!error || isNew === '1'}>
           <div className="px-4 pt-3">
             <p className="text-[15px] text-dim">Paste the addresses, one per line, or pick the CSV or text file you were sent. Put <b>AM</b> or <b>PM</b> (or 9-1 / 1-6) anywhere on a line.</p>
           </div>
@@ -81,7 +115,7 @@ export default async function RouteDaysPage({ searchParams }: { searchParams: Pr
           </form>
         </FoldRow>
       </Group>
-      <AppTabs eng={eng} active="jobs" />
+      <AppTabs eng={eng} active={home.tab} />
     </main>
   );
 }

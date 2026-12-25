@@ -188,7 +188,7 @@ export async function snoozeEnquiry(db: Db, engId: string, id: string, clock: Cl
 export async function callBack(db: Db, p: Providers, eng: Engineer, id: string) {
   const e = await mustGet(db, eng.id, id);
   if (!e.customerPhone) throw new Error('This customer has no number to call back');
-  await p.telephony.startBridgedCall({ engineerMobile: eng.mobileNumber, customer: e.customerPhone, callerId: eng.businessNumber, enquiryId: e.id });
+  await p.telephony.startBridgedCall({ engineerMobile: eng.mobileNumber, customer: e.customerPhone, callerId: eng.businessNumber, enquiryId: e.id, engineerId: eng.id });
 }
 
 export async function canAccessFile(db: Db, engId: string, key: string): Promise<boolean> {
