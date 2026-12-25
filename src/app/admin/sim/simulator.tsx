@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fromZonedTime } from 'date-fns-tz';
 import type { SimStep } from '@/lib/twiml-read';
-import { clearOutbox, listOutbox, runCron, simAnswerBridge, simCallStatus, simRecord, simRecordAudio, simSms, simVoice, type OutboxRow, type SimResult } from './actions';
+import { clearOutbox, listOutbox, runCron, simAnswerBridge, simCallStatus, simRecord, simRecordAudio, simSms, simVoice, simWhatsApp, type OutboxRow, type SimResult } from './actions';
 import { beep, recordVoicemail, speak, stopSpeaking, testSpeech, voiceSupport, type VoicemailRecording } from './browser-voice';
 
-interface Eng { id: string; slug: string; name: string; number: string; mobile: string }
+interface Eng { id: string; slug: string; name: string; number: string; mobile: string; whatsapp?: boolean }
 
 const CALLERS = [
   { label: 'Mobile 07700 900555', value: '+447700900555' },
@@ -45,6 +45,9 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
   const [words, setWords] = useState('');
   const [busy, setBusy] = useState(false);
   const [smsBody, setSmsBody] = useState('');
+  const [waBody, setWaBody] = useState('');
+  const [waPhoto, setWaPhoto] = useState<File | null>(null);
+  const waPhotoRef = useRef<HTMLInputElement>(null);
   const [outbox, setOutbox] = useState<OutboxRow[]>([]);
   const [cronResult, setCronResult] = useState('');
   const [voiceMode, setVoiceMode] = useState(false);
@@ -231,6 +234,18 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
     setSmsBody('');
   });
 
+  const sendWhatsApp = () => run(async () => {
+    if (!eng || (!waBody.trim() && !waPhoto)) return;
+    const form = new FormData();
+    form.set('from', from); form.set('to', eng.number); form.set('body', waBody);
+    if (now) form.set('now', now);
+    if (waPhoto) form.set('photo', waPhoto);
+    const res = await simWhatsApp(form);
+    if (!res.ok) throw new Error(res.error ?? 'Could not send');
+    setWaBody(''); setWaPhoto(null);
+    if (waPhotoRef.current) waPhotoRef.current.value = '';
+  });
+
   const answerBridge = (row: OutboxRow) => run(async () => {
     const p = row.payload as { enquiryId: string; callerId: string; customer: string };
     const res = await simAnswerBridge(p.enquiryId, p.callerId, now);
@@ -328,6 +343,17 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
           <button disabled={busy || !smsBody.trim()} onClick={sendSms} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-40">Send text from {from}</button>
         </div>
 
+        {eng?.whatsapp && (
+          <div className="rounded-xl border border-green-300 p-4 space-y-2" data-testid="sim-whatsapp">
+            <h2 className="font-semibold">Customer sends a WhatsApp</h2>
+            <textarea aria-label="Inbound WhatsApp" className="w-full rounded border p-2" rows={2} value={waBody} onChange={(e) => setWaBody(e.target.value)} placeholder="e.g. Boiler says F28, no heating. SE13 5AB" />
+            <label className="block text-sm">Photo (optional)
+              <input ref={waPhotoRef} type="file" accept="image/*" aria-label="WhatsApp photo" className="mt-1 block w-full text-sm" onChange={(e) => setWaPhoto(e.target.files?.[0] ?? null)} />
+            </label>
+            <button disabled={busy || (!waBody.trim() && !waPhoto)} onClick={sendWhatsApp} className="rounded-lg bg-green-700 px-4 py-2 text-white disabled:opacity-40">Send WhatsApp from {from}</button>
+          </div>
+        )}
+
         <div className="rounded-xl border p-4 space-y-2">
           <h2 className="font-semibold">Scheduled jobs</h2>
           <div className="flex gap-2">
@@ -349,7 +375,12 @@ export default function Simulator({ engineers, initialEngineerId }: { engineers:
           {outbox.map((row) => {
             const p = row.payload as Record<string, string>;
             const time = new Date(row.createdAt).toLocaleTimeString('en-GB', { timeZone: 'Europe/London' });
-            return row.kind === 'sms' ? (
+            return row.kind === 'sms' && p.channel === 'whatsapp' ? (
+              <li key={row.id} className="rounded-lg bg-green-50 p-3 text-sm" data-testid="outbox-whatsapp">
+                <div className="text-xs text-slate-500">🟢 WhatsApp {time} · from {p.from} → <b>{p.to}</b></div>
+                <div className="whitespace-pre-wrap break-words">{p.body}</div>
+              </li>
+            ) : row.kind === 'sms' ? (
               <li key={row.id} className="rounded-lg bg-slate-50 p-3 text-sm">
                 <div className="text-xs text-slate-500">💬 SMS {time} · from {p.from} → <b>{p.to}</b></div>
                 <div className="whitespace-pre-wrap break-words">{p.body}</div>

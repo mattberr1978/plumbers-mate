@@ -231,6 +231,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  whatsapp: {
+    label: 'WhatsApp in the simulator',
+    description: 'Demo only: the phone simulator can send a WhatsApp message (words and an optional photo) as a customer. It lands in the inbox like a text, labelled WhatsApp, with the photo attached, and replies to it show as WhatsApp in the outbox. No real WhatsApp connection.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

@@ -44,6 +44,7 @@ function InboxRowItem({ r }: { r: InboxRow }) {
           {r.seenBefore && <span className="block truncate text-sm font-bold text-ochre-ink" data-testid="seen-before">{seenBeforeNote(r.seenBefore)}</span>}
           <span className="mt-0.5 flex items-center gap-x-2.5 overflow-hidden text-[13px] whitespace-nowrap text-dim">
             <FlagBadges flags={flags} />
+            {r.whatsapp && <span className="shrink-0 font-semibold text-van" data-testid="whatsapp-label">WhatsApp</span>}
             {r.outcode && <span className="truncate">{r.outcode}{r.areaName ? ` ${r.areaName}` : ''}</span>}
             <span className="shrink-0">{whenLabel(r.createdAt)}</span>
           </span>
@@ -99,6 +100,7 @@ function GroupRow({ r }: { r: InboxRow }) {
           )}
           <span className="mt-0.5 flex items-center gap-x-2 overflow-hidden text-[13px] whitespace-nowrap text-dim">
             <FlagBadges flags={flags} />
+            {r.whatsapp && <span className="shrink-0 font-semibold text-van" data-testid="whatsapp-label">WhatsApp</span>}
             {r.outcode && <span className="truncate">{r.outcode}{r.areaName ? ` ${r.areaName}` : ''}</span>}
             <span className="shrink-0">{whenLabel(r.createdAt)}</span>
           </span>
