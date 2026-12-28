@@ -8,9 +8,15 @@ import type { Providers } from '@/providers';
 import { isFeatureOn } from './features';
 import { getEnquiry, sendCustomerSms } from './enquiries';
 import { render } from './templates';
+import { landlordVisitsOn, visitExtras } from './visit';
+import { visitList, visitMinutes } from '@/domain/visit';
 
 /** `minutes`: how long an exact-time visit takes, if not the job type's usual length (J2: a boiler quote is a look round). */
-export interface BookingInput { date: string; slot: BookingSlot; time?: string | null; minutes?: number | null }
+export interface BookingInput {
+  date: string; slot: BookingSlot; time?: string | null; minutes?: number | null;
+  /** C7: the landlord's other properties on the same visit. Left out = keep what the booking already has. */
+  extraPropertyIds?: string[] | null;
+}
 
 /** The live booking for an enquiry, if any. Only call this while the bookIt feature is on. */
 export async function activeBooking(db: Db, engId: string, enquiryId: string): Promise<Booking | null> {
@@ -51,11 +57,15 @@ export async function bookEnquiry(db: Db, p: Providers, eng: Engineer, enquiryId
   if (!e) throw new Error('Enquiry not found');
   const now = clock.now();
   check(input, now);
-  const { start, end } = bookingWindow(input.date, input.slot, e.jobType, input.time, input.minutes);
+  const existing = await activeBooking(db, eng.id, enquiryId);
+  // C7: several of a landlord's properties on one visit take longer (per-property length × count).
+  const several = landlordVisitsOn(eng);
+  const extras = !several ? null : input.extraPropertyIds ? await visitExtras(db, eng, e, input.extraPropertyIds) : existing?.extraProperties ?? [];
+  const minutes = input.minutes ?? (extras ? visitMinutes(e.jobType, extras.length + 1) : null);
+  const { start, end } = bookingWindow(input.date, input.slot, e.jobType, input.time, minutes);
   if (end <= now) throw new Error('That time has already gone');
   const exactTime = input.slot === 'exact' ? input.time! : null;
-  const values = { bookedDate: input.date, slot: input.slot, exactTime, startAt: start, endAt: end, updatedAt: now, reminderSentAt: null };
-  const existing = await activeBooking(db, eng.id, enquiryId);
+  const values = { bookedDate: input.date, slot: input.slot, exactTime, startAt: start, endAt: end, updatedAt: now, reminderSentAt: null, ...(extras ? { extraProperties: extras } : {}) };
   const row = await withTenant(db, eng.id, async (tx) => {
     const [b] = existing
       ? await tx.update(bookings).set(values).where(eq(bookings.id, existing.id)).returning()
@@ -63,7 +73,15 @@ export async function bookEnquiry(db: Db, p: Providers, eng: Engineer, enquiryId
     await tx.update(enquiries).set({ status: 'booked', snoozedUntil: null, updatedAt: now }).where(eq(enquiries.id, enquiryId));
     return b;
   });
-  if (opts.text !== false) await sendCustomerSms(db, p, eng, e, 'booking_confirm', render(eng, 'bookingConfirm', { day: dayLabel(row.bookedDate), slot: slotWord(row.slot, row.exactTime) }));
+  if (opts.text !== false) {
+    let body = render(eng, 'bookingConfirm', { day: dayLabel(row.bookedDate), slot: slotWord(row.slot, row.exactTime) });
+    // C7: one text to the landlord listing every address on the visit.
+    if (several && row.extraProperties.length) {
+      const places = [...(e.address?.trim() ? [{ address: e.address, postcode: e.postcode }] : []), ...row.extraProperties];
+      body += ` ${row.extraProperties.length + 1} properties: ${visitList(places)}.`;
+    }
+    await sendCustomerSms(db, p, eng, e, 'booking_confirm', body);
+  }
   return row;
 }
 

@@ -79,3 +79,11 @@ export function fitWords(b: { extra: number | null; after: string | null; before
   const drive = b.extra !== null && b.jobsThatDay > 0 ? (b.extra <= 2 ? ' · on your way – hardly any extra driving' : ` · about +${b.extra} min extra driving`) : '';
   return where + drive;
 }
+
+/** C7: a hidden field that says "the properties list was on this form", so unticking them all takes them off the visit. */
+export const VISIT_ASKED = 'visitAsked';
+
+/** C7: the landlord's other properties Gary ticked; undefined when the form had no list (keep what's booked). */
+export function visitTicks(form: FormData): string[] | undefined {
+  return form.get(VISIT_ASKED) ? form.getAll('visitProperty').map(String) : undefined;
+}

@@ -16,7 +16,9 @@ import { AppHeader } from '@/components/inbox/tabs';
 import BookSummary from './book-summary';
 import DayJobs from './day-jobs';
 import { Step, TimeChips, WeekStrip } from './pieces';
-import { bookingDefault, dayStart, dayTiles, fitWords } from './booking-ui';
+import { bookingDefault, dayStart, dayTiles, fitWords, VISIT_ASKED } from './booking-ui';
+import { visitChoices } from '@/server/visit';
+import { MAX_VISIT_PROPERTIES, perPropertyMinutes } from '@/domain/visit';
 import { FoldRow, Group, Row, StaticRow } from '@/components/ui/grouped';
 import { inboxLabel } from '@/server/inbox';
 import { jobsByDate, slotsByDay } from '@/server/suggest';
@@ -60,6 +62,9 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   const { saved, match, prefill } = await bookingWho(db, eng, id);
   const askWho = !saved && !!prefill;
   const finder = isFeatureOn(eng, 'addressFinder');
+  // C7: the landlord's other properties that can go on the same visit (empty when the feature is off).
+  const visitList = await visitChoices(db, eng, id);
+  const ticked = new Set((current?.extraProperties ?? []).map((x) => x.propertyId));
 
   const usual = defaultSlot(e.jobType);
   const pre = bookingDefault({ picked, pickedTime, current: current ? { bookedDate: current.bookedDate, slot: current.slot as BookingSlot, exactTime: current.exactTime } : null, best: fits.byDate, top: suggestions[0] ?? null, usual, start: dayStart(eng.settings) });
@@ -120,6 +125,25 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           )}
           <StaticRow testId="book-what" title={inboxLabel(e.jobType, e.source)} value={length} />
         </Group>
+
+        {visitList.length > 0 && (
+          <Group testId="visit-properties" footer={`Same visit, up to ${MAX_VISIT_PROPERTIES} in all – about ${perPropertyMinutes(e.jobType)} min each. One text lists every address.`}>
+            <input type="hidden" name={VISIT_ASKED} value="1" />
+            <FoldRow testId="visit-add" title="Add another property" sub={e.address ? `As well as ${e.address}` : undefined} open={ticked.size > 0} count={ticked.size || undefined}>
+              <div className="divide-y divide-hairline">
+                {visitList.map((v) => (
+                  <label key={v.propertyId} className="flex min-h-[52px] cursor-pointer items-center gap-3 px-4 py-2" data-testid="visit-property">
+                    <input type="checkbox" name="visitProperty" value={v.propertyId} defaultChecked={ticked.has(v.propertyId)} className="size-6 shrink-0 accent-van" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[17px] font-semibold text-van">{v.address}</span>
+                      {v.postcode && <span className="block text-[15px] text-dim">{v.postcode}</span>}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </FoldRow>
+          </Group>
+        )}
 
         {showFits && (
           <Group title={`Best fits${e.postcode ? ` for ${e.postcode}` : ''}`} testId="suggestions" footer={e.postcode ? undefined : 'No postcode yet, so these just fill the first gaps.'}>

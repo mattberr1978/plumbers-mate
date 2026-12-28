@@ -22,6 +22,8 @@ import { wholePostcode } from './addresses';
 import { isFeatureOn } from './features';
 import { dayRoute, minutesGrid, pointsFor, SAME_POSTCODE_MINUTES } from './geo';
 import { roundsOf } from './rounds';
+import { propertiesWord } from '@/domain/visit';
+import { landlordVisitsOn } from './visit';
 import { offerVisitNow } from './round-offers';
 
 /** Assumed: "Tidy the order" only shows when it saves at least this many minutes of driving. */
@@ -47,6 +49,8 @@ export interface RoundStop {
   movable: boolean;
   /** AP2: the job's been marked Job complete. */
   done: boolean;
+  /** C7: "4 properties" when several of a landlord's properties are on one visit. */
+  many?: string | null;
 }
 
 export interface RoundDay {
@@ -81,10 +85,11 @@ export async function dayTitle(p: Pick<Providers, 'postcodes'>, _eng: Engineer, 
   return [dayLabel(date), names.join(' & ')].filter(Boolean).join(' · ');
 }
 
-interface Raw { bookingId: string; name: string; address: string; postcode: string | null; time: string | null; exactTime: string | null; phone: string | null; href: string; movable: boolean; done: boolean; endAt: Date }
+interface Raw { many?: string | null; bookingId: string; name: string; address: string; postcode: string | null; time: string | null; exactTime: string | null; phone: string | null; href: string; movable: boolean; done: boolean; endAt: Date }
 
 /** That day's visits and jobs (booked and pencilled in), in booked-time order. */
 async function visitsOn(db: Db, eng: Engineer, date: string): Promise<Raw[]> {
+  const several = landlordVisitsOn(eng);
   return withTenant(db, eng.id, async (tx) => {
     const rows = await tx.select({ b: bookings, e: enquiries, d: documents }).from(bookings)
       .leftJoin(enquiries, eq(bookings.enquiryId, enquiries.id))
@@ -99,7 +104,7 @@ async function visitsOn(db: Db, eng: Engineer, date: string): Promise<Raw[]> {
       const time = cap(slotWord(b.slot, b.exactTime));
       if (e) {
         const address = [e.address, e.postcode].filter(Boolean).join(', ') || e.areaName || '';
-        return { bookingId: b.id, name: e.customerName ?? 'Customer', address, postcode: wholePostcode(e.postcode ?? '') ?? postcodeIn(e.address ?? ''), time, exactTime: b.exactTime, phone: e.customerPhone, href: `/inbox/${e.id}`, movable: false, done: e.status === 'done', endAt: b.endAt };
+        return { many: several ? propertiesWord(b.extraProperties.length + 1) : null, bookingId: b.id, name: e.customerName ?? 'Customer', address, postcode: wholePostcode(e.postcode ?? '') ?? postcodeIn(e.address ?? ''), time, exactTime: b.exactTime, phone: e.customerPhone, href: `/inbox/${e.id}`, movable: false, done: e.status === 'done', endAt: b.endAt };
       }
       const address = (gsrFromContent(d!.content)?.propertyAddress || d!.propertyAddress || '').trim();
       return {
@@ -180,7 +185,7 @@ export async function roundDay(db: Db, p: Pick<Providers, 'geo' | 'postcodes'>, 
     if (leg === null) complete = false; else total += leg;
     return {
       n: i + 1, bookingId: r.bookingId, name: r.name, address: r.address, postcode: r.postcode, time: r.time, point: stopPoints[i], legMinutes: leg,
-      directionsUrl: directionsLink(r.address || r.postcode || ''), callUrl: r.phone ? callLink(r.phone) : null, href: r.href, movable: r.movable, done: r.done,
+      directionsUrl: directionsLink(r.address || r.postcode || ''), callUrl: r.phone ? callLink(r.phone) : null, href: r.href, movable: r.movable, done: r.done, many: r.many,
     };
   });
   const plan = isFeatureOn(eng, 'serviceRounds') ? tidyPlan(raw, nodes, grid) : null;
