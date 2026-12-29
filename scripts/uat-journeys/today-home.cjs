@@ -117,8 +117,11 @@ module.exports = async ({ BASE, b, sim, check, setCaller, setTime, text }) => {
   check('TD8', 'Contract jobs all done: Today moves on to his own jobs (or the day is done), and the contractor’s row shows what it earned and opens the tally',
     (stateAfter === 'finished' || kindAfter === 'private') && finishedAll(rowText) && /£\d/.test(rowText) && /^\/inbox\/route\/[0-9a-f-]{36}\/tally$/.test(on), JSON.stringify({ stateAfter, kindAfter, rowText, on, taps }));
 
-  // TD9 – undo one and it's back on the day, not done.
-  await g.goto(`${BASE}${last}`);
+  // TD9 – undo one and it's back on the day, not done. (Picked from the day page: the last stop tapped above may have
+  // moved on to the tally, so its link isn't a reliable way back.)
+  await g.goto(dayUrl);
+  const doneJob = await g.getByTestId('contract-job').filter({ hasText: 'Done ✓' }).first().locator('a').first().getAttribute('href');
+  await g.goto(`${BASE}${doneJob}`);
   await g.locator('form:has(input[name=status][value=todo]) button').click();
   await wait(g.getByText('To do', { exact: true }).first());
   await g.goto(dayUrl);
