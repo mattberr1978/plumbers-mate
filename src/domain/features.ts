@@ -219,6 +219,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  oneDay: {
+    label: 'One day, one list of jobs',
+    description: 'A day is one list: his own jobs and the jobs off a contractor\u2019s list together, in the order he\u2019ll get to them, each tagged Private or with the contractor\u2019s name. Contract jobs can start a gas safety record in one tap.',
+    demo: true,
+    live: false,
+  },
   listCheck: {
     label: 'Check the list before it\u2019s planned',
     description: 'Paste the contractor\u2019s message as it came. Gary sees each job it found, fixes anything unsure, then plans the day. Tenant names and phone numbers are left out. Needs Route day.',

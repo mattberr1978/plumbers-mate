@@ -3,6 +3,8 @@
  * service days): each says where its jobs are ("Lee & Eltham"), lists its jobs and visits in time order, plus any
  * list of addresses (Route day) for that date. Tapping a day opens its day page; tapping a job opens the job or visit.
  */
+import { getContract } from './contracts';
+import { isFeatureOn } from './features';
 import type { Db } from '@/db/client';
 import type { Engineer } from '@/db/schema';
 import { bookingDays } from '@/domain/booking';
@@ -25,7 +27,9 @@ export interface DiaryDay {
   /** Visits a day takes (Your days setting). */
   perDay: number;
   jobs: JobRow[];
-  lists: { id: string; title: string; total: number; left: number }[];
+  lists: { id: string; title: string; total: number; left: number; /** oneDay: the contractor's name, shown as the jobs' tag. */ tag?: string }[];
+  /** oneDay: every job on the day, own and contract. */
+  total?: number;
   /** A working day with nothing on it yet (shown as a slim "free" row to book into), or why it's off. */
   free?: 'free' | 'bank_holiday' | 'away';
 }
@@ -47,12 +51,15 @@ export async function diaryDays(db: Db, _p: Pick<Providers, 'postcodes'>, eng: E
     listJobs(db, eng, clock, { pencilled: true, range }),
     listRouteDays(db, eng, 60),
   ]);
+  const one = isFeatureOn(eng, 'oneDay');
+  const names = new Map<string, string>();
+  if (one) for (const id of new Set(lists.flatMap((l) => (l.contractId ? [l.contractId] : [])))) names.set(id, (await getContract(db, eng, id))?.name ?? '');
   const perDay = roundsOf(eng).perDay;
   const out: DiaryDay[] = [];
   for (const [i, d] of days.entries()) {
     const jobs = [...(booked.find((x) => x.date === d.value)?.jobs ?? []), ...(pencilled.find((x) => x.date === d.value)?.jobs ?? [])]
       .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
-    const dayLists = lists.filter((l) => l.day === d.value).map((l) => ({ id: l.id, title: l.title, total: l.stops, left: l.left }));
+    const dayLists = lists.filter((l) => l.day === d.value).map((l) => ({ id: l.id, title: l.title, total: l.stops, left: l.left, ...(one ? { tag: (l.contractId && names.get(l.contractId)) || l.title || 'Contract list' } : {}) }));
     const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.label;
     if (!jobs.length && !dayLists.length) {
       // An empty working day is still shown – slim, so Gary can book straight into it. Days off aren't shown.
@@ -62,7 +69,7 @@ export async function diaryDays(db: Db, _p: Pick<Providers, 'postcodes'>, eng: E
       out.push({ date: d.value, label, areas: null, perDay, jobs: [], lists: [], free: why });
       continue;
     }
-    out.push({ date: d.value, label, areas: areasOf(jobs), perDay, jobs, lists: dayLists });
+    out.push({ date: d.value, label, areas: areasOf(jobs), perDay, jobs, lists: dayLists, ...(one ? { total: jobs.length + dayLists.reduce((n, l) => n + l.total, 0) } : {}) });
   }
   return out;
 }

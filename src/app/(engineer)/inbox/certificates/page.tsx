@@ -8,6 +8,8 @@ import { noticeFromContent } from '@/domain/warning';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { JobTag } from '@/components/inbox/day-job';
+import { contractOf } from '@/server/certificates';
 import { startNoticeAction } from './notice-actions';
 import { Group, Row, FoldRow, primaryBtn, secondaryBtn, plainBtn } from '@/components/ui/grouped';
 import { unfinishedRecords } from '@/server/layout-hubs';
@@ -45,7 +47,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
     return (
       <Row
         href={todo?.href ?? `/inbox/certificates/${d.id}`}
-        title={`${(d.propertyAddress || 'Address to add').split(',')[0]} · ${d.customerName}`}
+        title={contractOf(d) ? <span className="flex min-w-0 items-center gap-2"><span className="truncate">{(d.propertyAddress || 'Address to add').split(',')[0]}</span><JobTag tag={contractOf(d)!.name} /></span> : `${(d.propertyAddress || 'Address to add').split(',')[0]} · ${d.customerName}`}
         sub={todo ? `${d.number} · ${todo.missing}` : `${d.number}${r ? ` · ${KIND_LABEL[kindOf(r)]}` : ''}${r?.replaces ? ` · corrects ${r.replaces}` : ''}`}
         value={d.status === 'void' ? <span className="line-through">{STATUS[d.status]}</span> : d.status === 'draft' ? <span className="font-semibold text-alarm">{STATUS[d.status]}</span> : STATUS[d.status]}
       />
