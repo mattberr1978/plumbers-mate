@@ -8,6 +8,8 @@ import { noticesForRecord } from '@/server/notices';
 import { isFeatureOn } from '@/server/features';
 import { requireEngineer } from '@/server/session';
 import { AppHeader, AppTabs } from '@/components/inbox/tabs';
+import { JobTag } from '@/components/inbox/day-job';
+import { contractOf } from '@/server/certificates';
 import { PLACES } from '../../back';
 import { copyApplianceAction, removeApplianceAction } from '../actions';
 import { startNoticeAction } from '../notice-actions';
@@ -32,7 +34,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const base = `/inbox/certificates/${doc.id}`;
   return (
     <main className="mx-auto min-h-dvh max-w-lg pb-28">
-      <AppHeader title={doc.number} sub={KIND_LABEL[kind]} back={PLACES.records} />
+      <AppHeader title={doc.number} sub={contractOf(doc) ? <span className="flex flex-wrap items-center gap-x-2"><span>{KIND_LABEL[kind]}</span><JobTag tag={contractOf(doc)!.name} testId="record-contract" />{contractOf(doc)!.ref && <span>Job {contractOf(doc)!.ref}</span>}</span> : KIND_LABEL[kind]} back={PLACES.records} />
       <div className="space-y-3 px-[18px] pt-4">
         {error && <p role="alert" className="rounded-[12px] bg-white p-4 font-semibold text-alarm">{error}</p>}
         {!biz && <p className="rounded-[12px] bg-white p-4">Before you can send it, <Link href="/inbox/settings/business/start" className="font-bold underline">fill in your business details</Link>. They go at the top of the record.</p>}
