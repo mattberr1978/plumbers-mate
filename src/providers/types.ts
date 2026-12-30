@@ -1,8 +1,9 @@
 import type { ReadSurvey } from '@/domain/survey';
 import type { Point } from '@/domain/route';
 
-/** `kind` lets the live spend guard give log-in codes and gas alerts their own limits. */
-export interface SmsMessage { from: string; to: string; body: string; kind?: string }
+/** `kind` lets the live spend guard give log-in codes and gas alerts their own limits.
+ *  channel 'whatsapp' (F1): a reply to a WhatsApp enquiry; left out for ordinary texts. */
+export interface SmsMessage { from: string; to: string; body: string; kind?: string; channel?: 'whatsapp' }
 export interface Messenger { send(msg: SmsMessage): Promise<{ sid: string }> }
 
 export interface EmailMessage { to: string; subject: string; body: string }

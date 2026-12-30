@@ -3,6 +3,8 @@ import { fixedClock, systemClock, type Clock } from '@/domain/time';
 import type { Providers } from '@/providers';
 import { handleInboundSms } from './sms';
 import { VOICE_HANDLERS } from './voice';
+import { handleInboundWhatsApp } from './whatsapp';
+import type { Photo } from './install';
 
 /*
  * The phone simulator calls the same handlers Twilio's webhooks hit, but directly in-process,
@@ -23,4 +25,9 @@ export async function simulateVoice(db: Db, p: Providers, path: string, params: 
 
 export async function simulateSms(db: Db, p: Providers, msg: { From: string; To: string; Body: string }, nowIso: string | null): Promise<void> {
   await handleInboundSms(db, p, new URLSearchParams({ ...msg, MessageSid: `SMsim_${crypto.randomUUID()}` }), clockFor(nowIso));
+}
+
+/** F1: the customer sends a WhatsApp message (words and optional photos). False when the whatsapp feature is off. */
+export async function simulateWhatsApp(db: Db, p: Providers, msg: { From: string; To: string; Body: string; photos?: Photo[] }, nowIso: string | null): Promise<boolean> {
+  return handleInboundWhatsApp(db, p, { from: msg.From, to: msg.To, body: msg.Body, photos: msg.photos, sid: `WAsim_${crypto.randomUUID()}` }, clockFor(nowIso));
 }

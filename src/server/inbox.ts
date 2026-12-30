@@ -45,6 +45,8 @@ export interface InboxRow {
   fault: string | null;
   /** A lockout / no-flame / low-pressure code: sorted with the no-heat jobs. Always false while faultCodes is off. */
   faultNoHeat: boolean;
+  /** F1: came in on WhatsApp (only possible while the whatsapp feature is on). */
+  whatsapp: boolean;
   /** N2 (withWaiting only): put off with Later, or called back and waiting for their photos – listed under Waiting on them. */
   waiting?: boolean;
 }
@@ -59,7 +61,7 @@ export function enquiryFault(eng: Engineer, e: { transcript: string | null; boil
   return { match, line: faultLine(match), copy: faultCopyText(match), noHeat: faultMeansNoHeat(match, e.transcript) };
 }
 
-const SOURCE_LABELS: Record<EnquirySource, string> = { missed_call: 'Missed call', call: 'Voicemail', sms: 'Text message', web_form: 'Website enquiry', manual: 'Added by you' };
+const SOURCE_LABELS: Record<EnquirySource, string> = { missed_call: 'Missed call', call: 'Voicemail', sms: 'Text message', web_form: 'Website enquiry', manual: 'Added by you', whatsapp: 'WhatsApp message' };
 
 /** What the job is, or failing that, how it came in – never "not sure". */
 /** Short enough to fit one line on a phone. */
@@ -115,6 +117,7 @@ export async function listInbox(db: Db, engId: string, clock: Clock, opts: { wit
       seenBefore: repeats.get(e.id) ?? null,
       fault: fault?.line ?? null,
       faultNoHeat: !!fault?.noHeat,
+      whatsapp: e.source === 'whatsapp',
       ...(opts.withWaiting ? { waiting: waitingIds.has(e.id) } : {}),
     };
   });
