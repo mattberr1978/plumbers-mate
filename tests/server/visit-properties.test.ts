@@ -9,6 +9,7 @@ import { addProperty, createCustomer } from '@/server/customers';
 import { listJobs } from '@/server/jobs';
 import { visitChoices } from '@/server/visit';
 import { roundDay } from '@/server/round-day';
+import { oneDayView } from '@/server/day-jobs';
 import { insertEngineer } from '../helpers';
 
 const WED = fixedClock('2026-12-02T10:00:00Z');
@@ -62,6 +63,14 @@ describe('several properties, one visit – on', () => {
     expect(day.jobs[0].many).toBe('4 properties');
     const stops = (await roundDay(db, p, eng, '2026-12-03', WED)).stops;
     expect(stops[0].many).toBe('4 properties');
+  });
+
+  it('the one-list day page (oneDay) says "4 properties" too', async () => {
+    const both = await insertEngineer(db, { settings: { features: { bookIt: true, landlordVisits: true, oneDay: true } } });
+    const j = await landlordJob(both);
+    await bookEnquiry(db, p, both, j.e.id, { date: '2026-12-03', slot: 'morning', extraPropertyIds: [j.out[1].id, j.out[2].id, j.out[3].id] }, WED);
+    const view = await oneDayView(db, p, both, '2026-12-03', WED);
+    expect(view.jobs[0].sub).toMatch(/^4 properties · /);
   });
 
   it('one property books exactly as before', async () => {

@@ -77,7 +77,7 @@ export async function oneDayView(db: Db, p: Pick<Providers, 'geo' | 'postcodes'>
   const own: DayJob[] = (isFeatureOn(eng, 'bookIt') || isFeatureOn(eng, 'serviceRounds'))
     ? (await roundDay(db, p, eng, date, clock)).stops.map((s) => ({
       key: `b-${s.bookingId}`, kind: 'private', tag: PRIVATE_TAG, title: s.name,
-      sub: [s.time, firstLine(s.address) || s.postcode].filter(Boolean).join(' · '),
+      sub: [s.many, s.time, firstLine(s.address) || s.postcode].filter(Boolean).join(' · '),
       href: s.href, address: s.address, directionsUrl: s.directionsUrl, done: s.done, noAccess: false,
       at: minutesOf(s.time), slot: null, driveMinutes: s.legMinutes, point: s.point,
     }))
