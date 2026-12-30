@@ -10,6 +10,8 @@ import type { JobType } from '@/domain/route-day';
 import { RouteDayError, copyRouteDay, createRouteDay, getStop, markStop } from '@/server/route-day';
 import { dropMovedCopy } from '@/server/tally';
 import { requireEngineer } from '@/server/session';
+import { stopContext } from '@/server/day-jobs';
+import { startContractRecord } from '@/server/certificates';
 
 const MAX_FILE = 512 * 1024;
 
@@ -81,4 +83,15 @@ export async function copyRouteDayAction(dayId: string) {
     throw e;
   }
   redirect(`/inbox/route/${id}`);
+}
+
+/** oneDay: open (or start) the gas safety or service record for a contract job – one tap, no double entry. */
+export async function contractRecordAction(dayId: string, stopId: string) {
+  const eng = await requireEngineer();
+  const db = await getDb();
+  const s = await getStop(db, eng, stopId);
+  const ctx = await stopContext(db, eng, dayId);
+  if (!s || s.dayId !== dayId || !ctx) redirect('/inbox/jobs');
+  const doc = await startContractRecord(db, eng, { stopId, address: s.address, postcode: s.postcode, ref: s.ref, contractName: ctx.tag, kind: s.jobType === 'service' ? 'service' : 'landlord' }, systemClock);
+  redirect(`/inbox/certificates/${doc.id}`);
 }
