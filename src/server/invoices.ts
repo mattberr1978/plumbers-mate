@@ -5,7 +5,7 @@ import { withTenant } from '@/db/client';
 import { customers, documents, engineers, properties, type Document, type Engineer, type Property } from '@/db/schema';
 import { billingAddress, propertyAddress } from './customers';
 import { DEFAULT_BUSINESS } from '@/domain/business';
-import { AUTO_REMINDER_DAYS, DEFAULT_INVOICE_PREFIX, DEFAULT_QUICK_ITEMS, cleanInvoicePrefix, jobAddressToShow, dueDate, formatMoney, invoiceTotals, isOverdue, longDate, type InvoiceContent, type InvoiceLine, type QuickItem } from '@/domain/invoices';
+import { AUTO_REMINDER_DAYS, DEFAULT_INVOICE_PREFIX, DEFAULT_QUICK_ITEMS, cleanInvoicePrefix, jobAddressToShow, dueDate, formatMoney, invoiceTotals, isOverdue, lastPrices, longDate, type InvoiceContent, type LastPrice, type InvoiceLine, type QuickItem } from '@/domain/invoices';
 import type { Clock } from '@/domain/time';
 import { createDocument, getDocument, shareUrl, voidDocument } from './documents';
 import { isOptedOut, recordOutbound } from './enquiries';
@@ -23,9 +23,18 @@ function mustBeOn(eng: Engineer) {
 
 export const invoiceContent = (d: Document) => d.content as unknown as InvoiceContent;
 
-/** The quick-add buttons: Gary's own list if he has set one, else the assumed starting list. */
+/** The quick-add buttons: Gary's own list if he has set one, else the assumed starting list
+ *  (with travelPrices on, the starting list has no prices – he types them each time). */
 export async function quickItems(eng: Pick<Engineer, 'settings'>): Promise<QuickItem[]> {
-  return eng.settings.invoice?.quickItems ?? DEFAULT_QUICK_ITEMS;
+  const own = eng.settings.invoice?.quickItems;
+  if (own) return own;
+  return isFeatureOn(eng, 'travelPrices') ? DEFAULT_QUICK_ITEMS.map((q) => ({ ...q, pricePence: 0 })) : DEFAULT_QUICK_ITEMS;
+}
+
+/** I4: what Gary charged last time for each item (this customer first), from his own invoices. */
+export async function lastPricesFor(db: Db, eng: Pick<Engineer, 'id'>, customerId: string): Promise<Map<string, LastPrice>> {
+  const all = await withTenant(db, eng.id, (tx) => tx.select({ createdAt: documents.createdAt, status: documents.status, content: documents.content }).from(documents).where(eq(documents.type, 'invoice')));
+  return lastPrices(all, customerId);
 }
 
 /** The next invoice number to use is at least startNumber (to carry on from GasApp), else one more than the highest so far. */
