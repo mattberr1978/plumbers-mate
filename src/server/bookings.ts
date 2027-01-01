@@ -9,7 +9,7 @@ import { isFeatureOn } from './features';
 import { getEnquiry, sendCustomerSms } from './enquiries';
 import { render } from './templates';
 import { landlordVisitsOn, visitExtras } from './visit';
-import { visitList, visitMinutes } from '@/domain/visit';
+import { slotTooShort, visitList, visitMinutes } from '@/domain/visit';
 
 /** `minutes`: how long an exact-time visit takes, if not the job type's usual length (J2: a boiler quote is a look round). */
 export interface BookingInput {
@@ -62,6 +62,9 @@ export async function bookEnquiry(db: Db, p: Providers, eng: Engineer, enquiryId
   const several = landlordVisitsOn(eng);
   const extras = !several ? null : input.extraPropertyIds ? await visitExtras(db, eng, e, input.extraPropertyIds) : existing?.extraProperties ?? [];
   const minutes = input.minutes ?? (extras ? visitMinutes(e.jobType, extras.length + 1) : null);
+  // A named slot only blocks its own hours, so a visit that's longer than the slot is refused (not squeezed in).
+  const tooShort = extras?.length ? slotTooShort(input.slot, minutes) : null;
+  if (tooShort) throw new Error(tooShort);
   const { start, end } = bookingWindow(input.date, input.slot, e.jobType, input.time, minutes);
   if (end <= now) throw new Error('That time has already gone');
   const exactTime = input.slot === 'exact' ? input.time! : null;

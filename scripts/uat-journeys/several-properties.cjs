@@ -1,5 +1,6 @@
 // C7 Several properties, one visit: Gary adds a landlord gas check for Dele Okafor (demo landlord, three houses in Lee),
-// then on Book it ticks his other two houses. One visit, one text to the landlord listing all three, "3 properties" in the diary.
+// then on Book it ticks his other two houses. One visit, one text to the landlord listing all three, "3 properties" in the diary,
+// and Book it (to change it) says how long the whole visit takes.
 module.exports = async ({ BASE, g, check, textsTo }) => {
   const wait = (loc, timeout = 10000) => loc.waitFor({ timeout }).then(() => true, () => false);
   const chip = (name) => g.locator('label').filter({ hasText: new RegExp(`^${name}`) }).first().click();
@@ -33,6 +34,13 @@ module.exports = async ({ BASE, g, check, textsTo }) => {
   check('SP2', 'Several properties: one confirmation text to the landlord lists all three addresses',
     booked && t.length === 1 && /3 properties: /.test(last) && ['Taunton Road', 'Effingham Road', 'Leyland Road'].every((s) => last.includes(s)),
     last.slice(-140));
+
+  // Opening Book it again (to change it) says how long the whole visit takes: 3 × 45 min.
+  const jobId = (new URL(g.url()).pathname.match(/^\/inbox\/([^/]+)/) ?? [])[1];
+  await g.goto(`${BASE}/inbox/${jobId}/book`);
+  const what = g.getByTestId('book-what');
+  const len = (await wait(what)) ? ((await what.textContent()) ?? '') : '';
+  check('SP4', 'Several properties: changing the booking shows the whole visit\'s length', /about 2¼ hours – 3 properties/.test(len), len);
 
   const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
   await g.goto(`${BASE}/inbox/jobs/day/${tomorrow}`);

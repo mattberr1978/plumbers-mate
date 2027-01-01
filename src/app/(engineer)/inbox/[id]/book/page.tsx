@@ -18,7 +18,7 @@ import DayJobs from './day-jobs';
 import { Step, TimeChips, WeekStrip } from './pieces';
 import { bookingDefault, dayStart, dayTiles, fitWords, VISIT_ASKED } from './booking-ui';
 import { visitChoices } from '@/server/visit';
-import { MAX_VISIT_PROPERTIES, perPropertyMinutes } from '@/domain/visit';
+import { MAX_VISIT_PROPERTIES, perPropertyMinutes, visitLength, visitMinutes } from '@/domain/visit';
 import { FoldRow, Group, Row, StaticRow } from '@/components/ui/grouped';
 import { inboxLabel } from '@/server/inbox';
 import { jobsByDate, slotsByDay } from '@/server/suggest';
@@ -48,9 +48,14 @@ export default async function BookPage({ params, searchParams }: { params: Promi
 
   const timeLabels = Object.fromEntries(exactTimeOptions().map((t) => [t, formatHour(t)]));
   const lengthNote = installLengthNote(e.jobType);
+  // C7: the landlord's other properties that can go on the same visit (empty when the feature is off).
+  const visitList = await visitChoices(db, eng, id);
+  const ticked = new Set(visitList.length ? (current?.extraProperties ?? []).map((x) => x.propertyId) : []);
+  // Properties already on the visit make it longer: the "how long" row and the best fits use the whole visit.
+  const visitMins = ticked.size ? visitMinutes(e.jobType, ticked.size + 1) : null;
   // BS: what's already on each day, and the best few slots by driving.
   const jobs = await jobsByDate(db, eng, systemClock, id);
-  const { start: ws, end: we } = windowOf(days[0].value, 'exact', e.jobType, '09:00');
+  const { start: ws, end: we } = windowOf(days[0].value, 'exact', e.jobType, '09:00', visitMins);
   const fits = await slotsByDay(db, getProviders(db), eng, { postcode: e.postcode, length: Math.round((we.getTime() - ws.getTime()) / 60000), except: id }, systemClock);
   const suggestions = fits.top.slice(0, 3);
   // Days the job can't be suggested on (weekends, away…) shouldn't say "no gap": only the 14 tiles that are working days get a verdict.
@@ -62,16 +67,14 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   const { saved, match, prefill } = await bookingWho(db, eng, id);
   const askWho = !saved && !!prefill;
   const finder = isFeatureOn(eng, 'addressFinder');
-  // C7: the landlord's other properties that can go on the same visit (empty when the feature is off).
-  const visitList = await visitChoices(db, eng, id);
-  const ticked = new Set((current?.extraProperties ?? []).map((x) => x.propertyId));
 
   const usual = defaultSlot(e.jobType);
   const pre = bookingDefault({ picked, pickedTime, current: current ? { bookedDate: current.bookedDate, slot: current.slot as BookingSlot, exactTime: current.exactTime } : null, best: fits.byDate, top: suggestions[0] ?? null, usual, start: dayStart(eng.settings) });
   const preTile = pre.date && days.some((d) => d.value === pre.date) ? pre.date : null;
   const tiles = dayTiles(days, jobs);
   const minutes = Math.round((we.getTime() - ws.getTime()) / 60000);
-  const length = lengthNote ? `all day – ${lengthNote}` : minutes % 60 ? `about ${minutes} min` : `about ${minutes / 60} hour${minutes === 60 ? '' : 's'}`;
+  const length = visitMins ? `${visitLength(visitMins)} – ${ticked.size + 1} properties`
+    : lengthNote ? `all day – ${lengthNote}` : minutes % 60 ? `about ${minutes} min` : `about ${minutes / 60} hour${minutes === 60 ? '' : 's'}`;
   const whoLine = match ? { title: match.name, sub: `Saved customer${billingAddress(match) ? ` · ${billingAddress(match)}` : ''}` }
     : prefill?.firstName ? { title: [prefill.firstName, prefill.surname].filter(Boolean).join(' '), sub: 'New customer – saved as you book' }
     : { title: who, sub: 'Just booking it – not saved' };

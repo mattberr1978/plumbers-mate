@@ -57,6 +57,20 @@ describe('several properties, one visit – on', () => {
     expect(await withTenant(db, eng.id, (tx) => tx.select().from(bookings))).toHaveLength(1);
   });
 
+  it('a slot too short for the visit is refused with a plain message; a slot that fits books', async () => {
+    const more: Property[] = [];
+    for (const n of [5, 6, 7, 8, 9, 10]) more.push(await addProperty(db, eng, customerId, { address: `Flat ${n}, 4 Elm Road`, postcode: 'SE12 9XX', rented: true }));
+    const ten = [...flats.slice(1), ...more].map((f) => f.id);
+    await expect(bookEnquiry(db, p, eng, enquiryId, { date: '2026-12-03', slot: 'morning', extraPropertyIds: ten }, WED))
+      .rejects.toThrow('That’s about 7½ hours – pick All day or a start time');
+    expect(await texts()).toHaveLength(0);
+    expect(await activeBooking(db, eng.id, enquiryId)).toBeNull();
+    const b = await bookEnquiry(db, p, eng, enquiryId, { date: '2026-12-03', slot: 'allday', extraPropertyIds: ten }, WED);
+    expect(b.extraProperties).toHaveLength(9);
+    const m = await bookEnquiry(db, p, eng, enquiryId, { date: '2026-12-03', slot: 'morning', extraPropertyIds: [flats[1].id, flats[2].id, flats[3].id] }, WED);
+    expect(m.slot).toBe('morning');
+  });
+
   it('the diary and the day page say "4 properties"', async () => {
     await bookEnquiry(db, p, eng, enquiryId, { date: '2026-12-03', slot: 'morning', extraPropertyIds: [flats[1].id, flats[2].id, flats[3].id] }, WED);
     const [day] = await listJobs(db, eng, WED);
@@ -105,7 +119,7 @@ describe('several properties, one visit – on', () => {
     expect(ids).toHaveLength(10);
     await expect(bookEnquiry(db, p, eng, enquiryId, { date: '2026-12-03', slot: 'morning', extraPropertyIds: ids }, WED)).rejects.toThrow('Up to 10 properties on one visit');
     expect(await activeBooking(db, eng.id, enquiryId)).toBeNull();
-    const nine = await bookEnquiry(db, p, eng, enquiryId, { date: '2026-12-03', slot: 'morning', extraPropertyIds: ids.slice(0, 9) }, WED);
+    const nine = await bookEnquiry(db, p, eng, enquiryId, { date: '2026-12-03', slot: 'allday', extraPropertyIds: ids.slice(0, 9) }, WED);
     expect(nine.extraProperties).toHaveLength(9);
   });
 
