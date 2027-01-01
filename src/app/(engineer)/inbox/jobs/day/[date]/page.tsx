@@ -83,7 +83,7 @@ export default async function DayPage({ params, searchParams }: { params: Promis
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[17px] leading-snug font-semibold text-van">{s.name}</span>
                   <span className="block truncate text-[15px] leading-snug text-dim">
-                    {[s.time, s.address.split(',')[0] || s.postcode].filter(Boolean).join(' · ')}
+                    {[s.many, s.time, s.address.split(',')[0] || s.postcode].filter(Boolean).join(' · ')}
                     {!past && <> · <span data-testid="round-leg">{s.point === null ? 'no map point' : s.legMinutes === null ? '' : `${mins(s.legMinutes, about)} drive`}</span></>}
                   </span>
                 </span>

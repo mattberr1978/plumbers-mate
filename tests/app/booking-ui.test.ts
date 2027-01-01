@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookedLine, bookingDefault, dayStart, dayTiles, fitWords, usualKind, wantsText, TEXT_ASKED } from '@/app/(engineer)/inbox/[id]/book/booking-ui';
+import { bookedLine, bookingDefault, dayStart, dayTiles, fitWords, usualKind, visitTicks, wantsText, TEXT_ASKED, VISIT_ASKED } from '@/app/(engineer)/inbox/[id]/book/booking-ui';
 
 const form = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
 
@@ -64,5 +64,14 @@ describe('AP7 booking screens: shared rules', () => {
 
   it('the smile after booking', () => {
     expect(bookedLine('Tue 22 Dec, 9am')).toBe('Booked for Tue 22 Dec, 9am ✓');
+  });
+});
+
+describe('C7 – the properties ticked on Book it', () => {
+  it('reads the ticks only when the list was on the form; none ticked clears them', () => {
+    const f = (pairs: [string, string][]) => { const d = new FormData(); for (const [k, v] of pairs) d.append(k, v); return d; };
+    expect(visitTicks(f([]))).toBeUndefined();
+    expect(visitTicks(f([[VISIT_ASKED, '1']]))).toEqual([]);
+    expect(visitTicks(f([[VISIT_ASKED, '1'], ['visitProperty', 'a'], ['visitProperty', 'b']]))).toEqual(['a', 'b']);
   });
 });

@@ -121,7 +121,7 @@ function TodayRow({ j, phoneAppsOn }: { j: JobRow; phoneAppsOn: boolean }) {
           <Time when={j.when} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[17px] leading-snug font-semibold text-van">{j.name}</span>
-            <span className="block truncate text-[15px] leading-snug text-dim">{j.area?.split(',')[0] || j.jobLabel}</span>
+            <span className="block truncate text-[15px] leading-snug text-dim">{[j.many, j.area?.split(',')[0] || j.jobLabel].filter(Boolean).join(' · ')}</span>
           </span>
           <span aria-hidden className="shrink-0 pr-2 text-[20px] leading-none text-steel">›</span>
         </Link>
@@ -176,7 +176,7 @@ function DayGroup({ d }: { d: DiaryDay }) {
       {d.jobs.slice(0, CARD_JOBS).map((j) => (
         <Link key={j.bookingId} href={j.href} className={dayRow}>
           <Time when={j.when} dim />
-          <span className="min-w-0 flex-1 truncate text-[17px] font-semibold text-van">{j.name}{j.pencilled && <span className="text-[15px] font-normal text-ochre-ink"> · pencilled</span>}</span>
+          <span className="min-w-0 flex-1 truncate text-[17px] font-semibold text-van">{j.name}{j.pencilled && <span className="text-[15px] font-normal text-ochre-ink"> · pencilled</span>}{j.many && <span className="text-[15px] font-normal text-dim"> · {j.many}</span>}</span>
         </Link>
       ))}
       {more > 0 && <Link href={`/inbox/jobs/day/${d.date}`} className={`${dayRow} text-[15px] font-semibold text-cold-ink`}>+ {more} more</Link>}

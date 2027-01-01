@@ -237,6 +237,12 @@ export const FEATURES = {
     demo: true,
     live: false,
   },
+  landlordVisits: {
+    label: 'Several properties, one visit',
+    description: 'When booking a landlord, Gary can tick more of their properties (up to 10 in all, e.g. four flats on one street) so they go on the same visit: the diary says \u201c4 properties\u201d, the time is 45 min a property for gas checks, and the landlord gets one text listing every address.',
+    demo: true,
+    live: false,
+  },
 } satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURES;

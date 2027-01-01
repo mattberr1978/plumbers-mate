@@ -2,6 +2,7 @@ import { pgTable, uuid, text, jsonb, timestamp, integer, boolean, primaryKey, un
 import type { HeardAbout } from '@/domain/heard-about';
 import type { ContactWay } from '@/domain/new-job';
 import type { BookingSlot } from '@/domain/booking';
+import type { VisitProperty } from '@/domain/visit';
 import type { Flag } from '@/providers/types';
 import type { BusinessDetails } from '@/domain/business';
 import type { CustomerKind } from '@/domain/customer';
@@ -102,6 +103,8 @@ export const bookings = pgTable('bookings', {
   status: text('status').$type<BookingStatus>().notNull().default('booked'),
   /** C4: when the On my way text went out for this booking's day (once per booking per day). */
   onMyWayAt: timestamp('on_my_way_at', { withTimezone: true }),
+  /** C7: the landlord's other properties on the same visit (the job's own address is the first). */
+  extraProperties: jsonb('extra_properties').$type<VisitProperty[]>().notNull().default([]),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

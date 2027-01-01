@@ -679,5 +679,21 @@
       "They use Xero / QuickBooks",
       "Not sure – I'll ask them"
     ]
+  },
+  {
+    "id": "landlord-visit-length",
+    "relatesTo": [
+      "C7",
+      "landlordVisits"
+    ],
+    "question": "When you do several gas checks for one landlord on the same visit (say four flats in one building), how long does each one take you?",
+    "why": "We've assumed 45 minutes a property, so four flats block out 3 hours in your diary. You can only add properties you've already saved for that landlord.",
+    "type": "choice",
+    "options": [
+      "About 30 minutes each",
+      "About 45 minutes each",
+      "About an hour each",
+      "It depends – I'd rather set the time myself"
+    ]
   }
 ]

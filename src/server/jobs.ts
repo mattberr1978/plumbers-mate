@@ -15,6 +15,8 @@ import { planDay } from '@/domain/day-plan';
 import { outcodeOf } from '@/domain/postcode';
 import { outcodeOf as outcodeIn } from '@/domain/rounds';
 import type { Providers } from '@/providers';
+import { propertiesWord } from '@/domain/visit';
+import { landlordVisitsOn } from './visit';
 
 /** Assumed: "this week" means today and the next 6 days. */
 export const JOBS_DAYS = 7;
@@ -43,6 +45,8 @@ export interface JobRow {
   outcode: string | null;
   slot: BookingSlot;
   time: string | null;
+  /** C7: "4 properties" when several of a landlord's properties are on one visit; otherwise empty. */
+  many?: string | null;
 }
 
 export interface JobDay { date: string; label: string; later: boolean; jobs: JobRow[] }
@@ -59,6 +63,7 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
   if (!isFeatureOn(eng, 'bookIt')) return [];
   const rebook = rebookOn(eng);
   const onMyWay = onMyWayOn(eng);
+  const several = landlordVisitsOn(eng);
   if (opts.pencilled && !rebook) return [];
   const week = bookingDays(clock.now(), JOBS_DAYS);
   const today = week[0].value;
@@ -114,6 +119,8 @@ export async function listJobs(db: Db, eng: Engineer, clock: Clock, opts: { penc
             canOnMyWay: onMyWay && date === today && b.status === 'booked',
             onMyWayAt: b.onMyWayAt,
             outcode: e.outcode, slot: b.slot, time: b.exactTime,
+            // C7: "4 properties" when several of a landlord's are on one visit.
+            many: several ? propertiesWord(b.extraProperties.length + 1) : null,
           };
         }),
     }))

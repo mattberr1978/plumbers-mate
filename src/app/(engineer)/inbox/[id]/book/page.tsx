@@ -16,7 +16,9 @@ import { AppHeader } from '@/components/inbox/tabs';
 import BookSummary from './book-summary';
 import DayJobs from './day-jobs';
 import { Step, TimeChips, WeekStrip } from './pieces';
-import { bookingDefault, dayStart, dayTiles, fitWords } from './booking-ui';
+import { bookingDefault, dayStart, dayTiles, fitWords, VISIT_ASKED } from './booking-ui';
+import { visitChoices } from '@/server/visit';
+import { MAX_VISIT_PROPERTIES, perPropertyMinutes, visitLength, visitMinutes } from '@/domain/visit';
 import { FoldRow, Group, Row, StaticRow } from '@/components/ui/grouped';
 import { inboxLabel } from '@/server/inbox';
 import { jobsByDate, slotsByDay } from '@/server/suggest';
@@ -46,9 +48,14 @@ export default async function BookPage({ params, searchParams }: { params: Promi
 
   const timeLabels = Object.fromEntries(exactTimeOptions().map((t) => [t, formatHour(t)]));
   const lengthNote = installLengthNote(e.jobType);
+  // C7: the landlord's other properties that can go on the same visit (empty when the feature is off).
+  const visitList = await visitChoices(db, eng, id);
+  const ticked = new Set(visitList.length ? (current?.extraProperties ?? []).map((x) => x.propertyId) : []);
+  // Properties already on the visit make it longer: the "how long" row and the best fits use the whole visit.
+  const visitMins = ticked.size ? visitMinutes(e.jobType, ticked.size + 1) : null;
   // BS: what's already on each day, and the best few slots by driving.
   const jobs = await jobsByDate(db, eng, systemClock, id);
-  const { start: ws, end: we } = windowOf(days[0].value, 'exact', e.jobType, '09:00');
+  const { start: ws, end: we } = windowOf(days[0].value, 'exact', e.jobType, '09:00', visitMins);
   const fits = await slotsByDay(db, getProviders(db), eng, { postcode: e.postcode, length: Math.round((we.getTime() - ws.getTime()) / 60000), except: id }, systemClock);
   const suggestions = fits.top.slice(0, 3);
   // Days the job can't be suggested on (weekends, away…) shouldn't say "no gap": only the 14 tiles that are working days get a verdict.
@@ -66,7 +73,8 @@ export default async function BookPage({ params, searchParams }: { params: Promi
   const preTile = pre.date && days.some((d) => d.value === pre.date) ? pre.date : null;
   const tiles = dayTiles(days, jobs);
   const minutes = Math.round((we.getTime() - ws.getTime()) / 60000);
-  const length = lengthNote ? `all day – ${lengthNote}` : minutes % 60 ? `about ${minutes} min` : `about ${minutes / 60} hour${minutes === 60 ? '' : 's'}`;
+  const length = visitMins ? `${visitLength(visitMins)} – ${ticked.size + 1} properties`
+    : lengthNote ? `all day – ${lengthNote}` : minutes % 60 ? `about ${minutes} min` : `about ${minutes / 60} hour${minutes === 60 ? '' : 's'}`;
   const whoLine = match ? { title: match.name, sub: `Saved customer${billingAddress(match) ? ` · ${billingAddress(match)}` : ''}` }
     : prefill?.firstName ? { title: [prefill.firstName, prefill.surname].filter(Boolean).join(' '), sub: 'New customer – saved as you book' }
     : { title: who, sub: 'Just booking it – not saved' };
@@ -120,6 +128,25 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           )}
           <StaticRow testId="book-what" title={inboxLabel(e.jobType, e.source)} value={length} />
         </Group>
+
+        {visitList.length > 0 && (
+          <Group testId="visit-properties" footer={`Same visit, up to ${MAX_VISIT_PROPERTIES} in all – about ${perPropertyMinutes(e.jobType)} min each. One text lists every address.`}>
+            <input type="hidden" name={VISIT_ASKED} value="1" />
+            <FoldRow testId="visit-add" title="Add another property" sub={e.address ? `As well as ${e.address}` : undefined} open={ticked.size > 0} count={ticked.size || undefined}>
+              <div className="divide-y divide-hairline">
+                {visitList.map((v) => (
+                  <label key={v.propertyId} className="flex min-h-[52px] cursor-pointer items-center gap-3 px-4 py-2" data-testid="visit-property">
+                    <input type="checkbox" name="visitProperty" value={v.propertyId} defaultChecked={ticked.has(v.propertyId)} className="size-6 shrink-0 accent-van" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[17px] font-semibold text-van">{v.address}</span>
+                      {v.postcode && <span className="block text-[15px] text-dim">{v.postcode}</span>}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </FoldRow>
+          </Group>
+        )}
 
         {showFits && (
           <Group title={`Best fits${e.postcode ? ` for ${e.postcode}` : ''}`} testId="suggestions" footer={e.postcode ? undefined : 'No postcode yet, so these just fill the first gaps.'}>
